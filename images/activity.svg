@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter">
+  <!-- HUD brackets, as the other EDGE tools' icons, around a pipeline: three steps on one line,
+       the last filled: the EDGEfactory activity bar icon. Monochrome, uses currentColor. -->
+  <path d="M3 8V3h5"/>
+  <path d="M21 16v5h-5"/>
+  <path d="M5 12h14"/>
+  <rect x="4.5" y="9.5" width="5" height="5" fill="none" stroke-width="1.6"/>
+  <rect x="11" y="10.5" width="3" height="3" fill="none" stroke-width="1.6"/>
+  <rect x="15.5" y="9" width="6" height="6" fill="currentColor" stroke="none"/>
+</svg>

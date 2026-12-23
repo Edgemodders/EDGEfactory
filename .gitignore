@@ -1,0 +1,32 @@
+# build output
+dist/
+dist-test/
+out/
+node_modules/
+*.vsix
+*.tsbuildinfo
+
+# Jekyll's output, when the docs are built locally
+docs/_site/
+docs/.jekyll-cache/
+
+# never commit game files, or data taken from them: archives, meshes, sectors, textures, names.
+# A project's packed build and its files exported from the game stay out too.
+*.archive
+*.dll
+*.exe
+*.mesh
+*.streamingsector
+*.streamingblock
+*.xbm
+*.ent
+packed/
+game-json/
+index/
+cache/
+
+# VS Code builds downloaded by a UI test
+.vscode-test/
+
+# made from CHANGELOG.md by the Docs site workflow
+docs/changelog.md

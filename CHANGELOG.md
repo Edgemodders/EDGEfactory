@@ -1,0 +1,18 @@
+# Changelog
+
+What changed in each EDGEfactory release, for players and modders. Each release takes its notes from its section here: the GitHub release, the Marketplace's changelog tab and the version's changelog on the Nexus Mods page.
+
+How to keep it (the Edgemodders convention):
+
+- With each change a player would notice, add a line under **Unreleased**, in its group: **New**, **Changed**, **Fixed** or **Other**. One change per line. Leave out test-only changes.
+- Before a release, rename **Unreleased** to `## <version> (<date>)` and start a new empty **Unreleased** above it.
+- Links are full URLs.
+- Each released section has a short **Nexus summary** under its heading, written by hand in an HTML comment (GitHub, the Marketplace and the docs site hide it), because Nexus shows each line as one plain entry in a small field and cannot edit a posted changelog. Each line starts with `New:`, `Changed:`, `Fixed:`, `Removed:`, `Other:` or `Needs:`, has no markdown, at most 120 characters; at most 12 lines. Nothing on Nexus names a paid service (`tools/nexus-words.mjs` stops the release). `node tools/release-notes.mjs <version> --nexus` prints it with a Full changelog link, and stops when it is missing or breaks a rule; the release workflow uses it:
+
+  ```
+  <!-- nexus
+  New: one short line per change
+  -->
+  ```
+
+## Unreleased
