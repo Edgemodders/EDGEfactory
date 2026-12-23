@@ -1,0 +1,318 @@
+// EDGEfactory's smoke test: installs the packaged extension into a VS Code of its own, with a scratch
+// profile and the REDnode HUD theme, and lays out the owner's example with the mouse and the keyboard: a
+// pipeline is made, blocks are dropped and wired, a wire that does not fit is refused, a setting is typed,
+// blocks are moved, removed and brought back, and the file is saved, closed and opened again. Never the
+// installed VS Code. From EDGEfx's tools/smoke/smoke.mjs.
+//
+//   npm run package && npm run smoke
+//
+// Environment: EFT_CODE (a Code.exe that is not the one in use; default the newest build in .vscode-test/
+// here or in the EDGEdeck repo beside this one). Everything it writes is in .vscode-test/smoke
+// (git-ignored), with pictures of the window.
+import { execFileSync, spawn } from 'node:child_process';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+const pkg = JSON.parse(fs.readFileSync(path.join(repo, 'package.json'), 'utf8'));
+const builds = (dir) => (fs.existsSync(dir) ? fs.readdirSync(dir) : [])
+  .filter((d) => d.startsWith('vscode-')).sort((a, b) => b.localeCompare(a, 'en', { numeric: true }))
+  .map((d) => path.join(dir, d, 'Code.exe')).filter((f) => fs.existsSync(f));
+const CODE = process.env.EFT_CODE ?? [...builds(path.join(repo, '.vscode-test')), ...builds(path.join(repo, '..', 'EDGEdeck', '.vscode-test'))][0];
+if (!CODE) throw new Error('No VS Code of its own to run: set EFT_CODE to a Code.exe that is not the one in use.');
+const vsix = path.join(repo, `${pkg.name}-${pkg.version}.vsix`);
+if (!fs.existsSync(vsix)) throw new Error(`${path.basename(vsix)} is missing: run npm run package first.`);
+
+const T = path.join(repo, '.vscode-test', 'smoke');
+fs.rmSync(T, { recursive: true, force: true });
+const work = path.join(T, 'work');
+fs.mkdirSync(path.join(T, 'ud', 'User'), { recursive: true });
+fs.mkdirSync(work, { recursive: true });
+fs.writeFileSync(path.join(T, 'ud', 'User', 'settings.json'), JSON.stringify({
+  'security.workspace.trust.enabled': false, 'workbench.startupEditor': 'none', 'telemetry.telemetryLevel': 'off', 'update.mode': 'none',
+  'window.dialogStyle': 'custom', 'files.simpleDialog.enable': true, 'extensions.autoUpdate': false, 'extensions.autoCheckUpdates': false,
+  'chat.disableAIFeatures': true, 'workbench.secondarySideBar.defaultVisibility': 'hidden', 'git.enabled': false, 'workbench.tips.enabled': false,
+  'window.commandCenter': false, 'workbench.layoutControl.enabled': false, 'workbench.colorTheme': 'REDnode HUD',
+}));
+const log = (...a) => console.log('[smoke]', ...a);
+let failed = 0;
+const check = (ok, what) => { log(ok ? 'ok  ' : 'FAIL', what); if (!ok) failed++; };
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+// Started from a VS Code terminal, these would attach it to that VS Code, or run it as Node.
+const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(VSCODE_|ELECTRON_)/.test(k)));
+const dirs = ['--user-data-dir', path.join(T, 'ud'), '--extensions-dir', path.join(T, 'ex')];
+
+// A VS Code started from another folder registers itself as the vscode:// link handler of this Windows
+// user. It is kept here and put back when the test ends, however it ends (as EDGEfx's smoke test).
+const KEY = 'HKCU\\Software\\Classes\\vscode\\shell\\open\\command';
+const handler = () => {
+  try { return /REG_(?:EXPAND_)?SZ\s+(.*)$/m.exec(execFileSync('reg', ['query', KEY, '/ve'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }))?.[1].trim() ?? null; } catch { return null; }
+};
+const isTest = (h) => !!h && /[\\/]\.vscode-test[\\/]/.test(h);
+const KEPT = path.join(repo, '.vscode-test', 'vscode-link-handler.txt');
+const putBack = (value, why) => {
+  try { execFileSync('reg', ['add', KEY, '/ve', '/t', 'REG_SZ', '/d', value, '/f'], { stdio: 'ignore' }); log(`note the vscode:// link handler was put back${why}`); } catch (err) { log('FAIL', `the vscode:// link handler could not be put back (${err.message}): open the installed VS Code once`); }
+};
+let before = handler();
+if (isTest(before)) {
+  const kept = fs.existsSync(KEPT) ? fs.readFileSync(KEPT, 'utf8').trim() : '';
+  if (kept && !isTest(kept)) { putBack(kept, ', which a test copy had kept'); before = kept; } else before = null;
+} else if (before) fs.writeFileSync(KEPT, `${before}\n`);
+process.on('exit', () => { if (before && handler() !== before) putBack(before, ''); });
+for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, () => process.exit(130));
+
+log('VS Code', CODE);
+const cli = fs.globSync(path.join(path.dirname(CODE), '**', 'out', 'cli.js').replaceAll('\\', '/'))[0];
+const install = (what) => execFileSync(CODE, [cli, ...dirs, '--install-extension', what, '--do-not-include-pack-dependencies'], { env: { ...env, ELECTRON_RUN_AS_NODE: '1' }, stdio: 'ignore' });
+const installed = (id) => fs.readdirSync(path.join(T, 'ex')).some((d) => d.startsWith(id));
+install(vsix);
+check(installed(`edgemodders.edgefactory-${pkg.version}`), `the .vsix installs (${path.basename(vsix)})`);
+try { install('edgemodders.rednode-hud-theme'); } catch { /* checked below */ }
+check(installed('edgemodders.rednode-hud-theme-'), 'the REDnode HUD theme installs, for the pictures');
+
+const PORT = 9341;
+const code = spawn(CODE, [work, '--new-window', ...dirs, `--remote-debugging-port=${PORT}`, '--skip-welcome', '--skip-release-notes', '--disable-workspace-trust',
+  '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows'], { env, stdio: 'ignore' });
+
+/** One target of the window's debugger. */
+async function connect(url, heard) {
+  const socket = new WebSocket(url);
+  await new Promise((ok, no) => { socket.onopen = ok; socket.onerror = () => no(new Error('no connection')); });
+  let n = 0;
+  const waiting = new Map();
+  socket.onmessage = (m) => { const a = JSON.parse(m.data); if (a.id) { waiting.get(a.id)?.(a); waiting.delete(a.id); } else heard?.(a); };
+  const send = (method, params = {}) => new Promise((ok) => { const id = ++n; waiting.set(id, ok); socket.send(JSON.stringify({ id, method, params })); });
+  const run = async (expression) => {
+    const r = (await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true })).result;
+    if (r?.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? 'a script failed');
+    return r?.result?.value;
+  };
+  return { socket, send, run };
+}
+const targets = () => fetch(`http://127.0.0.1:${PORT}/json`).then((r) => r.json()).catch(() => []);
+const until = async (ask, tries = 40, every = 250) => { for (let i = 0; i < tries; i++) { const v = await Promise.resolve(ask()).catch(() => null); if (v) return v; await wait(every); } return null; };
+
+let win;
+let page;
+const errors = [];
+try {
+  const target = await until(async () => (await targets()).find((t) => t.type === 'page' && /workbench/.test(t.url)), 120);
+  if (!target) throw new Error('VS Code did not open a window in 30 s');
+  win = await connect(target.webSocketDebuggerUrl);
+  await win.send('Emulation.setDeviceMetricsOverride', { width: 1600, height: 950, deviceScaleFactor: 1, mobile: false });
+
+  const mouse = (type, x, y, more = {}) => win.send('Input.dispatchMouseEvent', { type, x, y, button: type === 'mouseMoved' && !more.buttons ? 'none' : 'left', clickCount: type === 'mouseMoved' ? 0 : 1, ...more });
+  const click = async (x, y, more = {}) => { await mouse('mouseMoved', x, y); await mouse('mousePressed', x, y, more); await mouse('mouseReleased', x, y, more); await wait(80); };
+  const double = async (x, y) => { await click(x, y); await mouse('mousePressed', x, y, { clickCount: 2 }); await mouse('mouseReleased', x, y, { clickCount: 2 }); await wait(150); };
+  const drag = async (a, b, more = {}) => {
+    await mouse('mouseMoved', a.x, a.y);
+    await mouse('mousePressed', a.x, a.y, more);
+    for (let i = 1; i <= 6; i++) await mouse('mouseMoved', a.x + ((b.x - a.x) * i) / 6, a.y + ((b.y - a.y) * i) / 6, { ...more, buttons: 1 });
+  };
+  const drop = async (b, more = {}) => { await mouse('mouseReleased', b.x, b.y, more); await wait(150); };
+  const CODES = { Enter: 13, Escape: 27, Delete: 46, ArrowRight: 39, ArrowDown: 40, z: 90, y: 89, s: 83, d: 68, a: 65, w: 87 };
+  const key = async (name, mods = 0, to = win) => {
+    for (const type of ['rawKeyDown', 'keyUp']) await to.send('Input.dispatchKeyEvent', { type, key: name, code: name.length === 1 ? `Key${name.toUpperCase()}` : name, windowsVirtualKeyCode: CODES[name], modifiers: mods });
+    await wait(120);
+  };
+  const boxOf = (find) => win.run(`(() => { const e = ${find}; const r = e?.getBoundingClientRect(); return r?.width ? { x: r.x + r.width / 2, y: r.y + r.height / 2 } : null; })()`);
+  const press = async (find) => { const p = await until(() => boxOf(find)); if (p) await click(p.x, p.y); return !!p; };
+  const shoot = async (name) => {
+    const shot = (await win.send('Page.captureScreenshot', { format: 'png' })).result?.data;
+    if (shot) { fs.writeFileSync(path.join(T, name), Buffer.from(shot, 'base64')); log('picture', path.join(T, name)); }
+  };
+
+  /** Finds the canvas's page, and gives its document as `d` to what is asked of it. */
+  const openPage = async () => {
+    page?.socket.close();
+    page = undefined;
+    page = await until(async () => {
+      for (const t of (await targets()).filter((x) => /^vscode-webview:/.test(x.url))) {
+        const c = await connect(t.webSocketDebuggerUrl, (m) => {
+          if (m.method === 'Runtime.exceptionThrown') errors.push(m.params.exceptionDetails.exception?.description ?? m.params.exceptionDetails.text);
+          if (m.method === 'Log.entryAdded' && m.params.entry.level === 'error') errors.push(m.params.entry.text);
+        });
+        if (await c.run("!!document.getElementById('active-frame')?.contentDocument?.getElementById('paper')")) { await c.send('Runtime.enable'); await c.send('Log.enable'); return c; }
+        c.socket.close();
+      }
+      return null;
+    });
+    return !!page;
+  };
+  const ask = (expression) => page.run(`(() => { const d = document.getElementById('active-frame').contentDocument; return ${expression}; })()`);
+  /** The middle of an element of the page, in the window. */
+  const at = async (find, dx = 0.5, dy = 0.5) => {
+    const o = await win.run("(() => { const r = [...document.querySelectorAll('iframe.webview')].find((f) => f.getBoundingClientRect().width > 200)?.getBoundingClientRect(); return r && { x: r.x, y: r.y }; })()");
+    const p = await ask(`(() => { const r = (${find})?.getBoundingClientRect(); return r?.width ? { x: r.x + r.width * ${dx}, y: r.y + r.height * ${dy} } : null; })()`);
+    if (!o || !p) throw new Error(`not on the page: ${find}`);
+    return { x: o.x + p.x, y: o.y + p.y };
+  };
+  const q = (s) => `d.querySelector(${JSON.stringify(s)})`;
+  const block = (id, more = '') => q(`[data-id="${id}"] ${more}`.trim());
+  const port = (id, side, name) => block(id, `[data-side="${side}"][data-port="${name}"] i`);
+  const count = (s) => ask(`d.querySelectorAll(${JSON.stringify(s)}).length`);
+  const file = path.join(work, 'crate.factory.json');
+  const saved = () => JSON.parse(fs.readFileSync(file, 'utf8'));
+  const dirty = () => win.run("!!document.querySelector('.tab.active.dirty')");
+
+  check(await press("[...document.querySelectorAll('.activitybar .action-label')].find((x) => /^EDGEfactory/.test(x.getAttribute('aria-label') ?? ''))"), 'the activity bar has the EDGEfactory icon');
+  const names = "[...document.querySelectorAll('.sidebar .monaco-list-row .label-name')].map((e) => e.innerText)";
+  check(await until(() => win.run(`${names}.includes('Text to image')`)), 'the Blocks view lists the blocks');
+  await shoot('sidebar.png');
+  check(await press("[...document.querySelectorAll('.sidebar .monaco-button')].find((b) => /New Pipeline/.test(b.innerText))"), 'New Pipeline...');
+  await until(() => win.run("!!document.activeElement?.closest('.quick-input-widget')"));
+  await win.run('document.activeElement.select()');
+  await win.send('Input.insertText', { text: file });
+  await wait(500);
+  await key('Enter');
+  check(await openPage(), 'a canvas opens on a new pipeline');
+  check(await until(() => win.run(`${names}.includes('crate')`)), 'and the Pipelines view lists it');
+  await wait(500);
+
+  check(await until(() => ask(`!${q('#empty')}.hidden`)), 'the empty paper says how to begin');
+
+  // The owner's example, dropped block by block. The paper is zoomed out first, so that it fits the window.
+  for (let i = 0; i < 3; i++) await click(...Object.values(await at("[...d.querySelectorAll('#bar button')].find((b) => b.title === 'Zoom out')")));
+  const kinds = ['text', 'text-to-image', 'image-to-views', 'image-to-3d', 'edgefab-make-prop', 'edgefab-game-materials', 'add-to-project', 'shadow-box', 'project'];
+  const paper = await at(q('#paper'), 0, 0);
+  const spots = [[330, 120], [520, 120], [710, 120], [900, 120], [330, 340], [520, 340], [710, 340], [900, 340], [520, 520]];
+  for (const [i, k] of kinds.entries()) {
+    const to = { x: paper.x + spots[i][0], y: paper.y + spots[i][1] };
+    await drag(await at(q(`#palette [data-kind="${k}"]`)), to);
+    await drop(to);
+  }
+  const dropped = await ask("[...d.querySelectorAll('.block .title')].map((e) => e.innerText)");
+  check(dropped.length === 9, `nine blocks dropped from the list: ${dropped.join(', ')}`);
+  const wire = async (a, b) => { const to = await at(b); await drag(await at(a), to); return to; };
+  const text = port('b1', 'out', 'text');
+  const refused = await wire(text, port('b4', 'in', 'image'));
+  await shoot('dragging.png');
+  check((await count('.port.fit')) > 0 && (await count('.port.unfit')) > 0, 'while a wire is dragged, the ports it fits light up and the others dim');
+  await drop(refused);
+  const said = await ask(`${q('#note')}.innerText`);
+  check(/not text/.test(said) && (await count('[data-wire]')) === 0, `Text into Image to 3D is refused: "${said}"`);
+  await shoot('refused.png');
+  for (const [a, b] of [
+    [text, port('b2', 'in', 'prompt')], [port('b2', 'out', 'image'), port('b3', 'in', 'image')], [port('b3', 'out', 'views'), port('b4', 'in', 'image')],
+    [port('b4', 'out', 'model'), port('b5', 'in', 'model')], [port('b5', 'out', 'prop'), port('b6', 'in', 'prop')], [port('b6', 'out', 'prop'), port('b7', 'in', 'prop')],
+    [port('b9', 'out', 'project'), port('b7', 'in', 'project')], [port('b7', 'out', 'gameobject'), port('b8', 'in', 'gameobject')],
+  ]) await drop(await wire(a, b));
+  check((await count('[data-wire]')) === 8 && (await count('.block.wrong')) === 0, `the example is wired: ${await count('[data-wire]')} wires`);
+
+  // Settings: typed words show in the block, and Ctrl+S straight after typing saves them.
+  await double(...Object.values(await at(block('b1', '.title'))));
+  check(await ask(`${q('#panel')}.classList.contains('open') && d.activeElement?.tagName === 'TEXTAREA'`), 'a double-click on a block opens its settings');
+  await win.send('Input.insertText', { text: 'a worn military crate' });
+  await key('s', 2);
+  check(await until(async () => saved().blocks[0].settings.text === 'a worn military crate' && !(await dirty())), 'typed words and Ctrl+S at once: saved');
+  check(await ask(`${block('b1', '.result')}.innerText === 'a worn military crate'`), 'and shown in the block');
+  await click(...Object.values(await at(block('b2', '.gear'))));
+  await wait(300);
+  check(/Text to image/.test(await ask(`${q('#panel h2')}.innerText`)), 'the gear opens another block\'s settings');
+  await ask(`(() => { const s = ${q('#set-size')}; s.value = '1536x1024'; s.dispatchEvent(new Event('input')); })()`);
+  check(await until(dirty), 'a choice marks the file changed');
+  await shoot('settings.png');
+  await key('z', 2);
+  check(await until(() => ask(`${q('#set-size')}.value === '1024x1024'`)), 'Ctrl+Z takes it back, in the panel too');
+  await key('y', 2);
+  check(await until(() => ask(`${q('#set-size')}.value === '1536x1024'`)), 'Ctrl+Y brings it again');
+  await key('Escape');
+  check(!(await ask(`${q('#panel')}.classList.contains('open')`)), 'Esc closes the panel');
+
+  // Moving, selecting, removing, undo.
+  const place = (id) => ask(`(() => { const s = ${block(id)}.style; return s.left + ' ' + s.top; })()`);
+  const [was, wasTwo] = [await place('b1'), await place('b2')];
+  const title = await at(block('b1', '.title'));
+  await drag(title, { x: title.x - 40, y: title.y - 60 });
+  await drop({ x: title.x - 40, y: title.y - 60 });
+  const now = await place('b1');
+  check(now !== was && now.match(/-?\d+/g).every((n) => Number(n) % 16 === 0), `a block is dragged, onto the grid: ${was} to ${now}`);
+  await click(...Object.values(await at(block('b2', '.title'))), { modifiers: 8 });
+  check((await count('.block.selected')) === 2, 'Shift+click adds to the selection');
+  await key('ArrowRight');
+  check((await place('b2')) !== wasTwo, 'an arrow key moves the selection');
+  await key('d', 2);
+  check((await count('.block')) === 11 && (await count('[data-wire]')) === 9, 'Ctrl+D copies them, with the wire between');
+  await key('Delete');
+  check((await count('.block')) === 9 && (await count('[data-wire]')) === 8, 'Delete removes the copies');
+  const corner = { x: paper.x + 225, y: paper.y + 285 };
+  const far = { x: paper.x + 1010, y: paper.y + 640 };
+  await drag(corner, far, { modifiers: 8 });
+  await drop(far, { modifiers: 8 });
+  const boxed = await count('.block.selected');
+  check(boxed === 5, `a box with Shift selects what it touches: ${boxed}`);
+  await key('Delete');
+  check((await count('.block')) === 4 && (await count('[data-wire]')) === 3, 'Delete takes their wires too');
+  await key('z', 2);
+  check(await until(async () => (await count('.block')) === 9 && (await count('[data-wire]')) === 8), 'one Ctrl+Z brings all of it back');
+
+  // A wire picked up from its input and let go over the paper is gone; the search on the paper adds a block.
+  const bare = { x: paper.x + 1000, y: paper.y + 60 };
+  await drag(await at(port('b2', 'in', 'prompt')), bare);
+  await drop(bare);
+  check((await count('[data-wire]')) === 7, 'a wire pulled off its input is taken out');
+  await key('z', 2);
+  await until(async () => (await count('[data-wire]')) === 8);
+  await double(bare.x, bare.y + 420);
+  check(await ask(`!!${q('#search')}`), 'a double-click on the paper opens the search');
+  await win.send('Input.insertText', { text: 'note' });
+  await shoot('search.png');
+  await key('Enter');
+  check((await count('.block.note')) === 1, 'and Enter adds the block found');
+
+  // From the side bar: the row's + button.
+  const row = "[...document.querySelectorAll('.sidebar .monaco-list-row')].find((e) => e.querySelector('.label-name')?.innerText === 'Upscale')";
+  const over = await boxOf(row);
+  if (over) await mouse('mouseMoved', over.x, over.y);
+  await wait(300);
+  await press(`${row}?.querySelector('.action-label')`);
+  check(await until(async () => (await count('.block')) === 11), 'the + on a row of the Blocks view adds it');
+  await key('z', 2, page);
+  await until(async () => (await count('.block')) === 10);
+
+  // Saved, closed, opened again.
+  await click(...Object.values(await at("[...d.querySelectorAll('#bar button')].find((b) => b.innerText === 'Fit')")));
+  await wait(600);
+  await key('s', 2);
+  check(await until(async () => !(await dirty())), 'Ctrl+S saves');
+  await shoot('canvas.png');
+  const shown = () => ask("JSON.stringify([d.getElementById('world').style.transform, [...d.querySelectorAll('.block')].map((b) => [b.dataset.id, b.style.left, b.style.top, b.querySelector('.result').innerText]), [...d.querySelectorAll('.wire:not(.loose)')].map((w) => w.getAttribute('d'))])");
+  const first = await shown();
+  const text1 = fs.readFileSync(file, 'utf8');
+  check(!text1.includes('\r') && saved().blocks.length === 10 && saved().wires.length === 8, 'the file holds it, with LF line ends');
+  await key('w', 2);
+  check(await until(() => win.run("!document.querySelector('.tab') && !document.querySelector('.monaco-dialog-box')")), 'Ctrl+W, a key the canvas leaves to VS Code, closes the tab without asking to save');
+  check(await press(`[...document.querySelectorAll('.sidebar .monaco-list-row')].find((e) => e.querySelector('.label-name')?.innerText === 'crate')`), 'and opens again from the Pipelines view');
+  check(await openPage(), 'the canvas is back');
+  await wait(600);
+  check((await shown()) === first, 'everything as it was, the view too');
+  check(!(await dirty()) && fs.readFileSync(file, 'utf8') === text1, 'and the file is not changed by it');
+
+  // A file changed outside, with mistakes, still opens and says what is wrong; one that is not JSON says so.
+  const odd = saved();
+  odd.wires.push({ from: { block: 'b1', port: 'text' }, to: { block: 'b4', port: 'image' } });
+  odd.blocks.push({ id: 'b40', kind: 'warp-drive', x: 0, y: 900, settings: {} });
+  fs.writeFileSync(file, JSON.stringify(odd));
+  check(await until(async () => (await count('.block.wrong')) === 2), 'mistakes made outside show on their blocks');
+  await click(...Object.values(await at(q('.problem-count'))));
+  await shoot('problems.png');
+  fs.writeFileSync(file, '{ "format": 1, ');
+  check(await until(() => ask(`!${q('#broken')}.hidden && /not valid JSON/.test(${q('#broken')}.innerText)`)), 'a file that is not JSON says so on the canvas');
+  fs.writeFileSync(file, text1);
+  check(await until(() => ask(`${q('#broken')}.hidden && d.querySelectorAll('.block').length === 10`)), 'and the canvas comes back when it is put right');
+  // The page of VS Code's own webview logs some of its own; only what names our script counts.
+  check(!errors.length, `no errors on the page${errors.length ? `: ${errors.join(' | ')}` : ''}`);
+  await Promise.race([win.send('Browser.close'), wait(1000)]);
+} catch (err) {
+  check(false, err.stack);
+  const shot = (await win?.send('Page.captureScreenshot', { format: 'png' }))?.result?.data;
+  if (shot) fs.writeFileSync(path.join(T, 'failed.png'), Buffer.from(shot, 'base64'));
+} finally {
+  page?.socket.close();
+  win?.socket.close();
+  await wait(1500);
+  if (code.exitCode === null) code.kill();
+}
+log(failed ? `${failed} failed` : 'all passed');
+process.exitCode = failed ? 1 : 0;
