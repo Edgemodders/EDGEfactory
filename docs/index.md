@@ -1,10 +1,10 @@
 # EDGE<span class="y">factory</span> docs
 
-EDGEfactory is an AI automation and pipeline builder for Cyberpunk 2077: a concept goes in, a game-ready asset comes out. It is in early development. There is nothing to install yet.
+EDGEfactory is an AI automation and pipeline builder for Cyberpunk 2077: on a canvas, a creator or an assistant lays out the steps from a concept to concept art to a finished game asset, and runs them. It is in early development. There is nothing to install yet.
 
 | Document | What it covers |
 |---|---|
-| [Design](design.html) | The idea, the tools around it, and the questions to settle before the first phase |
+| [Design](design.html) | The canvas, the blocks, how a pipeline runs, agents, the pipeline file, and the phases |
 | [Tests](testing.html) | Every test, with its steps for running again |
 | [Dev setup](dev-setup.html) | Building, packaging and releasing EDGEfactory |
 | [Changelog](changelog.html) | What changed in each release |
@@ -16,6 +16,8 @@ As of 2026-12-23. Each phase ends with a hand test by the owner.
 | Phase | Status |
 |---|---|
 | S0 Repo | Done 2026-12-23: the scaffold, the workflows, the brand and the design's draft 0 |
-| The design | Planned: the owner's answers to draft 0's questions, then the phases |
+| The design | Draft 1 written 2026-12-23 from the owner's description: the canvas and its blocks, phases F1 to F6, to agree with the owner |
+| F1 Canvas | Planned: the paper, the palette, blocks, wires, the settings panel, save and open |
+| F2 to F6 | Planned: running, images to a model, into the game, agents, other tools' blocks |
 
 EDGEfactory is not affiliated with CD Projekt RED. Source code and issues: [github.com/Edgemodders/EDGEfactory](https://github.com/Edgemodders/EDGEfactory)
