@@ -24,6 +24,8 @@ nav:
     url: /
   - title: Design
     url: /design.html
+  - title: Build plan
+    url: /build-plan.html
   - title: Tests
     url: /testing.html
   - title: Dev setup

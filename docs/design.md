@@ -4,7 +4,7 @@ title: Design
 
 # EDGE<span class="y">factory</span> design
 
-**Draft 1, 2026-12-23.** From the owner's description of the same day, with the parts a build needs filled in. What the owner said is marked as such; the rest is this draft's proposal, to agree before F1. Draft 0's questions and the owner's answers are at the end.
+**Draft 1, 2026-12-23, agreed with the owner the same day, with its phases F1 to F6.** From the owner's description, with the parts a build needs filled in. What the owner said is marked as such; the rest was this draft's proposal, which the owner agreed. How F1 is built is in the [build plan](build-plan.html). The "Still open" questions are settled in the phase that needs them. Draft 0's questions and the owner's answers are at the end.
 
 ## The idea
 

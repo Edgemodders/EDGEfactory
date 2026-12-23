@@ -2,6 +2,19 @@
 
 EDGEfactory is an AI automation and pipeline builder for Cyberpunk 2077 (PC): pipelines of steps that turn a concept into a game-ready asset. The repo holds a VS Code extension (`edgemodders.edgefactory`, `src/`). Read [docs/design.md](docs/design.md) before any feature work: draft 1 has the owner's description (a canvas of blocks from concept to game asset), the blocks, the runner, the agent's tools, the pipeline file and the phases.
 
+## Start here (a new session)
+
+This repo has **its own session** (the owner's word, 2026-12-23). REDnode's session set it up and wrote the design with the owner, then handed it over so it can stay on REDnode and REDagent. Nothing here needs that session's memory: the repo holds it all.
+
+1. Read this file, then [docs/design.md](docs/design.md) (what EDGEfactory is: agreed), then [docs/build-plan.md](docs/build-plan.md) (how F1 is built, and which files in the sibling repos to copy patterns from).
+2. Read open `request` issues on GitHub (`gh issue list --label request`), and EDGEfactory's entry in EDGEweb's `docs/assets/dashboard/status.js` (code FT).
+3. Build **F1 Canvas** as the build plan says, in small commits to `main`. Stop at the end of F1 for the owner's hand test: write it in docs/testing.md, put it on your Current Tests page (below), set it on the dashboard, and tell the owner.
+4. Ask the owner before anything outside this repo: a deploy, a release, a `request` issue in another repo, a change to a sibling repo's files. Other repos' sessions own their repos; a need from one goes to it as a `request` issue.
+
+Your **Current Tests page** (EDGEweb's `CLAUDE.md`, "Current Tests pages"): a private claude.ai artifact titled "Current Tests: EDGEfactory" that holds only the hand tests ready for the owner now, each with its steps (Do / Should see; a look step says "Look:" with one yes or no question). Make it at the first hand test, put its address in the dashboard entry's `currentTests`, and keep it current in the same turn a test is added, passes or fails.
+
+## About the repo
+
 It is one of the Edgemodders repos, checked out side by side in `E:\Modding\Cyberpunk 2077\`. REDnode's `CLAUDE.md` and `docs/dev-setup.md` (`../REDnode`) set the shared conventions. The closest siblings: EDGEfab (`../EDGEfab`: props and the asset; it already chains other tools for one asset, and how EDGEfactory relates to it is the design's first question), EDGEmat (`../EDGEmat`: materials), EDGEfx (`../EDGEfx`: effects, and the single-extension layout this repo follows), REDcode (`../REDcode`: projects and the game's files in VS Code), REDbridge (`../REDbridge`: reads and writes game files), REDnode (`../REDnode`: the running game).
 
 ## Current status and next step
@@ -9,7 +22,8 @@ It is one of the Edgemodders repos, checked out side by side in `E:\Modding\Cybe
 - **Asked for by the owner on 2026-12-23:** the repo cloned and set up with the scaffolding every EDGE extension gets, brand images included. The repo's description, the owner's: "an AI automation and pipeline builder for producing game ready assets from concepts".
 - **S0 done (2026-12-23), EDGEfactory 0.0.1, not released:** the extension skeleton (the side bar's empty Pipelines view and **Open the Docs**), 3 unit tests, the Check, Release, Docs site and Verify publish tokens workflows, the brand (`tools/brand/`: a pipeline, concept to model to material to the asset), the Nexus page source (`nexus/`, no page yet), the docs site and the design (draft 0). Taken from EDGEspace's S0 (itself from EDGEmap's), checked file by file against EDGEfx, REDcode and EDGEmat on the owner's word, with the newer shared parts: REDsave's release workflow (the paid-service step, as REDcode's and EDGEmat's), `tools/nexus-words.mjs`, EDGEfx's `tools/release-notes.mjs` (the Nexus summary block, which EDGErepo's `v1` tool requires) and `media/buttons.css`.
 - **The owner's description, 2026-12-23** (written up as the design's draft 1): a canvas like graph paper where a pipeline graph is built by hand or by an agent over MCP, an artistic process from concept to concept art to a finished game asset. Blocks are local tasks, remote AI APIs (text to image, image to views, image to 3D such as Tripo) or EDGE tools (EDGEfab's material analysis calling EDGEmat); a block's result shows inside it, its settings slide out, steps run in parallel or wait; the end is a game object in EDGEfab's Shadow Box. EDGEfactory calls the other tools and does not replace them (the owner's answer to draft 0's first question).
-- **Next:** the owner agrees draft 1's phases (F1 Canvas first), then F1.
+- **Agreed with the owner on 2026-12-23:** draft 1 and its phases F1 to F6, F1 first; EDGEfactory handed to a session of its own (Start here, above).
+- **Next: F1 Canvas** (docs/build-plan.md): the custom editor on `*.factory.json` (a `CustomTextEditorProvider`, as EDGEspace's level editor), the core in `src/core/` with no VS Code imports, the page, the side bar's Pipelines and Blocks views, unit tests, then the owner's hand test.
 - **Open on GitHub, for the owner:** the repo's social preview (upload `docs/assets/brand/social.png` in Settings > General); whether the organisation secrets `VSCE_PAT`, `OVSX_PAT` and `NEXUS_KEY` reach this repo (a session cannot list them: run **Verify publish tokens**); the docs site's source (Settings > Pages > Source: GitHub Actions); the Nexus page when a first release is near.
 
 ## Safety
@@ -55,4 +69,14 @@ The same as REDnode's:
 
 ## Dashboard (EDGEweb)
 
-The platform dashboard at https://edgemodders.ai/dashboard.html draws one file in the EDGEweb repo, `docs/assets/dashboard/status.js`. The session that works on EDGEfactory keeps its entry current, as EDGEweb's `CLAUDE.md` (Dashboard) and REDnode's describe: edit only EDGEfactory's object, in the same piece of work as any change to its status, and never mark a test passed or a phase done that this repo's own docs do not.
+The platform dashboard at https://edgemodders.ai/dashboard.html draws one file in the EDGEweb repo, `docs/assets/dashboard/status.js` (JSON after an equals sign, one object per tool under `tools`). This session keeps **EDGEfactory's object** (code `FT`) current, in the same piece of work as any change to its status: a phase built or done, a hand test added, run, passed or failed, something only the owner can do. EDGEweb's `CLAUDE.md` (Dashboard) describes every field and the fixed words.
+
+How, as the other tools' sessions do it:
+
+- Work in a git worktree of EDGEweb off `origin/main` in your scratchpad (`git -C ../EDGEweb worktree add --detach <scratch>/edgeweb-wt origin/main`), never in `../EDGEweb` itself, which other sessions use. Before each edit, `git fetch` and `git reset --hard origin/main` in the worktree.
+- Edit with a short Python script from a file: slice the JSON from the first `{` to the last `}`, change only EDGEfactory's object, write it back with `json.dumps(d, indent=1, ensure_ascii=False)` and the text around it unchanged. Read `git diff --stat` after: only `status.js`, only your object.
+- Commit as `CyberbuildsAI`, push `HEAD:main` (fetch and rebase, then push again, if another session pushed first), then `git pull --ff-only` in `../EDGEweb`. No `?v=` bump: the page loads the file fresh.
+- **Words:** phases `done`, `built, tests pending`, `in progress`, `planned`; tests `passed`, `not run`, `partly run`, `failed`. Never mark a test passed or a phase done that this repo's own docs do not; a test with a step still to run is `partly run`.
+- **Owner items (`ownerActions`):** only what the owner must do or decide, never reminders or policies. A new item takes the ref `FT<ownerSeq + 1>` and raises `ownerSeq`; a ref is never reused. A finished item stays, with `done` (the date) and `outcome`, and is never deleted. Never add refs to `ownerSummary` (EDGEweb's own).
+- **A hand test** goes in `handTests` with `waits` (`owner`, `script`, `other` or `nothing`); one that waits on the owner names its owner item's ref in `ref`.
+- `nextRelease.state` is one of `ready`, `gated`, `building`, `nothing gathered`, `no release planned`. `checkedBy` starts with this session's name and the date.

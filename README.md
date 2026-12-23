@@ -15,10 +15,10 @@ An AI automation and pipeline builder for Cyberpunk 2077: a concept goes in, a g
 - **A canvas of blocks**: text to image, image to views, image to 3D, EDGEfab and EDGEmat steps, the Shadow Box, wired into a graph you build by hand or an assistant builds from your description.
 - **One of the EDGE tools**: it works beside them, such as EDGEfab for props and EDGEmat for materials, rather than in place of them.
 
-**[Docs](https://edgemodders.github.io/EDGEfactory/)** &middot; [Design](docs/design.md) &middot; [Changelog](CHANGELOG.md) &middot; [Tests](docs/testing.md)
+**[Docs](https://edgemodders.github.io/EDGEfactory/)** &middot; [Design](docs/design.md) &middot; [Build plan](docs/build-plan.md) &middot; [Changelog](CHANGELOG.md) &middot; [Tests](docs/testing.md)
 
 > [!NOTE]
-> **Status: S0, the repo set up on 2026-12-23. Nothing is released and there is nothing to install yet.** The design is in [docs/design.md](docs/design.md), draft 1: the canvas, its blocks and the phases F1 to F6, to agree before F1.
+> **Status: S0, the repo set up on 2026-12-23. Nothing is released and there is nothing to install yet.** The design is in [docs/design.md](docs/design.md) (draft 1, agreed with the owner): a canvas of blocks and the phases F1 to F6. F1, the canvas, is next ([build plan](docs/build-plan.md)).
 
 ## Repo layout
 
