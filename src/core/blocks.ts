@@ -1,0 +1,247 @@
+// The block kinds, as data: one entry per kind (docs/design.md, "First blocks"). In F1 no block runs;
+// `runner` says what will run it from F2 on. The EDGE blocks' settings are the inputs of the functions
+// they will call (EDGEfab's fab_make, fab_material and fab_add, EDGEmat's mat_generate and mat_from_image).
+import { SettingsSchema, SettingSchema } from "./settings";
+import { WireType } from "./types";
+
+export type Runner = "local" | "edge" | "remote" | "extension" | "none";
+
+export const RUNNER_NAMES: Record<Runner, string> = {
+  local: "Runs on this PC",
+  edge: "Runs an EDGE tool's code",
+  remote: "Calls an online service",
+  extension: "Runs through an EDGE extension",
+  none: "Does not run",
+};
+
+export interface InputPort {
+  id: string;
+  title: string;
+  /** The types it takes. */
+  accepts: WireType[];
+  /** Takes any number of wires. */
+  list?: boolean;
+  optional?: boolean;
+}
+
+export interface OutputPort {
+  id: string;
+  title: string;
+  type: WireType;
+  /** Gives several of its type. */
+  list?: boolean;
+  /** What comes out has the type of what goes into this input: an upscaled views picture is still one. */
+  follows?: string;
+}
+
+export interface BlockKind {
+  kind: string;
+  title: string;
+  group: string;
+  description: string;
+  inputs: InputPort[];
+  outputs: OutputPort[];
+  settings: SettingsSchema;
+  runner: Runner;
+  /** The setting shown inside the block, for a kind whose result is what the creator typed or chose. */
+  shows?: string;
+}
+
+/** The palette's groups, in order. */
+export const GROUPS = ["Inputs", "Images", "3D", "EDGE tools", "Game", "Flow"];
+
+const settings = (properties: Record<string, SettingSchema> = {}): SettingsSchema => ({ type: "object", properties });
+
+const imageProvider: SettingSchema = {
+  type: "string", title: "Provider", description: "Whose image model to ask, with your own key.",
+  enum: ["openai", "gemini"], enumTitles: ["OpenAI", "Google Gemini"], default: "openai",
+};
+const imageSize: SettingSchema = {
+  type: "string", title: "Size", enum: ["1024x1024", "1536x1024", "1024x1536"],
+  enumTitles: ["Square (1024 x 1024)", "Wide (1536 x 1024)", "Tall (1024 x 1536)"], default: "1024x1024",
+};
+
+export const BLOCK_KINDS: BlockKind[] = [
+  {
+    kind: "text", title: "Text", group: "Inputs", runner: "local", shows: "text",
+    description: "Words for the blocks after it: a prompt, a description.",
+    inputs: [],
+    outputs: [{ id: "text", title: "Text", type: "text" }],
+    settings: settings({ text: { type: "string", title: "Text", format: "multiline", default: "" } }),
+  },
+  {
+    kind: "image-file", title: "Image file", group: "Inputs", runner: "local", shows: "file",
+    description: "A picture from this PC.",
+    inputs: [],
+    outputs: [{ id: "image", title: "Image", type: "image" }],
+    settings: settings({ file: { type: "string", title: "File", format: "file", extensions: ["png", "jpg", "jpeg"], default: "" } }),
+  },
+  {
+    kind: "model-file", title: "Model file", group: "Inputs", runner: "local", shows: "file",
+    description: "A 3D model from this PC, as a GLB.",
+    inputs: [],
+    outputs: [{ id: "model", title: "Model", type: "model" }],
+    settings: settings({ file: { type: "string", title: "File", format: "file", extensions: ["glb"], default: "" } }),
+  },
+  {
+    kind: "project", title: "Project", group: "Inputs", runner: "local", shows: "folder",
+    description: "The WolvenKit project a game object is built into.",
+    inputs: [],
+    outputs: [{ id: "project", title: "Project", type: "project" }],
+    settings: settings({ folder: { type: "string", title: "Project folder", format: "folder", default: "" } }),
+  },
+  {
+    kind: "text-to-image", title: "Text to image", group: "Images", runner: "remote",
+    description: "Makes a picture from words. Run it again until it makes one you like.",
+    inputs: [
+      { id: "prompt", title: "Prompt", accepts: ["text"] },
+      { id: "references", title: "References", accepts: ["image"], list: true, optional: true },
+    ],
+    outputs: [{ id: "image", title: "Image", type: "image" }],
+    settings: settings({
+      provider: imageProvider,
+      size: imageSize,
+      count: { type: "integer", title: "Pictures per run", minimum: 1, maximum: 4, default: 1 },
+    }),
+  },
+  {
+    kind: "edit-image", title: "Edit image", group: "Images", runner: "remote",
+    description: "Changes a picture by a described edit.",
+    inputs: [
+      { id: "image", title: "Image", accepts: ["image"] },
+      { id: "edit", title: "Edit", accepts: ["text"] },
+    ],
+    outputs: [{ id: "image", title: "Image", type: "image", follows: "image" }],
+    settings: settings({ provider: imageProvider }),
+  },
+  {
+    kind: "upscale", title: "Upscale", group: "Images", runner: "remote",
+    description: "Makes a picture larger.",
+    inputs: [{ id: "image", title: "Image", accepts: ["image"] }],
+    outputs: [{ id: "image", title: "Image", type: "image", follows: "image" }],
+    settings: settings({
+      method: {
+        type: "string", title: "How", enum: ["resize", "service"], enumTitles: ["Plain resize, on this PC", "An image service"], default: "resize",
+      },
+      factor: { type: "integer", title: "Times larger", minimum: 2, maximum: 4, default: 2 },
+    }),
+  },
+  {
+    kind: "image-to-views", title: "Image to views", group: "Images", runner: "remote",
+    description: "Turns one picture into several views of the same thing on one sheet, as image to 3D needs.",
+    inputs: [
+      { id: "image", title: "Image", accepts: ["image"] },
+      { id: "notes", title: "Notes", accepts: ["text"], optional: true },
+    ],
+    outputs: [{ id: "views", title: "Views", type: "views" }],
+    settings: settings({
+      provider: imageProvider,
+      views: {
+        type: "string", title: "Views", enum: ["front-side-back", "front-left-back-right", "front-side-back-top"],
+        enumTitles: ["Three: front, side, back", "Four: front, left, back, right", "Four: front, side, back, top"], default: "front-left-back-right",
+      },
+    }),
+  },
+  {
+    kind: "image-to-3d", title: "Image to 3D", group: "3D", runner: "remote",
+    description: "Makes a 3D model with parts and textures from a picture or a views sheet.",
+    inputs: [{ id: "image", title: "Views or image", accepts: ["views", "image"] }],
+    outputs: [{ id: "model", title: "Model", type: "model" }],
+    settings: settings({
+      provider: { type: "string", title: "Provider", description: "Whose 3D service to ask, with your own key.", enum: ["tripo"], enumTitles: ["Tripo"], default: "tripo" },
+      parts: { type: "boolean", title: "In parts", description: "Each part gets a material of its own, so each can take a game material.", default: true },
+      detail: { type: "string", title: "Detail", enum: ["standard", "high"], enumTitles: ["Standard", "High"], default: "standard" },
+    }),
+  },
+  {
+    kind: "edgefab-make-prop", title: "EDGEfab: Make a prop", group: "EDGE tools", runner: "edge",
+    description: "Prepares a model for the game: real size, standing on its base, with levels of detail.",
+    inputs: [{ id: "model", title: "Model", accepts: ["model"] }],
+    outputs: [{ id: "prop", title: "Prop", type: "prop" }],
+    settings: settings({
+      name: { type: "string", title: "Name", default: "" },
+      height: { type: "number", title: "Height in metres", description: "A model in parts comes without a real size.", minimum: 0.01, maximum: 100, default: 1 },
+    }),
+  },
+  {
+    kind: "edgefab-game-materials", title: "EDGEfab: Game materials", group: "EDGE tools", runner: "edge",
+    description: "Finds the game's own materials for the prop's parts, through EDGEmat.",
+    inputs: [{ id: "prop", title: "Prop", accepts: ["prop"] }],
+    outputs: [
+      { id: "prop", title: "Prop", type: "prop" },
+      { id: "materials", title: "Materials", type: "material", list: true },
+    ],
+    settings: settings(),
+  },
+  {
+    kind: "edgemat-new-material", title: "EDGEmat: New material", group: "EDGE tools", runner: "edge",
+    description: "Makes a new material from words (through an image service) or from a picture (on this PC).",
+    inputs: [{ id: "source", title: "Text or image", accepts: ["text", "image"] }],
+    outputs: [{ id: "material", title: "Material", type: "material" }],
+    settings: settings({
+      name: { type: "string", title: "Name", default: "" },
+      shine: { type: "string", title: "Shine", enum: ["matte", "satin", "glossy"], enumTitles: ["Matte", "Satin", "Glossy"], default: "satin" },
+      metal: { type: "boolean", title: "Metal", default: false },
+      bumps: { type: "number", title: "Bumps", description: "0 is flat, 1 moderate, 2 strong.", minimum: 0, maximum: 2, default: 1 },
+      repeat: { type: "integer", title: "Repeats", description: "How many times it repeats across the object.", minimum: 1, maximum: 32, default: 4 },
+    }),
+  },
+  {
+    kind: "add-to-project", title: "Add to project", group: "Game", runner: "edge",
+    description: "Builds the prop into a WolvenKit project, ready for the game to load.",
+    inputs: [
+      { id: "prop", title: "Prop", accepts: ["prop"] },
+      { id: "project", title: "Project", accepts: ["project"] },
+    ],
+    outputs: [{ id: "gameobject", title: "Game object", type: "gameobject" }],
+    settings: settings({
+      name: { type: "string", title: "File name", description: "Empty: the prop's own name.", default: "" },
+      collision: {
+        type: "string", title: "Collision", enum: ["physical", "box", "none"], enumTitles: ["Physical", "Box", "None"], default: "physical",
+      },
+    }),
+  },
+  {
+    kind: "shadow-box", title: "Shadow Box", group: "Game", runner: "extension",
+    description: "Shows the game object in the running game, in EDGEfab's Shadow Box.",
+    inputs: [{ id: "gameobject", title: "Game object", accepts: ["gameobject"] }],
+    outputs: [],
+    settings: settings({
+      title: { type: "string", title: "Title", description: "A line for the box's panel.", default: "" },
+      time: { type: "string", title: "Time", enum: ["stopped", "running"], enumTitles: ["Standing still", "Running"], default: "stopped" },
+    }),
+  },
+  {
+    kind: "pick", title: "Pick", group: "Flow", runner: "local",
+    description: "Stops here until you pick which result goes on.",
+    inputs: [{ id: "in", title: "In", accepts: ["any"] }],
+    outputs: [{ id: "out", title: "Picked", type: "any", follows: "in" }],
+    settings: settings({
+      several: { type: "boolean", title: "Allow several", description: "Each one picked goes on, side by side.", default: false },
+    }),
+  },
+  {
+    kind: "note", title: "Note", group: "Flow", runner: "none", shows: "text",
+    description: "A comment on the paper.",
+    inputs: [],
+    outputs: [],
+    settings: settings({ text: { type: "string", title: "Note", format: "multiline", default: "" } }),
+  },
+];
+
+const byKind = new Map(BLOCK_KINDS.map((k) => [k.kind, k]));
+
+export function blockKind(kind: string): BlockKind | undefined {
+  return byKind.get(kind);
+}
+
+/** The kinds whose title, group or description hold every word of the search; titles that match come first. */
+export function findKinds(search: string, kinds: readonly BlockKind[] = BLOCK_KINDS): BlockKind[] {
+  const words = search.toLowerCase().split(/\s+/).filter(Boolean);
+  const inTitle = (k: BlockKind) => words.every((w) => k.title.toLowerCase().includes(w));
+  const hits = kinds.filter((k) => {
+    const all = `${k.title} ${k.group} ${k.description}`.toLowerCase();
+    return words.every((w) => all.includes(w));
+  });
+  return words.length ? [...hits.filter(inTitle), ...hits.filter((k) => !inTitle(k))] : hits;
+}
