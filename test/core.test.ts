@@ -3,7 +3,7 @@ import * as assert from "node:assert/strict";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { BLOCK_KINDS, GROUPS, blockKind, findKinds } from "../src/core/blocks";
-import { Pipeline, checkPipeline, newPipeline, nextId, outputType, parsePipeline, serializePipeline, wireProblem } from "../src/core/pipeline";
+import { Pipeline, checkPipeline, newPipeline, nextId, outputType, parsePipeline, serializePipeline, wireProblem, withEnding } from "../src/core/pipeline";
 import { Op, applyOps, connectOps, duplicateOps } from "../src/core/ops";
 import { schemaProblems } from "../src/core/settings";
 import { PORT_TYPES } from "../src/core/types";
@@ -138,6 +138,11 @@ test("changes: a batch is whole or nothing, and never touches what it was given"
   const moved = applyOps(p, [{ op: "move", moves: [{ id: "b1", x: 21, y: -7 }] }]).blocks[0];
   assert.deepEqual([moved.x, moved.y], [16, 0]);
   assert.equal(serializePipeline(p), before);
+});
+
+test("a new file has the ending once", () => {
+  for (const f of ["/w/crate", "/w/crate.json", "/w/crate.factory", "/w/crate.factory.json", "/w/crate.factory.json.factory.json"]) assert.equal(withEnding(f), "/w/crate.factory.json");
+  assert.equal(withEnding("/w.json/a.b"), "/w.json/a.b.factory.json");
 });
 
 test("ids are above every one used before", () => {

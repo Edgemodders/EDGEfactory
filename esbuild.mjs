@@ -1,4 +1,4 @@
-// Bundles the extension (CommonJS, VS Code's module loader). `node esbuild.mjs --watch` rebuilds on
+// Bundles the extension (CommonJS, VS Code's module loader) and the canvas's page (dist/webview). `node esbuild.mjs --watch` rebuilds on
 // change; `--tests` bundles test/*.test.ts for `node --test "dist-test/*.test.cjs"`; `--production`
 // (vsce's prepublish) minifies, with no source maps.
 import * as esbuild from "esbuild";
@@ -31,6 +31,16 @@ const testBuild = {
   logLevel: "warning",
 };
 
+/** The canvas's page: one script, run in the browser. */
+const page = {
+  ...common,
+  platform: "browser",
+  format: "iife",
+  target: "es2022",
+  entryPoints: { canvas: "src/webview/canvas.ts" },
+  outdir: "dist/webview",
+};
+
 if (tests) await esbuild.build(testBuild);
-else if (watch) await (await esbuild.context(extension)).watch();
-else await esbuild.build(extension);
+else if (watch) await Promise.all([extension, page].map(async (b) => (await esbuild.context(b)).watch()));
+else await Promise.all([extension, page].map((b) => esbuild.build(b)));

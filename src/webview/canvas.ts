@@ -1,0 +1,821 @@
+// The canvas's page: graph paper with blocks and wires, the palette on the left, the settings panel on
+// the right. Blocks are elements, wires one SVG layer. A change shows here at once and goes to the
+// extension as data (core/ops.ts), which writes it into the file and sends the file's pipeline back.
+import { BlockKind, GROUPS, InputPort, OutputPort, blockKind, findKinds } from "../core/blocks";
+import { Op, applyOps, connectOps, duplicateOps } from "../core/ops";
+import { Block, End, GRID, Pipeline, Problem, View, Wire, checkPipeline, findBlock, highestId, nextId, outputType, sameWire, snap, titleOf } from "../core/pipeline";
+import { settingValue } from "../core/settings";
+import { typeName, typeNames } from "../core/types";
+import { ToExtension, ToPage } from "../messages";
+import { button, el, svg } from "./dom";
+import { BLOCK_WIDTH, Box, Point, between, fitView, portPoint, toPaper, touches, wirePath, zoomAt } from "./geometry";
+import { Panel } from "./panel";
+
+interface Kept {
+  view?: View;
+  palette?: boolean;
+}
+declare function acquireVsCodeApi(): { postMessage(m: ToExtension): void; getState(): Kept | undefined; setState(s: Kept): void };
+const vscode = acquireVsCodeApi();
+
+let pipeline: Pipeline | undefined;
+let problems: Problem[] = [];
+let view: View = { x: 0, y: 0, zoom: 1 };
+let viewSet = false;
+let seq = 0;
+/** The highest block number seen, so an id is not used again after its block is gone. */
+let highest = 0;
+const selected = new Set<string>();
+let selectedWire: Wire | undefined;
+/** A pointer drag in progress: how it moves and ends. What the extension sends meanwhile waits. */
+let drag: { move(e: PointerEvent): void; end(e: PointerEvent | undefined): void } | undefined;
+let waiting: Extract<ToPage, { type: "load" }> | undefined;
+
+// ---- the page's parts
+
+const paper = el("div");
+paper.id = "paper";
+paper.tabIndex = 0;
+paper.setAttribute("aria-label", "The canvas");
+const world = el("div");
+world.id = "world";
+const wires = svg("svg", { id: "wires" });
+const blocks = el("div");
+blocks.id = "blocks";
+const live = svg("svg", { id: "live" });
+const loose = svg("path", { class: "wire loose" });
+live.append(loose);
+world.append(wires, blocks, live);
+const band = el("div");
+band.id = "band";
+band.hidden = true;
+const empty = el("div", "", "Drag a block from the list onto the paper, or double-click the paper to search.");
+empty.id = "empty";
+paper.append(world, band, empty);
+
+const note = el("div");
+note.id = "note";
+note.setAttribute("role", "status");
+note.hidden = true;
+const broken = el("div");
+broken.id = "broken";
+broken.hidden = true;
+
+const panel = new Panel({
+  set: (id, key, value) => change([{ op: "set", id, key, value }]),
+  browse: (id, key) => {
+    panel.flush();
+    vscode.postMessage({ type: "browse", id, key });
+  },
+  closed: () => paper.focus(),
+});
+
+// ---- changes
+
+/** Makes changes here and in the file. What is refused is said, and nothing changes. */
+function change(ops: Op[]): boolean {
+  if (!pipeline || !ops.length) return false;
+  try {
+    pipeline = applyOps(pipeline, ops);
+  } catch (err) {
+    say((err as Error).message);
+    return false;
+  }
+  vscode.postMessage({ type: "ops", seq: ++seq, ops });
+  render();
+  return true;
+}
+
+window.addEventListener("message", (e: MessageEvent<ToPage>) => {
+  const m = e.data;
+  if (m.type === "load") {
+    if (drag) waiting = m;
+    else load(m);
+  } else if (m.type === "refused") say(m.text);
+  else if (m.type === "add") {
+    panel.flush();
+    addBlock(m.kind);
+  }
+});
+
+function load(m: Extract<ToPage, { type: "load" }>): void {
+  if (m.ack < seq) return; // it does not hold the newest change yet: the answer to that one follows
+  broken.hidden = !m.error;
+  if (m.error) {
+    broken.replaceChildren(el("h2", "", "This pipeline cannot be shown"), el("p", "", m.error), button("Open as Text", "Put it right in the text editor", () => vscode.postMessage({ type: "openText" })));
+  }
+  pipeline = m.pipeline;
+  if (pipeline) highest = Math.max(highest, highestId(pipeline));
+  render();
+  if (pipeline && !viewSet) {
+    viewSet = true;
+    const kept = vscode.getState()?.view ?? m.view ?? pipeline.view;
+    if (kept) setView(kept);
+    else fit();
+  }
+}
+
+// ---- drawing
+
+const drawn = new Map<string, { element: HTMLElement; as: string }>();
+
+function render(): void {
+  const p = pipeline;
+  problems = p ? checkPipeline(p) : [];
+  for (const id of selected) if (!p || !findBlock(p, id)) selected.delete(id);
+  if (selectedWire && !p?.wires.some((w) => sameWire(w, selectedWire!))) selectedWire = undefined;
+  empty.hidden = !p || p.blocks.length > 0;
+
+  // A block's element stays while the block does, and is filled again only when it shows something else:
+  // a click that began on it must end on it.
+  const here = new Set(p?.blocks.map((b) => b.id));
+  for (const [id, d] of drawn) {
+    if (here.has(id)) continue;
+    d.element.remove();
+    drawn.delete(id);
+  }
+  for (const b of p?.blocks ?? []) {
+    const mine = problems.filter((x) => x.block === b.id).map((x) => x.text);
+    const wired = p!.wires.filter((w) => w.from.block === b.id || w.to.block === b.id);
+    const as = JSON.stringify([b.kind, b.settings, mine, wired, blockKind(b.kind)?.outputs.map((o) => outputType(p!, { block: b.id, port: o.id }))]);
+    let d = drawn.get(b.id);
+    if (!d) {
+      d = { element: el("section", "block"), as: "" };
+      d.element.dataset.id = b.id;
+      drawn.set(b.id, d);
+      blocks.append(d.element);
+    }
+    if (d.as !== as) {
+      d.as = as;
+      fillBlock(d.element, b, mine, wired);
+    }
+    d.element.style.left = `${b.x}px`;
+    d.element.style.top = `${b.y}px`;
+  }
+  drawWires();
+  drawSelection();
+  drawProblems();
+}
+
+/** The ports a block shows: its kind's, or for a kind this EDGEfactory does not know, the ones its wires name. */
+function portsOf(b: Block): { inputs: InputPort[]; outputs: OutputPort[] } {
+  const kind = blockKind(b.kind);
+  if (kind) return kind;
+  const names = (ends: End[]) => [...new Set(ends.filter((e) => e.block === b.id).map((e) => e.port))];
+  return {
+    inputs: names(pipeline!.wires.map((w) => w.to)).map((id) => ({ id, title: id, accepts: ["any"] })),
+    outputs: names(pipeline!.wires.map((w) => w.from)).map((id) => ({ id, title: id, type: "any" })),
+  };
+}
+
+function fillBlock(element: HTMLElement, b: Block, wrong: string[], wired: Wire[]): void {
+  const kind = blockKind(b.kind);
+  element.classList.toggle("wrong", wrong.length > 0);
+  element.classList.toggle("note", b.kind === "note");
+  const bar = el("header", "", el("span", "title", titleOf(b)));
+  bar.title = kind?.description ?? "";
+  if (wrong.length) {
+    const mark = el("span", "mark", "!");
+    mark.title = wrong.join("\n");
+    bar.append(mark);
+  }
+  const gear = button("", "Settings", () => openPanel(b.id), "gear icon");
+  gear.setAttribute("aria-label", `${titleOf(b)}: settings`);
+  gear.append(gearIcon());
+  bar.append(gear);
+
+  const { inputs, outputs } = portsOf(b);
+  const ports = el("div", "ports");
+  const column = (side: "in" | "out") => {
+    const c = el("div", side);
+    for (const port of side === "in" ? inputs : outputs) {
+      const input = side === "in" ? (port as InputPort) : undefined;
+      const type = input ? (input.accepts.length === 1 ? input.accepts[0] : "any") : outputType(pipeline!, { block: b.id, port: port.id });
+      const has = wired.some((w) => (input ? w.to.block === b.id && w.to.port === port.id : w.from.block === b.id && w.from.port === port.id));
+      const row = el("div", `port${has ? " wired" : ""}${port.list ? " many" : ""}${input?.optional ? " optional" : ""}`, el("i"), el("span", "", port.title));
+      row.dataset.port = port.id;
+      row.dataset.side = side;
+      row.dataset.type = input ? input.accepts[0] : type;
+      row.title = input
+        ? `${port.title}: takes ${typeNames(input.accepts)}${input.list ? ", any number" : ""}${input.optional ? " (optional)" : has ? "" : ". It needs a wire"}`
+        : `${port.title}: gives ${typeName(type)}${port.list ? ", several" : ""}`;
+      c.append(row);
+    }
+    return c;
+  };
+  if (inputs.length || outputs.length) ports.append(column("in"), column("out"));
+  element.replaceChildren(bar, ports, resultOf(b, kind));
+}
+
+/** Inside the block: what the creator typed or chose, or where the result will show (F2). */
+function resultOf(b: Block, kind: BlockKind | undefined): HTMLElement {
+  if (!kind) return el("div", "result dim", "Unknown block");
+  if (!kind.shows) return el("div", "result dim", "Not run yet");
+  const value = String(settingValue(kind.settings, b.settings, kind.shows) ?? "");
+  const format = kind.settings.properties[kind.shows].format;
+  if (!value.trim()) return el("div", "result dim", format === "file" ? "No file chosen" : format === "folder" ? "No folder chosen" : "Nothing written yet");
+  const r = el("div", "result words", format === "multiline" ? value : value.split(/[\\/]/).filter(Boolean).pop() ?? value);
+  if (format !== "multiline") r.title = value;
+  return r;
+}
+
+function gearIcon(): SVGSVGElement {
+  const s = svg("svg", { viewBox: "0 0 16 16", width: "14", height: "14" });
+  s.append(svg("path", { d: "M2 4h7M13 4h1M2 12h1M7 12h7", stroke: "currentColor", "stroke-width": "1.4", fill: "none" }), svg("circle", { cx: "11", cy: "4", r: "1.8", stroke: "currentColor", "stroke-width": "1.4", fill: "none" }), svg("circle", { cx: "5", cy: "12", r: "1.8", stroke: "currentColor", "stroke-width": "1.4", fill: "none" }));
+  return s;
+}
+
+/** A port's place on the paper; `at` gives blocks' places while they are dragged. */
+function endPoint(e: End, side: "in" | "out", at?: ReadonlyMap<string, Point>): Point | undefined {
+  const b = pipeline && findBlock(pipeline, e.block);
+  if (!b) return undefined;
+  const { inputs, outputs } = portsOf(b);
+  const index = (side === "in" ? inputs : outputs).findIndex((x) => x.id === e.port);
+  return index < 0 ? undefined : portPoint(at?.get(b.id) ?? b, side, index);
+}
+
+function drawWires(at?: ReadonlyMap<string, Point>): void {
+  const out: SVGElement[] = [];
+  for (const [i, w] of (pipeline?.wires ?? []).entries()) {
+    const [a, b] = [endPoint(w.from, "out", at), endPoint(w.to, "in", at)];
+    if (!a || !b) continue; // one of its ends is not there: the problems list has it
+    const g = svg("g", { "data-wire": String(i) });
+    if (selectedWire && sameWire(w, selectedWire)) g.classList.add("selected");
+    if (problems.some((x) => x.wire === i)) g.classList.add("wrong");
+    const type = outputType(pipeline!, w.from);
+    g.append(svg("path", { class: "hit", d: wirePath(a, b) }), svg("path", { class: "wire", "data-type": type, d: wirePath(a, b) }));
+    out.push(g);
+  }
+  wires.replaceChildren(...out);
+}
+
+function drawSelection(): void {
+  for (const [id, d] of drawn) d.element.classList.toggle("selected", selected.has(id));
+  for (const g of wires.children) {
+    const w = pipeline!.wires[Number((g as SVGElement).dataset.wire)];
+    g.classList.toggle("selected", !!selectedWire && sameWire(w, selectedWire));
+  }
+  if (panel.open) {
+    const only = selected.size === 1 && pipeline ? findBlock(pipeline, [...selected][0]) : undefined;
+    panel.show(only, problems.filter((x) => x.block === only?.id));
+  }
+}
+
+function select(ids: Iterable<string>, wire?: Wire): void {
+  const next = [...ids]; // it may be the selection itself
+  selected.clear();
+  for (const id of next) selected.add(id);
+  selectedWire = wire;
+  drawSelection();
+}
+
+function openPanel(id: string): void {
+  const b = pipeline && findBlock(pipeline, id);
+  if (!b) return;
+  select([id]);
+  panel.show(b, problems.filter((x) => x.block === id));
+  panel.focusFirst();
+}
+
+// ---- the view
+
+function drawView(): void {
+  world.style.transform = `translate(${view.x}px, ${view.y}px) scale(${view.zoom})`;
+  paper.style.setProperty("--x", `${view.x}px`);
+  paper.style.setProperty("--y", `${view.y}px`);
+  paper.style.setProperty("--grid", `${GRID * view.zoom}px`);
+  paper.classList.toggle("far", view.zoom < 0.5);
+  zoomText.textContent = `${Math.round(view.zoom * 100)}%`;
+}
+
+let viewTimer: ReturnType<typeof setTimeout> | undefined;
+function setView(v: View): void {
+  view = v;
+  drawView();
+  vscode.setState({ ...vscode.getState(), view });
+  clearTimeout(viewTimer);
+  viewTimer = setTimeout(() => vscode.postMessage({ type: "view", view }), 400);
+}
+
+/** The part of the window with nothing over it. */
+function clearArea(): Box {
+  const left = palette.hidden ? 0 : palette.offsetWidth;
+  return { x: left, y: 0, w: Math.max(200, paper.clientWidth - left - (panel.open ? panel.element.offsetWidth : 0)), h: Math.max(200, paper.clientHeight) };
+}
+
+function boxOf(b: Block): Box {
+  return { x: b.x, y: b.y, w: BLOCK_WIDTH, h: drawn.get(b.id)?.element.offsetHeight ?? 100 };
+}
+
+function fit(): void {
+  setView(fitView((pipeline?.blocks ?? []).map(boxOf), clearArea()));
+}
+
+function zoomBy(factor: number): void {
+  const a = clearArea();
+  setView(zoomAt(view, { x: a.x + a.w / 2, y: a.y + a.h / 2 }, view.zoom * factor));
+}
+
+function reveal(id: string): void {
+  const b = pipeline && findBlock(pipeline, id);
+  if (!b) return;
+  select([id]);
+  const a = clearArea();
+  const box = boxOf(b);
+  setView({ zoom: view.zoom, x: a.x + a.w / 2 - (b.x + box.w / 2) * view.zoom, y: a.y + a.h / 2 - (b.y + box.h / 2) * view.zoom });
+}
+
+const inPaper = (e: { clientX: number; clientY: number }): Point => {
+  const r = paper.getBoundingClientRect();
+  return { x: e.clientX - r.left, y: e.clientY - r.top };
+};
+
+paper.addEventListener("wheel", (e) => {
+  if ((e.target as Element).closest("#search")) return; // its list scrolls
+  e.preventDefault();
+  closeSearch();
+  const step = e.deltaMode === 1 ? e.deltaY * 33 : e.deltaY;
+  setView(zoomAt(view, inPaper(e), view.zoom * Math.exp(-step * 0.0015)));
+}, { passive: false });
+
+// ---- adding blocks
+
+/** Adds a block with the middle of its title at a place on the paper, or in the middle of the window. */
+function addBlock(kind: string, at?: Point): void {
+  if (!pipeline) return;
+  let to: Point;
+  if (at) to = { x: snap(at.x - BLOCK_WIDTH / 2), y: snap(at.y - GRID) };
+  else {
+    const a = clearArea();
+    const middle = toPaper(view, { x: a.x + a.w / 2, y: a.y + a.h / 2 });
+    to = { x: snap(middle.x - BLOCK_WIDTH / 2), y: snap(middle.y - 48) };
+    while (pipeline.blocks.some((b) => b.x === to.x && b.y === to.y)) to = { x: to.x + GRID * 2, y: to.y + GRID * 2 };
+  }
+  const id = nextId(pipeline, highest);
+  if (!change([{ op: "add", id, kind, ...to }])) return;
+  highest = Number(id.slice(1));
+  select([id]);
+}
+
+function kindButton(k: BlockKind, cls: string): HTMLButtonElement {
+  const b = el("button", cls, k.title);
+  b.type = "button";
+  b.dataset.kind = k.kind;
+  b.title = k.description;
+  return b;
+}
+
+const palette = el("nav");
+palette.id = "palette";
+const paletteSearch = el("input");
+paletteSearch.type = "search";
+paletteSearch.placeholder = "Find a block";
+paletteSearch.setAttribute("aria-label", "Find a block");
+const paletteList = el("div", "list");
+palette.append(paletteSearch, paletteList);
+
+function drawPalette(): void {
+  const found = findKinds(paletteSearch.value);
+  const rows: Node[] = [];
+  for (const g of GROUPS) {
+    const kinds = found.filter((k) => k.group === g);
+    if (kinds.length) rows.push(el("h3", "", g), ...kinds.map((k) => kindButton(k, "kind")));
+  }
+  paletteList.replaceChildren(...(rows.length ? rows : [el("p", "dim", "No block has those words.")]));
+}
+paletteSearch.addEventListener("input", drawPalette);
+
+function showPalette(on: boolean): void {
+  palette.hidden = !on;
+  paletteButton.classList.toggle("on", on);
+  vscode.setState({ ...vscode.getState(), palette: on });
+}
+
+paletteList.addEventListener("pointerdown", (e) => {
+  const from = (e.target as Element).closest<HTMLElement>("[data-kind]");
+  if (!from || e.button !== 0) return;
+  const start = { x: e.clientX, y: e.clientY };
+  let ghost: HTMLElement | undefined;
+  begin(from, e, {
+    move(m) {
+      if (!ghost && Math.hypot(m.clientX - start.x, m.clientY - start.y) < 5) return;
+      if (!ghost) document.body.append((ghost = el("div", "ghost", from.textContent ?? "")));
+      ghost.style.transform = `translate(${m.clientX}px, ${m.clientY}px) translate(-50%, -50%)`;
+    },
+    end(m) {
+      ghost?.remove();
+      if (!ghost || !m) return;
+      if (document.elementFromPoint(m.clientX, m.clientY)?.closest("#paper")) {
+        addBlock(from.dataset.kind!, toPaper(view, inPaper(m)));
+        paper.focus();
+      }
+    },
+  });
+});
+paletteList.addEventListener("dblclick", (e) => {
+  const k = (e.target as Element).closest<HTMLElement>("[data-kind]");
+  if (k) addBlock(k.dataset.kind!);
+});
+// Enter on a row: a click no pointer made.
+paletteList.addEventListener("click", (e) => {
+  const k = (e.target as Element).closest<HTMLElement>("[data-kind]");
+  if (k && e.detail === 0) addBlock(k.dataset.kind!);
+});
+
+let search: HTMLElement | undefined;
+function closeSearch(): void {
+  const s = search;
+  search = undefined;
+  s?.remove();
+}
+
+/** A double-click on the paper: a small search there, whose choice lands there. */
+function openSearch(at: Point): void {
+  closeSearch();
+  const box = el("div");
+  box.id = "search";
+  const input = el("input");
+  input.type = "text";
+  input.placeholder = "Add a block";
+  input.setAttribute("aria-label", "Add a block");
+  const list = el("div", "list");
+  let current = 0;
+  const choose = (kind: string | undefined) => {
+    if (!kind) return;
+    closeSearch();
+    addBlock(kind, toPaper(view, at));
+    paper.focus();
+  };
+  const draw = () => {
+    const found = findKinds(input.value);
+    current = Math.max(0, Math.min(current, found.length - 1));
+    list.replaceChildren(...(found.length ? found.map((k, i) => {
+      const b = kindButton(k, i === current ? "kind on" : "kind");
+      b.append(el("small", "", k.group));
+      b.addEventListener("click", () => choose(k.kind));
+      return b;
+    }) : [el("p", "dim", "No block has those words.")]));
+    list.children[current]?.scrollIntoView({ block: "nearest" });
+  };
+  input.addEventListener("input", () => {
+    current = 0;
+    draw();
+  });
+  input.addEventListener("keydown", (e) => {
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      current += e.key === "ArrowDown" ? 1 : -1;
+      draw();
+    } else if (e.key === "Enter") choose((list.children[current] as HTMLElement | undefined)?.dataset.kind);
+    else if (e.key === "Escape") {
+      closeSearch();
+      paper.focus();
+    } else return;
+    e.stopPropagation();
+  });
+  box.append(input, list);
+  search = box;
+  paper.append(box);
+  draw();
+  box.style.left = `${Math.max(0, Math.min(at.x, paper.clientWidth - box.offsetWidth - 8))}px`;
+  box.style.top = `${Math.max(0, Math.min(at.y, paper.clientHeight - box.offsetHeight - 8))}px`;
+  input.focus();
+}
+
+// ---- the pointer
+
+/** Starts a drag that keeps the pointer; a load that comes meanwhile waits for its end. */
+function begin(on: Element, e: PointerEvent, d: NonNullable<typeof drag>): void {
+  finish(undefined);
+  drag = d;
+  on.setPointerCapture(e.pointerId);
+  const stop = new AbortController();
+  const done = (last: PointerEvent | undefined) => {
+    stop.abort();
+    if (drag === d) finish(last);
+  };
+  on.addEventListener("pointermove", (m) => d.move(m as PointerEvent), { signal: stop.signal });
+  on.addEventListener("pointerup", (m) => done(m as PointerEvent), { signal: stop.signal });
+  on.addEventListener("pointercancel", () => done(undefined), { signal: stop.signal });
+  on.addEventListener("lostpointercapture", () => done(undefined), { signal: stop.signal });
+}
+
+/** Ends the drag; with no event it is given up. */
+function finish(e: PointerEvent | undefined): void {
+  const d = drag;
+  if (!d) return;
+  drag = undefined;
+  d.end(e);
+  const m = waiting;
+  waiting = undefined;
+  if (m) load(m);
+}
+
+paper.addEventListener("pointerdown", (e) => {
+  const target = e.target as Element;
+  if (target.closest("#search")) return;
+  closeSearch();
+  if (e.button === 1) {
+    e.preventDefault();
+    return pan(e);
+  }
+  if (e.button !== 0 || !pipeline || target.closest("button")) return;
+  e.preventDefault(); // no text selection; the focus is moved here instead, which applies a field left
+  paper.focus({ preventScroll: true });
+  const port = target.closest<HTMLElement>(".port");
+  const block = target.closest<HTMLElement>(".block");
+  const wire = target.closest<SVGElement>("[data-wire]");
+  if (port && block) dragWire(e, block.dataset.id!, port);
+  else if (block) dragBlocks(e, block.dataset.id!);
+  else if (wire) select([], pipeline.wires[Number(wire.dataset.wire)]);
+  else if (e.shiftKey) dragBand(e);
+  else pan(e, () => select([]));
+});
+
+paper.addEventListener("dblclick", (e) => {
+  // The presses were kept by the paper (begin), and so is this event: what is under the pointer is asked for.
+  const target = document.elementFromPoint(e.clientX, e.clientY);
+  if (!pipeline || !target || target.closest("#search, button, .port, [data-wire]")) return;
+  const block = target.closest<HTMLElement>(".block");
+  if (block) openPanel(block.dataset.id!);
+  else openSearch(inPaper(e));
+});
+
+/** Drags the paper; a press that goes nowhere is a click. */
+function pan(e: PointerEvent, click?: () => void): void {
+  const from = view;
+  let moved = false;
+  paper.classList.add("panning");
+  begin(paper, e, {
+    move(m) {
+      const [dx, dy] = [m.clientX - e.clientX, m.clientY - e.clientY];
+      if (!moved && Math.hypot(dx, dy) < 4) return;
+      moved = true;
+      setView({ ...from, x: from.x + dx, y: from.y + dy });
+    },
+    end() {
+      paper.classList.remove("panning");
+      if (!moved) click?.();
+    },
+  });
+}
+
+function dragBand(e: PointerEvent): void {
+  const start = inPaper(e);
+  const before = [...selected];
+  begin(paper, e, {
+    move(m) {
+      const b = between(start, inPaper(m));
+      band.hidden = false;
+      Object.assign(band.style, { left: `${b.x}px`, top: `${b.y}px`, width: `${b.w}px`, height: `${b.h}px` });
+      const [p, q] = [toPaper(view, b), toPaper(view, { x: b.x + b.w, y: b.y + b.h })];
+      const area = between(p, q);
+      select([...before, ...pipeline!.blocks.filter((x) => touches(boxOf(x), area)).map((x) => x.id)]);
+    },
+    end() {
+      band.hidden = true;
+    },
+  });
+}
+
+function dragBlocks(e: PointerEvent, id: string): void {
+  const was = selected.has(id);
+  if (e.shiftKey) {
+    select(was ? [...selected].filter((x) => x !== id) : [...selected, id]);
+    if (was) return;
+  } else if (!was) select([id]);
+  const moving = pipeline!.blocks.filter((b) => selected.has(b.id));
+  const lead = moving.find((b) => b.id === id)!;
+  let at: Map<string, Point> | undefined;
+  begin(paper, e, {
+    move(m) {
+      const [dx, dy] = [(m.clientX - e.clientX) / view.zoom, (m.clientY - e.clientY) / view.zoom];
+      if (!at && Math.hypot(m.clientX - e.clientX, m.clientY - e.clientY) < 4) return;
+      // The block held snaps, and the others keep their places beside it.
+      const [sx, sy] = [snap(lead.x + dx) - lead.x, snap(lead.y + dy) - lead.y];
+      at = new Map(moving.map((b) => [b.id, { x: b.x + sx, y: b.y + sy }]));
+      for (const [k, p] of at) Object.assign(drawn.get(k)!.element.style, { left: `${p.x}px`, top: `${p.y}px` });
+      drawWires(at);
+    },
+    end(m) {
+      const moves = m && at ? moving.filter((b) => at!.get(b.id)!.x !== b.x || at!.get(b.id)!.y !== b.y).map((b) => ({ id: b.id, ...at!.get(b.id)! })) : [];
+      if (moves.length) change([{ op: "move", moves }]);
+      else if (at) render();
+      else if (was && !e.shiftKey) select([id]); // a click on one of several leaves that one
+    },
+  });
+}
+
+/** Why a wire between two ends is refused, with the wire it would replace out of the way. */
+function refusal(from: End, to: End): string | undefined {
+  try {
+    applyOps(pipeline!, connectOps(pipeline!, from, to).ops);
+    return undefined;
+  } catch (err) {
+    return (err as Error).message;
+  }
+}
+
+/** Drags a wire out of a port; from an input that has its one wire, that wire's end is picked up. */
+function dragWire(e: PointerEvent, block: string, port: HTMLElement): void {
+  let fixed: End = { block, port: port.dataset.port! };
+  let side = port.dataset.side as "in" | "out";
+  let old: Wire | undefined;
+  if (side === "in" && !port.classList.contains("many")) {
+    old = pipeline!.wires.find((w) => w.to.block === block && w.to.port === fixed.port && endPoint(w.from, "out"));
+    if (old) [fixed, side] = [old.from, "out"];
+  }
+  const start = endPoint(fixed, side);
+  if (!start) return;
+  const ends = (other: End): [End, End] => (side === "out" ? [fixed, other] : [other, fixed]);
+  let moved = false;
+  const why = new Map<HTMLElement, string | undefined>();
+  const light = () => {
+    for (const row of blocks.querySelectorAll<HTMLElement>(".port")) {
+      const other = { block: row.closest<HTMLElement>(".block")!.dataset.id!, port: row.dataset.port! };
+      const no = row.dataset.side === side ? (side === "out" ? "A wire goes from an output to an input" : "A wire comes from an output") : refusal(...ends(other));
+      why.set(row, no);
+      row.classList.add(no ? "unfit" : "fit");
+    }
+    if (old) wires.querySelector(`[data-wire="${pipeline!.wires.indexOf(old)}"]`)?.classList.add("lifted");
+    loose.dataset.type = side === "out" ? outputType(pipeline!, fixed) : port.dataset.type;
+  };
+  begin(paper, e, {
+    move(m) {
+      if (!moved && Math.hypot(m.clientX - e.clientX, m.clientY - e.clientY) < 4) return;
+      if (!moved) light();
+      moved = true;
+      const p = toPaper(view, inPaper(m));
+      loose.setAttribute("d", side === "out" ? wirePath(start, p) : wirePath(p, start));
+    },
+    end(m) {
+      loose.setAttribute("d", "");
+      for (const row of why.keys()) row.classList.remove("fit", "unfit");
+      wires.querySelector(".lifted")?.classList.remove("lifted");
+      if (!m || !moved) return;
+      const under = document.elementFromPoint(m.clientX, m.clientY);
+      const on = under?.closest<HTMLElement>(".block");
+      if (!on) {
+        // Let go over the bare paper: a new wire is dropped, one picked up is taken out.
+        if (old && under?.closest("#paper")) change([{ op: "disconnect", from: old.from, to: old.to }]);
+        return;
+      }
+      // On a block but beside its ports, the first port it fits takes it.
+      const rows = [...on.querySelectorAll<HTMLElement>(".port")];
+      const others = rows.filter((r) => r.dataset.side !== side);
+      const row = under!.closest<HTMLElement>(".port") ?? others.find((r) => !why.get(r)) ?? others[0];
+      if (!row) return say(`${on.querySelector(".title")?.textContent} has no ${side === "out" ? "input" : "output"}`, m);
+      const no = why.get(row);
+      if (no) return say(no, m);
+      const [from, to] = ends({ block: on.dataset.id!, port: row.dataset.port! });
+      const { ops, replaces } = connectOps(pipeline!, from, to);
+      if (!ops.length) return; // back where it was
+      const lift: Op[] = old && !(replaces && sameWire(replaces, old)) ? [{ op: "disconnect", from: old.from, to: old.to }] : [];
+      if (change([...lift, ...ops]) && replaces && !old) say("The wire that was there is replaced", m);
+    },
+  });
+}
+
+// ---- the keyboard
+
+const inField = (e: Event) => (e.target as Element).matches?.("input, textarea, select");
+
+/** Arrow keys: the blocks move at once, and the file takes the move when the key is let go. */
+let nudge: { x: number; y: number } | undefined;
+function endNudge(): void {
+  const n = nudge;
+  nudge = undefined;
+  if (!n || !pipeline) return;
+  const moves = pipeline.blocks.filter((b) => selected.has(b.id)).map((b) => ({ id: b.id, x: b.x + n.x, y: b.y + n.y }));
+  if ((n.x || n.y) && moves.length) change([{ op: "move", moves }]);
+  else render();
+}
+
+function removeSelected(): void {
+  if (selected.size) change([{ op: "remove", ids: [...selected] }]);
+  else if (selectedWire) change([{ op: "disconnect", from: selectedWire.from, to: selectedWire.to }]);
+}
+
+function duplicateSelected(): void {
+  if (!pipeline || !selected.size) return;
+  const { ops, ids } = duplicateOps(pipeline, [...selected], highest);
+  if (!change(ops)) return;
+  highest = Math.max(highest, highestId(pipeline));
+  select(ids);
+}
+
+// Before VS Code's own listener, which passes keys on to the editor: what is handled here stops here.
+window.addEventListener("keydown", (e) => {
+  const key = e.key.toLowerCase();
+  const ctrl = (e.ctrlKey || e.metaKey) && !e.altKey;
+  const handled = () => {
+    e.preventDefault();
+    e.stopImmediatePropagation();
+  };
+  // Save, undo and redo go after what is typed or moved and not yet in the file, in order.
+  if (ctrl && (key === "z" || key === "y" || (key === "s" && !e.shiftKey))) {
+    handled();
+    finish(undefined);
+    endNudge();
+    panel.flush();
+    vscode.postMessage({ type: key === "s" ? "save" : key === "y" || e.shiftKey ? "redo" : "undo" });
+    return;
+  }
+  if (e.key === "Escape" && !search) {
+    if (drag) finish(undefined);
+    else if (!problemList.hidden) problemList.hidden = true;
+    else if (panel.open) {
+      panel.flush();
+      panel.show(undefined);
+    } else select([]);
+    return handled();
+  }
+  if (inField(e) || drag || !pipeline) return;
+  if (e.key === "Delete" || e.key === "Backspace") {
+    endNudge();
+    removeSelected();
+    return handled();
+  }
+  if (ctrl && !e.shiftKey && key === "d") {
+    endNudge();
+    duplicateSelected();
+    return handled();
+  }
+  if (ctrl && !e.shiftKey && key === "a") {
+    select(pipeline.blocks.map((b) => b.id));
+    return handled();
+  }
+  const by = ({ arrowleft: [-1, 0], arrowright: [1, 0], arrowup: [0, -1], arrowdown: [0, 1] } as Record<string, [number, number]>)[key];
+  if (by && !ctrl && !e.altKey && selected.size && document.activeElement === paper) {
+    const step = GRID * (e.shiftKey ? 5 : 1);
+    nudge = { x: (nudge?.x ?? 0) + by[0] * step, y: (nudge?.y ?? 0) + by[1] * step };
+    const at = new Map(pipeline.blocks.filter((b) => selected.has(b.id)).map((b) => [b.id, { x: b.x + nudge!.x, y: b.y + nudge!.y }]));
+    for (const [k, p] of at) Object.assign(drawn.get(k)!.element.style, { left: `${p.x}px`, top: `${p.y}px` });
+    drawWires(at);
+    return handled();
+  }
+}, true);
+window.addEventListener("keyup", (e) => {
+  if (e.key.startsWith("Arrow")) endNudge();
+}, true);
+window.addEventListener("blur", () => {
+  endNudge();
+  panel.flush();
+});
+
+// ---- the bar, the problems and the note
+
+const zoomText = el("span", "zoom");
+const paletteButton = button("Blocks", "Show or hide the list of blocks", () => showPalette(palette.hidden));
+const problemButton = button("", "What is wrong in this pipeline", () => (problemList.hidden = !problemList.hidden), "problem-count");
+const problemList = el("div");
+problemList.id = "problems";
+problemList.hidden = true;
+const bar = el("div", "", paletteButton, button("−", "Zoom out", () => zoomBy(1 / 1.25)), zoomText, button("+", "Zoom in", () => zoomBy(1.25)), button("Fit", "Show every block", fit), problemButton);
+bar.id = "bar";
+
+function drawProblems(): void {
+  problemButton.hidden = !problems.length;
+  problemButton.textContent = problems.length === 1 ? "1 problem" : `${problems.length} problems`;
+  if (!problems.length) problemList.hidden = true;
+  problemList.replaceChildren(...problems.map((x) => {
+    const b = x.block ? findBlock(pipeline!, x.block) : undefined;
+    const row = el("div", "problem", el("span", "", b && !x.text.startsWith(titleOf(b)) ? `${titleOf(b)}: ${x.text}` : x.text));
+    if (b) row.append(button("Show", "Go to the block", () => reveal(b.id)));
+    if (x.wire !== undefined) {
+      const w = pipeline!.wires[x.wire];
+      row.append(button("Remove the wire", "Take the wire out", () => change([{ op: "disconnect", from: w.from, to: w.to }])));
+    }
+    return row;
+  }));
+}
+
+let noteTimer: ReturnType<typeof setTimeout> | undefined;
+/** A small note, beside the pointer when there is one. */
+function say(text: string, at?: PointerEvent): void {
+  note.textContent = text;
+  note.hidden = false;
+  const x = at?.clientX ?? innerWidth / 2;
+  const y = at?.clientY ?? innerHeight - 80;
+  note.style.left = `${Math.max(8, Math.min(x + 12, innerWidth - note.offsetWidth - 8))}px`;
+  note.style.top = `${Math.max(8, Math.min(y + 12, innerHeight - note.offsetHeight - 8))}px`;
+  clearTimeout(noteTimer);
+  noteTimer = setTimeout(() => (note.hidden = true), Math.max(3000, text.length * 50));
+}
+// The next press takes it away: it may cover what is pressed next.
+window.addEventListener("pointerdown", () => (note.hidden = true), true);
+
+// EDGEfx's buttons (media/buttons.css): the short flash on each click.
+document.addEventListener("click", (e) => {
+  const b = (e.target as Element).closest?.("button");
+  if (!b || b.disabled) return;
+  b.classList.add("hit");
+  setTimeout(() => b.classList.remove("hit"), 100);
+});
+
+document.body.append(paper, palette, panel.element, bar, problemList, note, broken);
+drawPalette();
+showPalette(vscode.getState()?.palette ?? true);
+drawView();
+paper.focus();
+vscode.postMessage({ type: "ready" });

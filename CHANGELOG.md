@@ -16,3 +16,10 @@ How to keep it (the Edgemodders convention):
   ```
 
 ## Unreleased
+
+**New**
+
+- The canvas: a pipeline file (`<name>.factory.json`) opens as graph paper. Drag blocks from the list, or double-click the paper to search for one, and wire them from output to input. A wire that does not fit is refused, with the reason.
+- 16 blocks to lay a pipeline out with, from words and pictures to a 3D model, a prop with game materials and the Shadow Box. They do not run yet.
+- Each block's settings slide out from the right. Undo, redo and save are the editor's own.
+- The side bar lists the pipelines in the open folder, with **New Pipeline...**, and every block.

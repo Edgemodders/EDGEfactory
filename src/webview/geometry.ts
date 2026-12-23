@@ -25,7 +25,9 @@ export function portPoint(block: Point, side: "in" | "out", index: number): Poin
 
 /** A wire: it leaves to the right and arrives from the left. */
 export function wirePath(a: Point, b: Point): string {
-  const pull = Math.max(40, Math.min(160, Math.abs(b.x - a.x) / 2 + Math.abs(b.y - a.y) / 8));
+  const along = b.x - a.x;
+  // One that goes back swings wider, so it is seen to leave and to arrive.
+  const pull = along < 0 ? Math.min(280, 90 - along / 4) : Math.max(40, Math.min(160, along / 2 + Math.abs(b.y - a.y) / 8));
   return `M${a.x},${a.y} C${a.x + pull},${a.y} ${b.x - pull},${b.y} ${b.x},${b.y}`;
 }
 

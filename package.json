@@ -2,7 +2,7 @@
   "name": "edgefactory",
   "displayName": "EDGEfactory",
   "description": "An AI automation and pipeline builder for Cyberpunk 2077: turn a concept into a game-ready asset, step by step. In early development.",
-  "version": "0.0.1",
+  "version": "0.1.0",
   "publisher": "edgemodders",
   "preview": true,
   "pricing": "Free",
@@ -53,16 +53,55 @@
         {
           "id": "edgefactory.pipelines",
           "name": "Pipelines"
+        },
+        {
+          "id": "edgefactory.blocks",
+          "name": "Blocks"
         }
       ]
     },
     "viewsWelcome": [
       {
         "view": "edgefactory.pipelines",
-        "contents": "EDGEfactory is in early development: there are no pipelines to build yet.\n[Read the plan](command:edgefactory.openDocs)"
+        "when": "workspaceFolderCount != 0",
+        "contents": "No pipelines in this folder yet. A pipeline is a canvas of blocks, from a concept to a game asset.\n[New Pipeline...](command:edgefactory.newPipeline)"
+      },
+      {
+        "view": "edgefactory.pipelines",
+        "when": "workspaceFolderCount == 0",
+        "contents": "Open a folder to list its pipelines here.\n[Open Folder](command:vscode.openFolder)\n[New Pipeline...](command:edgefactory.newPipeline)"
       }
     ],
     "commands": [
+      {
+        "command": "edgefactory.newPipeline",
+        "title": "New Pipeline...",
+        "category": "EDGEfactory",
+        "icon": "$(add)"
+      },
+      {
+        "command": "edgefactory.addBlock",
+        "title": "Add to the Canvas",
+        "category": "EDGEfactory",
+        "icon": "$(add)"
+      },
+      {
+        "command": "edgefactory.blockClicked",
+        "title": "Add to the Canvas (double-click)",
+        "category": "EDGEfactory"
+      },
+      {
+        "command": "edgefactory.openAsText",
+        "title": "Open as Text",
+        "category": "EDGEfactory",
+        "icon": "$(json)"
+      },
+      {
+        "command": "edgefactory.openAsCanvas",
+        "title": "Open the Canvas",
+        "category": "EDGEfactory",
+        "icon": "$(type-hierarchy-sub)"
+      },
       {
         "command": "edgefactory.openDocs",
         "title": "Open the Docs",
@@ -73,24 +112,84 @@
     "menus": {
       "view/title": [
         {
+          "command": "edgefactory.newPipeline",
+          "when": "view == edgefactory.pipelines",
+          "group": "navigation@1"
+        },
+        {
           "command": "edgefactory.openDocs",
           "when": "view == edgefactory.pipelines",
           "group": "navigation@9"
         }
+      ],
+      "view/item/context": [
+        {
+          "command": "edgefactory.addBlock",
+          "when": "view == edgefactory.blocks && viewItem == block",
+          "group": "inline"
+        },
+        {
+          "command": "edgefactory.openAsText",
+          "when": "view == edgefactory.pipelines && viewItem == pipeline",
+          "group": "1_open"
+        }
+      ],
+      "editor/title": [
+        {
+          "command": "edgefactory.openAsText",
+          "when": "activeCustomEditorId == edgefactory.canvas",
+          "group": "navigation"
+        },
+        {
+          "command": "edgefactory.openAsCanvas",
+          "when": "resourceFilename =~ /\\.factory\\.json$/ && activeCustomEditorId != edgefactory.canvas",
+          "group": "navigation"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "edgefactory.addBlock",
+          "when": "false"
+        },
+        {
+          "command": "edgefactory.blockClicked",
+          "when": "false"
+        },
+        {
+          "command": "edgefactory.openAsText",
+          "when": "activeCustomEditorId == edgefactory.canvas"
+        },
+        {
+          "command": "edgefactory.openAsCanvas",
+          "when": "resourceFilename =~ /\\.factory\\.json$/"
+        }
       ]
-    }
+    },
+    "customEditors": [
+      {
+        "viewType": "edgefactory.canvas",
+        "displayName": "EDGEfactory Canvas",
+        "selector": [
+          {
+            "filenamePattern": "*.factory.json"
+          }
+        ],
+        "priority": "default"
+      }
+    ]
   },
   "scripts": {
     "build": "node esbuild.mjs",
     "watch": "node esbuild.mjs --watch",
-    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.webview.json",
     "test": "node esbuild.mjs --tests && node --test \"dist-test/*.test.cjs\"",
     "vscode:prepublish": "node esbuild.mjs --production",
     "package": "vsce package --no-dependencies --readme-path README.marketplace.md",
     "nexus-zip": "node tools/nexus-zip.mjs",
     "nexus:pull": "node ../EDGErepo/tools/nexus/nexus.mjs pull",
     "nexus:status": "node ../EDGErepo/tools/nexus/nexus.mjs status",
-    "release:notes": "node tools/release-notes.mjs"
+    "release:notes": "node tools/release-notes.mjs",
+    "smoke": "node tools/smoke/smoke.mjs"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",

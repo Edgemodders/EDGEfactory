@@ -1,0 +1,194 @@
+// The canvas: a custom editor over a *.factory.json document. The document is the pipeline; every change
+// from the page (src/webview/canvas.ts) goes through it, so undo, redo, save and the dirty mark are VS
+// Code's own. The pattern is EDGEspace's level editor.
+import * as vscode from "vscode";
+import * as crypto from "node:crypto";
+import * as path from "node:path";
+import { blockKind } from "./core/blocks";
+import { Op, applyOps } from "./core/ops";
+import { FILE_ENDING, View, findBlock, parsePipeline, serializePipeline } from "./core/pipeline";
+import { settingOf } from "./core/settings";
+import { ToExtension, ToPage } from "./messages";
+
+export const CANVAS_VIEW_TYPE = "edgefactory.canvas";
+const VIEWS_KEY = "edgefactory.views";
+
+export class CanvasProvider implements vscode.CustomTextEditorProvider {
+  private readonly sessions = new Set<CanvasSession>();
+  /** The canvas last in front: where the side bar's blocks go. */
+  private last: CanvasSession | undefined;
+
+  constructor(private readonly context: vscode.ExtensionContext) {}
+
+  resolveCustomTextEditor(document: vscode.TextDocument, panel: vscode.WebviewPanel): void {
+    const root = this.context.extensionUri;
+    const folders = [vscode.Uri.joinPath(root, "dist", "webview"), vscode.Uri.joinPath(root, "media")];
+    panel.webview.options = { enableScripts: true, localResourceRoots: folders };
+    const session = new CanvasSession(this.context, document, panel);
+    this.sessions.add(session);
+    this.last = session;
+    const subs = [
+      panel.webview.onDidReceiveMessage((m: ToExtension) => session.onMessage(m)),
+      vscode.workspace.onDidChangeTextDocument((e) => {
+        if (e.document === document && e.contentChanges.length) session.load();
+      }),
+      panel.onDidChangeViewState(() => {
+        if (panel.active) this.last = session;
+      }),
+    ];
+    panel.onDidDispose(() => {
+      for (const s of subs) s.dispose();
+      this.sessions.delete(session);
+      if (this.last === session) this.last = [...this.sessions].pop();
+    });
+    panel.webview.html = pageHtml(panel.webview, root);
+  }
+
+  /** Adds a block in the middle of the canvas in front; says so when there is none. */
+  addBlock(kind: string): void {
+    const session = [...this.sessions].find((s) => s.panel.active) ?? [...this.sessions].find((s) => s === this.last && s.panel.visible) ?? [...this.sessions].find((s) => s.panel.visible);
+    if (!session) {
+      void vscode.window.showInformationMessage("Open a pipeline first: the block goes onto its canvas.");
+      return;
+    }
+    session.post({ type: "add", kind });
+  }
+}
+
+class CanvasSession {
+  private ack = 0;
+  /** Changes are made one after another: each needs the document the one before it left. */
+  private tail: Promise<void> = Promise.resolve();
+
+  constructor(private readonly context: vscode.ExtensionContext, readonly document: vscode.TextDocument, readonly panel: vscode.WebviewPanel) {}
+
+  post(m: ToPage): void {
+    void this.panel.webview.postMessage(m);
+  }
+
+  private read() {
+    return parsePipeline(this.document.getText(), path.basename(this.document.uri.path).replace(FILE_ENDING, ""));
+  }
+
+  load(view?: View): void {
+    this.post({ type: "load", ack: this.ack, ...this.read(), ...(view ? { view } : {}) });
+  }
+
+  private queue(work: () => PromiseLike<unknown> | void): void {
+    this.tail = this.tail.then(work).then(undefined, (err: Error) => this.post({ type: "refused", text: err.message }));
+  }
+
+  onMessage(m: ToExtension): void {
+    switch (m.type) {
+      case "ready":
+        // A page made again (its tab was hidden) counts its changes from one.
+        this.queue(() => {
+          this.ack = 0;
+          this.load(this.context.workspaceState.get<Record<string, View>>(VIEWS_KEY, {})[this.document.uri.toString()]);
+        });
+        return;
+      case "ops":
+        this.queue(async () => {
+          this.ack = m.seq;
+          try {
+            if (!(await this.write(m.ops))) this.load();
+          } catch (err) {
+            this.load(); // the page goes back to what the file holds
+            throw err;
+          }
+        });
+        return;
+      case "undo":
+      case "redo":
+        this.queue(() => vscode.commands.executeCommand(m.type));
+        return;
+      case "save":
+        this.queue(() => this.document.save());
+        return;
+      case "openText":
+        void vscode.commands.executeCommand("vscode.openWith", this.document.uri, "default");
+        return;
+      case "view":
+        void this.keepView(m.view);
+        return;
+      case "browse":
+        void this.browse(m.id, m.key);
+        return;
+    }
+  }
+
+  /**
+   * Makes the changes in the document; false when they change nothing. VS Code may turn an edit down for a
+   * moment (such as while it reads the file again), so it is asked again, on the document as it is by then.
+   */
+  private async write(ops: Op[], tries = 3): Promise<boolean> {
+    const { pipeline, error } = this.read();
+    if (!pipeline) throw new Error(error);
+    const text = serializePipeline(applyOps(pipeline, ops));
+    if (text === this.document.getText().replace(/\r\n/g, "\n")) return false;
+    const edit = new vscode.WorkspaceEdit();
+    const edits = [vscode.TextEdit.replace(new vscode.Range(0, 0, this.document.lineCount, 0), text)];
+    if (this.document.eol === vscode.EndOfLine.CRLF) edits.push(vscode.TextEdit.setEndOfLine(vscode.EndOfLine.LF));
+    edit.set(this.document.uri, edits);
+    if (await vscode.workspace.applyEdit(edit)) return true;
+    if (tries <= 1) throw new Error("VS Code did not take the change to the file");
+    await new Promise((r) => setTimeout(r, 100));
+    return this.write(ops, tries - 1);
+  }
+
+  /** The view is this PC's, not the pipeline's: panning is not a change to the file. The newest 100 are kept. */
+  private async keepView(view: View): Promise<void> {
+    const key = this.document.uri.toString();
+    const { [key]: _old, ...rest } = this.context.workspaceState.get<Record<string, View>>(VIEWS_KEY, {});
+    await this.context.workspaceState.update(VIEWS_KEY, Object.fromEntries([...Object.entries(rest).slice(-99), [key, view]]));
+  }
+
+  private async browse(id: string, key: string): Promise<void> {
+    const block = this.read().pipeline?.blocks.find((b) => b.id === id);
+    const kind = block && blockKind(block.kind);
+    const setting = kind && settingOf(kind.settings, key);
+    if (!setting) return;
+    const folder = setting.format === "folder";
+    const picked = await vscode.window.showOpenDialog({
+      title: `${kind.title}: ${setting.title}`,
+      canSelectFiles: !folder,
+      canSelectFolders: folder,
+      ...(setting.extensions ? { filters: { [setting.title]: setting.extensions } } : {}),
+      ...(this.document.uri.scheme === "file" ? { defaultUri: vscode.Uri.joinPath(this.document.uri, "..") } : {}),
+    });
+    if (!picked?.[0]) return;
+    const value = this.relative(picked[0].fsPath);
+    this.queue(async () => {
+      const now = this.read().pipeline;
+      if (now && findBlock(now, id)) await this.write([{ op: "set", id, key, value }]);
+    });
+  }
+
+  /** A path inside the pipeline's folder is written from there, with /, so the folder can move; another is whole. */
+  private relative(file: string): string {
+    if (this.document.uri.scheme !== "file") return file;
+    const rel = path.relative(path.dirname(this.document.uri.fsPath), file);
+    if (path.isAbsolute(rel) || rel.split(path.sep)[0] === "..") return file;
+    return rel.split(path.sep).join("/") || ".";
+  }
+}
+
+function pageHtml(webview: vscode.Webview, root: vscode.Uri): string {
+  const nonce = crypto.randomBytes(16).toString("base64");
+  const uri = (...parts: string[]) => webview.asWebviewUri(vscode.Uri.joinPath(root, ...parts));
+  const csp = `default-src 'none'; script-src 'nonce-${nonce}'; style-src ${webview.cspSource}`;
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="${csp}">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EDGEfactory</title>
+<link rel="stylesheet" href="${uri("media", "canvas.css")}">
+<link rel="stylesheet" href="${uri("media", "buttons.css")}">
+</head>
+<body>
+<script nonce="${nonce}" src="${uri("dist", "webview", "canvas.js")}"></script>
+</body>
+</html>`;
+}

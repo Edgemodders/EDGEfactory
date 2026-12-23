@@ -63,6 +63,11 @@ export function newPipeline(name: string): Pipeline {
 
 export const snap = (v: number): number => Math.round(v / GRID) * GRID || 0;
 
+/** A file's path with the pipeline's ending, once: a dialog may have left it out, cut it short or put it on twice. */
+export function withEnding(file: string): string {
+  return file.replace(/((\.factory)?\.json|\.factory)+$/i, "") + FILE_ENDING;
+}
+
 // ---- reading and writing
 
 const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);

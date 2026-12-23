@@ -1,22 +1,35 @@
-// EDGEfactory's extension, at S0: the side bar's Pipelines view (empty, with a link to the plan) and
-// one command. The pipeline builder comes with the phases in docs/design.md.
+// EDGEfactory's extension: the canvas (a custom editor on *.factory.json), the side bar's Pipelines and
+// Blocks, and their commands. What a pipeline is lives in src/core, with no VS Code in it.
 import * as vscode from "vscode";
+import { BlockKind } from "./core/blocks";
+import { CANVAS_VIEW_TYPE, CanvasProvider } from "./editor";
 import { DOCS_URL } from "./links";
-
-/** The Pipelines view has no rows yet; its welcome text (package.json) says so. */
-class PipelinesView implements vscode.TreeDataProvider<never> {
-  getTreeItem(): vscode.TreeItem {
-    throw new Error("The Pipelines view has no rows yet");
-  }
-  getChildren(): never[] {
-    return [];
-  }
-}
+import { BlocksView, PipelinesView, createPipeline, doubleClick } from "./views";
 
 export function activate(context: vscode.ExtensionContext): void {
+  const canvas = new CanvasProvider(context);
+  const pipelines = new PipelinesView();
+  const command = (id: string, run: (...args: any[]) => unknown) => vscode.commands.registerCommand(id, run);
+  /** The file a command is for: the row it was pressed on, or the tab in front. */
+  const target = (uri?: vscode.Uri) => {
+    const input = vscode.window.tabGroups.activeTabGroup.activeTab?.input;
+    return uri ?? (input instanceof vscode.TabInputCustom || input instanceof vscode.TabInputText ? input.uri : undefined);
+  };
+  const openWith = (uri: vscode.Uri | undefined, editor: string) => {
+    const file = target(uri);
+    return file && vscode.commands.executeCommand("vscode.openWith", file, editor);
+  };
   context.subscriptions.push(
-    vscode.window.registerTreeDataProvider("edgefactory.pipelines", new PipelinesView()),
-    vscode.commands.registerCommand("edgefactory.openDocs", () => vscode.env.openExternal(vscode.Uri.parse(DOCS_URL))),
+    pipelines,
+    vscode.window.registerCustomEditorProvider(CANVAS_VIEW_TYPE, canvas, { supportsMultipleEditorsPerDocument: true }),
+    vscode.window.registerTreeDataProvider("edgefactory.pipelines", pipelines),
+    vscode.window.registerTreeDataProvider("edgefactory.blocks", new BlocksView()),
+    command("edgefactory.newPipeline", createPipeline),
+    command("edgefactory.addBlock", (kind?: BlockKind) => kind && canvas.addBlock(kind.kind)),
+    command("edgefactory.blockClicked", doubleClick((kind) => canvas.addBlock(kind.kind))),
+    command("edgefactory.openAsText", (uri?: vscode.Uri) => openWith(uri, "default")),
+    command("edgefactory.openAsCanvas", (uri?: vscode.Uri) => openWith(uri, CANVAS_VIEW_TYPE)),
+    command("edgefactory.openDocs", () => vscode.env.openExternal(vscode.Uri.parse(DOCS_URL))),
   );
 }
 
