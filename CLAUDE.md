@@ -11,7 +11,7 @@ This repo has **its own session** (the owner's word, 2026-12-23). REDnode's sess
 3. Go on from "Current status and next step" below. Each phase is built as the build plan says, in small commits to `main`, and stops at its end for the owner's hand test: write it in docs/testing.md, put it on your Current Tests page (below), set it on the dashboard, and tell the owner.
 4. Ask the owner before anything outside this repo: a deploy, a release, a `request` issue in another repo, a change to a sibling repo's files. Other repos' sessions own their repos; a need from one goes to it as a `request` issue.
 
-Your **Current Tests page** (EDGEweb's `CLAUDE.md`, "Current Tests pages"): a private claude.ai artifact titled "Current Tests: EDGEfactory" that holds only the hand tests ready for the owner now, each with its steps (Do / Should see; a look step says "Look:" with one yes or no question). Make it at the first hand test, put its address in the dashboard entry's `currentTests`, and keep it current in the same turn a test is added, passes or fails.
+Your **Current Tests page** (EDGEweb's `CLAUDE.md`, "Current Tests pages"): a private claude.ai artifact titled "Current Tests: EDGEfactory" that holds only the hand tests ready for the owner now, each with its steps (Do / Should see; a look step says "Look:" with one yes or no question). It is https://claude.ai/artifact/Vrjz44hwKdtsrQC4EuqWLJ (made 2026-12-23, also the dashboard entry's `currentTests`): keep it current in the same turn a test is added, passes or fails.
 
 ## About the repo
 
