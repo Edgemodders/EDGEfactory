@@ -88,6 +88,22 @@ Keep the catalogue as data in `src/core/blocks.ts`, one entry per kind, so F6 ca
 | The settings panel | Slides out from the right edge of the canvas for the selected block, fields from the kind's schema; changes apply as typed (one undo step per field change) |
 | Messages | Page to extension: `edit` (the whole new pipeline, or a small patch the extension applies to the document), `ready`. Extension to page: `load` (the pipeline from the document, on open and after every external change or undo) |
 
+### As built (2026-12-23)
+
+What F1 does otherwise than planned above, and why:
+
+| Part | As built |
+|---|---|
+| Dragging a block on | From the list on the canvas itself. VS Code gives a drag from a side bar view to a page only while Shift is held, so the side bar's Blocks view adds in the middle instead: double-click a row, or its **+** |
+| The view (pan and zoom) | Kept by VS Code for each file on this PC, not written to the file: panning would mark the file changed and fill the undo list. A `view` in a file is kept, and used the first time that file opens |
+| Changes | Data in `src/core/ops.ts` (add, remove, move, connect, disconnect, set), a batch whole or not at all. The page sends them, and F5's `factory_edit` can take the same ones |
+| Files that do not open | Not JSON, another format, a block with no id or kind, two blocks with one id: the canvas says why and offers the text editor. Anything else opens with the problem shown |
+| A box drag | With Shift, since a plain drag moves the paper |
+| Typing in a setting | One undo step when the field is left, or at a pause of about a second, so nothing typed is lost when a tab closes |
+| A wire onto an input that has one | Takes its place. Pulling a wire off its input and letting go over the paper removes it |
+| An added block | **Project** (Inputs): the design's Add to project takes a `project`, and nothing gave one |
+| Types that follow | Upscale, Edit image and Pick give out what goes in, so a cleaned-up views picture is still `views`. A `views` picture goes where an `image` is wanted, not the other way |
+
 ### Tests
 
 | Kind | What |

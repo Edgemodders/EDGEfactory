@@ -1,6 +1,6 @@
 # EDGEfactory
 
-An AI automation and pipeline builder for Cyberpunk 2077, in VS Code: turn a concept into a game-ready asset, step by step. **In early development: there are no pipelines to build yet.**
+An AI automation and pipeline builder for Cyberpunk 2077, in VS Code: turn a concept into a game-ready asset, step by step. **In early development: pipelines can be laid out on the canvas, but their blocks do not run yet.**
 
 What it is heading for:
 

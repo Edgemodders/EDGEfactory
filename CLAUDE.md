@@ -8,7 +8,7 @@ This repo has **its own session** (the owner's word, 2026-12-23). REDnode's sess
 
 1. Read this file, then [docs/design.md](docs/design.md) (what EDGEfactory is: agreed), then [docs/build-plan.md](docs/build-plan.md) (how F1 is built, and which files in the sibling repos to copy patterns from).
 2. Read open `request` issues on GitHub (`gh issue list --label request`), and EDGEfactory's entry in EDGEweb's `docs/assets/dashboard/status.js` (code FT).
-3. Build **F1 Canvas** as the build plan says, in small commits to `main`. Stop at the end of F1 for the owner's hand test: write it in docs/testing.md, put it on your Current Tests page (below), set it on the dashboard, and tell the owner.
+3. Go on from "Current status and next step" below. Each phase is built as the build plan says, in small commits to `main`, and stops at its end for the owner's hand test: write it in docs/testing.md, put it on your Current Tests page (below), set it on the dashboard, and tell the owner.
 4. Ask the owner before anything outside this repo: a deploy, a release, a `request` issue in another repo, a change to a sibling repo's files. Other repos' sessions own their repos; a need from one goes to it as a `request` issue.
 
 Your **Current Tests page** (EDGEweb's `CLAUDE.md`, "Current Tests pages"): a private claude.ai artifact titled "Current Tests: EDGEfactory" that holds only the hand tests ready for the owner now, each with its steps (Do / Should see; a look step says "Look:" with one yes or no question). Make it at the first hand test, put its address in the dashboard entry's `currentTests`, and keep it current in the same turn a test is added, passes or fails.
@@ -23,7 +23,8 @@ It is one of the Edgemodders repos, checked out side by side in `E:\Modding\Cybe
 - **S0 done (2026-12-23), EDGEfactory 0.0.1, not released:** the extension skeleton (the side bar's empty Pipelines view and **Open the Docs**), 3 unit tests, the Check, Release, Docs site and Verify publish tokens workflows, the brand (`tools/brand/`: a pipeline, concept to model to material to the asset), the Nexus page source (`nexus/`, no page yet), the docs site and the design (draft 0). Taken from EDGEspace's S0 (itself from EDGEmap's), checked file by file against EDGEfx, REDcode and EDGEmat on the owner's word, with the newer shared parts: REDsave's release workflow (the paid-service step, as REDcode's and EDGEmat's), `tools/nexus-words.mjs`, EDGEfx's `tools/release-notes.mjs` (the Nexus summary block, which EDGErepo's `v1` tool requires) and `media/buttons.css`.
 - **The owner's description, 2026-12-23** (written up as the design's draft 1): a canvas like graph paper where a pipeline graph is built by hand or by an agent over MCP, an artistic process from concept to concept art to a finished game asset. Blocks are local tasks, remote AI APIs (text to image, image to views, image to 3D such as Tripo) or EDGE tools (EDGEfab's material analysis calling EDGEmat); a block's result shows inside it, its settings slide out, steps run in parallel or wait; the end is a game object in EDGEfab's Shadow Box. EDGEfactory calls the other tools and does not replace them (the owner's answer to draft 0's first question).
 - **Agreed with the owner on 2026-12-23:** draft 1 and its phases F1 to F6, F1 first; EDGEfactory handed to a session of its own (Start here, above).
-- **Next: F1 Canvas** (docs/build-plan.md): the custom editor on `*.factory.json` (a `CustomTextEditorProvider`, as EDGEspace's level editor), the core in `src/core/` with no VS Code imports, the page, the side bar's Pipelines and Blocks views, unit tests, then the owner's hand test.
+- **F1 Canvas built (2026-12-23), EDGEfactory 0.1.0, not released, the owner's hand test pending** (docs/testing.md): the core in `src/core/` (`types.ts`, `settings.ts`, `blocks.ts` the catalogue, `pipeline.ts` the file and its checks, `ops.ts` every change as data), the editor (`src/editor.ts`), the page (`src/webview/`), the side bar (`src/views.ts`), 20 unit tests and `npm run smoke`. What differs from the plan: docs/build-plan.md, "As built".
+- **Next:** the owner's F1 hand test; then F2 Running (docs/build-plan.md, "Later phases"), only after it passes.
 - **Open on GitHub, for the owner:** the repo's social preview (upload `docs/assets/brand/social.png` in Settings > General); whether the organisation secrets `VSCE_PAT`, `OVSX_PAT` and `NEXUS_KEY` reach this repo (a session cannot list them: run **Verify publish tokens**); the docs site's source (Settings > Pages > Source: GitHub Actions); the Nexus page when a first release is near.
 
 ## Safety
@@ -58,7 +59,7 @@ The same as REDnode's:
 
 ## Tests
 
-- Automated: `npm run typecheck`, `npm run build`, `npm test` (also the Check workflow on every push).
+- Automated: `npm run typecheck`, `npm run build`, `npm test` (also the Check workflow on every push). After a change to the canvas or the side bar, `npm run package` and `npm run smoke` too: the packaged extension in a VS Code of its own, about 40 seconds.
 - Hand tests: numbered steps the owner runs in VS Code (F5, **Run EDGEfactory**) or in the game, written in docs/testing.md with what each step should show. Record every test's first run and later runs' results there, and keep the roadmap table in docs/index.md current. A step where the owner judges by eye says "Look:" with one yes or no question.
 
 ## Docs site

@@ -81,6 +81,7 @@ Where a tool has both, a block uses its core package (works the same in VS Code 
 | Inputs | Text | | `text` | Local |
 | Inputs | Image file | | `image` | Local: a file picked or dropped on the canvas |
 | Inputs | Model file | | `model` | Local: a GLB from disk |
+| Inputs | Project | | `project` | Local: a WolvenKit project's folder (added in F1: Add to project needs one) |
 | Images | Text to image | `text`, `image` (optional references) | `image` | Remote: providers whose keys the store knows today (OpenAI, Google Gemini), more later |
 | Images | Edit image | `image`, `text` (the edit) | `image` | Remote: an image model's edit call |
 | Images | Upscale | `image` | `image` | Remote, or local for a plain resize |
@@ -171,6 +172,7 @@ Each phase ends with the owner's hand test.
 | Image to views: an image model asked for a sheet, or a dedicated service | Try both in F3 against Tripo's results |
 | Which 3D providers after Tripo | Decided in F3, by quality and terms |
 | A remote block's progress: how often to ask the service | Each provider's own advice, else every few seconds |
+| Where EDGEmat: New material's `material` goes: no block takes one yet (found in F1) | An optional list input on EDGEfab: Game materials, settled in F4 |
 | How far the generated blocks of F6 go (every MCP tool, or a chosen set) | A chosen set per tool, named in its block descriptions |
 
 ## Draft 0's questions, answered
