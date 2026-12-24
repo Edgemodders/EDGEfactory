@@ -122,6 +122,7 @@ textarea { resize: vertical; user-select: text; }
 .made { margin: 4px 10px 10px; font-size: 12px; }
 .made .picture img { display: block; width: 100%; max-height: 300px; object-fit: contain; background: var(--vscode-editor-background); }
 .made .result { margin: 0; }
+#look { position: absolute; left: 64px; top: 12px; display: flex; align-items: center; gap: 10px; padding: 4px 4px 4px 10px; background: var(--surface); border: 1px solid var(--edge-accent); transition: left .14s ease-out; }
 #world.filling { visibility: hidden; }
 .choose { cursor: pointer; }
 .made .inner { margin: 6px 0 4px; font-size: 11px; color: var(--dim); }
@@ -219,9 +220,9 @@ textarea { resize: vertical; user-select: text; }
 
 /* ---- the bar, the problems, the notes */
 #bar { position: absolute; left: 64px; bottom: 12px; max-width: calc(100% - 76px); transition: left .14s ease-out; display: flex; flex-wrap: wrap; gap: 4px; align-items: center; padding: 4px; background: var(--surface); border: 1px solid var(--line); }
-#palette.open ~ #bar, #palette.open ~ #problems { left: 272px; }
+#palette.open ~ #bar, #palette.open ~ #problems, #palette.open ~ #look { left: 272px; }
 #palette.open ~ #bar { max-width: calc(100% - 284px); }
-#page.open ~ #bar, #page.open ~ #problems { left: 632px; }
+#page.open ~ #bar, #page.open ~ #problems, #page.open ~ #look { left: 632px; }
 #page.open ~ #bar { max-width: calc(100% - 644px); }
 #bar.wrong { border-color: var(--wrong); }
 .progress { padding: 0 6px; font-variant-numeric: tabular-nums; white-space: nowrap; }

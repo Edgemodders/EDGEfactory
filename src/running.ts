@@ -37,6 +37,20 @@ export interface Canvas {
   reveal(block: string): void;
 }
 
+/** A place inside a pipeline's run: the pipeline block on its canvas, and the ones inside that, by id and by title; none: the canvas itself. */
+export interface Place {
+  path: readonly string[];
+  names: readonly string[];
+}
+const TOP: Place = { path: [], names: [] };
+
+/** One that shows a part of this run on a canvas of another file. */
+export interface Watcher {
+  changed(): void;
+  /** The last canvas of the run's own pipeline is closed. */
+  ended(): void;
+}
+
 /** Blocks to go to once the canvas of their file is open again, by its address. */
 const wanted = new Map<string, string>();
 
@@ -57,6 +71,7 @@ export class Run {
   readonly store: Store;
   readonly runner: Runner;
   private readonly canvases = new Set<Canvas>();
+  private readonly watchers = new Set<Watcher>();
   /** The pipeline as last read whole: while the file is being mended by hand, runs go on from it. */
   private last: Pipeline = newPipeline("");
   private readonly world: World;
@@ -148,6 +163,17 @@ export class Run {
     else wanted.delete(this.uri.toString());
   }
 
+  /** Follows the run from a canvas of a pipeline inside this one; gives what ends it. */
+  watch(w: Watcher): () => void {
+    this.watchers.add(w);
+    return () => void this.watchers.delete(w);
+  }
+
+  /** Its pipeline's name, and its results' folder. */
+  get name(): string {
+    return this.pipeline().name;
+  }
+
   attach(canvas: Canvas): void {
     this.canvases.add(canvas);
   }
@@ -155,6 +181,7 @@ export class Run {
   detach(canvas: Canvas): void {
     this.canvases.delete(canvas);
     if (this.canvases.size) return;
+    for (const w of [...this.watchers]) w.ended();
     this.runner.wind();
     this.changed();
   }
@@ -178,26 +205,34 @@ export class Run {
     return at ? { id: at.block, inside: at.inner } : { id };
   }
 
-  /** What runs for a block of the canvas: itself, or the blocks inside a pipeline block. */
-  within(id: string | undefined, flat = this.flat()): string[] | undefined {
-    if (id === undefined) return undefined;
-    const inner = [...flat.owners].filter(([, at]) => at.block === id).map(([x]) => x);
-    return inner.length ? inner : [id];
+  /** What runs for a block of a canvas: itself, or the blocks inside a pipeline block. With no block, all there is at the place. */
+  within(id: string | undefined, at = TOP, flat = this.flat()): string[] | undefined {
+    if (id === undefined && !at.path.length) return undefined;
+    const full = [...at.path, ...(id === undefined ? [] : [id])].join("-");
+    const inner = [...flat.owners.keys()].filter((x) => x.startsWith(`${full}-`));
+    return inner.length ? inner : [full];
   }
 
   /**
    * Runs blocks again, or with none named, every block that is not done. A pipeline block runs what in it is not
    * done, and when all of it is, all of it again. False when there was nothing to do.
    */
-  async start(ids?: readonly string[]): Promise<boolean> {
-    if (!ids) return this.runner.start("all");
+  async start(ids?: readonly string[], at = TOP): Promise<boolean> {
+    if (!ids && !at.path.length) return this.runner.start("all");
     const flat = this.flat();
     const seen = this.runner.see();
+    const undone = (inner: string[]) => {
+      const makes = inner.filter((x) => makesTakes(findBlock(flat.pipeline, x)?.kind ?? ""));
+      return { makes, left: makes.filter((x) => seen.get(x)?.status !== "done") };
+    };
+    if (!ids) {
+      const { left } = undone(this.within(undefined, at, flat)!);
+      return left.length > 0 && this.runner.start(left);
+    }
     const what = ids.flatMap((id) => {
-      const inner = this.within(id, flat)!;
-      if (inner[0] === id) return inner;
-      const makes = inner.filter((x) => makesTakes(findBlock(flat.pipeline, x)!.kind));
-      const left = makes.filter((x) => seen.get(x)?.status !== "done");
+      const inner = this.within(id, at, flat)!;
+      if (inner.length === 1 && inner[0] === [...at.path, id].join("-")) return findBlock(flat.pipeline, inner[0]) ? inner : [];
+      const { makes, left } = undone(inner);
       return left.length ? left : makes;
     });
     return this.runner.start(what);
@@ -209,16 +244,17 @@ export class Run {
 
   private changed(): void {
     for (const c of this.canvases) c.showState();
+    for (const w of this.watchers) w.changed();
     if (!this.canvases.size && !this.runner.busy) this.over();
   }
 
   /** The result that goes on from a block: one of its own, or for a Pick, one of the block's before it. */
-  async choose(outer: string, takeId: string, inside?: string): Promise<void> {
-    const id = inside === undefined ? outer : `${outer}-${inside}`;
+  async choose(shown: string, takeId: string, inside?: string, place = TOP): Promise<void> {
+    const id = [...place.path, shown, ...(inside === undefined ? [] : [inside])].join("-");
     const s = this.runner.see().get(id);
     const take = s?.takes.find((t) => t.id === takeId);
     const block = findBlock(this.flat().pipeline, id);
-    const at = { id: outer, ...(inside === undefined ? {} : { inside }) };
+    const at = this.place(id);
     if (!s || !take || !block) return;
     if (isPick(block.kind)) return this.write([{ op: "take", ...at, take: `${s.picksFrom}/${takeId}`, key: s.key }]);
     // The newest goes on by itself, unless it was made with other settings: then the choice is the person's.
@@ -227,33 +263,36 @@ export class Run {
   }
 
   /** The picture a block shows, or the one of its takes named; for a pipeline block, one of its ports' or of a Pick's in it. */
-  fileOf(id: string, which: { take?: string; port?: string; inside?: string } = {}): string | undefined {
+  fileOf(id: string, which: { take?: string; port?: string; inside?: string } = {}, at = TOP): string | undefined {
     const seen = this.runner.see();
     if (which.port !== undefined) {
-      const end = this.flat().end({ block: id, port: which.port });
+      const end = portAt([...at.path, id], which.port, this.flat());
       return seen.get(end.block)?.outputs[end.port]?.file;
     }
-    const s = seen.get(which.inside === undefined ? id : `${id}-${which.inside}`);
+    const s = seen.get([...at.path, id, ...(which.inside === undefined ? [] : [which.inside])].join("-"));
     const take = which.take ? s?.takes.find((t) => t.id === which.take) : s?.take;
     return imageIn(take?.outputs ?? s?.outputs)?.file;
   }
 
-  /** What every block shows; `address` turns a result's file into one the page may load. */
-  views(address: (file: string) => string): { blocks: Record<string, BlockView>; progress?: Progress } {
+  /** What every block shows; `address` turns a result's file into one the page may load. For a place inside, what the blocks of its pipeline show. */
+  views(address: (file: string) => string, at = TOP, shown = this.pipeline()): { blocks: Record<string, BlockView>; progress?: Progress } {
     const seen = this.runner.see();
     const progress = this.runner.progress(seen);
     const flat = this.flat();
-    const blocks = Object.fromEntries(this.pipeline().blocks.map((b) => {
-      const inner = this.within(b.id, flat)!;
-      return [b.id, inner[0] === b.id ? this.view(seen.get(b.id)!, address) : this.pipeView(b, inner, flat, seen, address)];
+    const blocks = Object.fromEntries(shown.blocks.flatMap((b) => {
+      const path = [...at.path, b.id];
+      const inner = this.within(b.id, at, flat)!;
+      if (inner.length > 1 || inner[0] !== path.join("-")) return [[b.id, this.pipeView(b, { path, names: [...at.names, titleOf(b)] }, inner, flat, seen, address)]];
+      const s = seen.get(inner[0]);
+      return s ? [[b.id, this.view(s, address)]] : []; // one not saved yet, on a canvas of a pipeline inside
     }));
     return { blocks, ...(progress ? { progress } : {}) };
   }
 
   /** What a pipeline block shows: how the blocks in it stand as one, what comes out of it, and its Picks. */
-  private pipeView(b: Block, inner: string[], flat: Flat, seen: ReadonlyMap<string, Seen>, address: (file: string) => string): BlockView {
+  private pipeView(b: Block, at: Place, inner: string[], flat: Flat, seen: ReadonlyMap<string, Seen>, address: (file: string) => string): BlockView {
     const all = inner.map((id) => ({ id, block: findBlock(flat.pipeline, id)!, s: seen.get(id)! }));
-    const name = (x: Block) => titleOf(x).slice(titleOf(b).length).replace(/^[:,]\s*/, "");
+    const name = (x: Block) => titleOf(x).slice(at.names.join(", ").length).replace(/^[:,]\s*/, "");
     const working = all.filter((x) => makesTakes(x.block.kind) || isPick(x.block.kind));
     const has = (status: Seen["status"]) => working.find((x) => x.s.status === status);
     const failed = all.find((x) => x.s.status === "failed");
@@ -266,7 +305,7 @@ export class Run {
     const since = Math.min(...all.flatMap((x) => x.s.since ?? []));
     const missing = all.find((x) => x.s.missing)?.s.missing;
     const results = blockKind(b.kind)!.outputs.flatMap((o) => {
-      const end = flat.end({ block: b.id, port: o.id });
+      const end = portAt(at.path, o.id, flat);
       const v = seen.get(end.block)?.outputs[end.port];
       if (!v) return [];
       const picture = v.file && (v.type === "image" || v.type === "views") ? (this.store.holds(v.file) ? address(v.file) : this.preview(v.file)) : undefined;
@@ -275,7 +314,7 @@ export class Run {
     });
     const picks = all.filter((x) => isPick(x.block.kind) && x.s.takes.length).map((x) => {
       const v = this.view(x.s, address);
-      return { inner: flat.owners.get(x.id)!.inner, title: name(x.block), takes: v.takes, ...(v.take ? { take: v.take } : {}), waits: picking(x) };
+      return { inner: x.id.slice(at.path.join("-").length + 1), title: name(x.block), takes: v.takes, ...(v.take ? { take: v.take } : {}), waits: picking(x) };
     });
     return {
       status, takes: [], results, picks,
@@ -323,6 +362,9 @@ export class Run {
     }
   }
 }
+
+/** The port of the block that has it, for a port of a pipeline block at a place. */
+const portAt = ([block, ...inside]: readonly string[], port: string, flat: Flat) => flat.end({ block, port: [...inside, port].join(".") });
 
 const imageIn = (outputs: Record<string, Value> | undefined): Value | undefined => Object.values(outputs ?? {}).find((v) => (v.type === "image" || v.type === "views") && v.file);
 

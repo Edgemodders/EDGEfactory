@@ -135,6 +135,7 @@ window.addEventListener("message", (e: MessageEvent<ToPage>) => {
   } else if (m.type === "state") {
     runs = m.blocks;
     progress = m.progress;
+    drawLook(m.from);
     if (!drag) render(); // a drag's end draws it
   } else if (m.type === "drawer") {
     drawer = m.drawer;
@@ -788,7 +789,7 @@ function drawPalette(): void {
   // What is searched for is found in the groups not shown too.
   const others = searching && !pipes ? found.filter((k) => !groups.some((g) => g.kinds.includes(k.kind))) : [];
   if (others.length) rows.push(el("h3", "", "In groups not shown"), ...others.map(row));
-  const none = searching ? `No ${what} has those words.` : pipes ? "No other pipeline yet. Make one with New Pipeline... in the Pipelines view, then drag it here onto the paper." : "Every group is hidden. Show Groups..., in the Blocks view's menu, brings them back.";
+  const none = searching ? `No ${what} has those words.` : pipes ? "No pipeline to add here yet. Make one with New Pipeline... in the Pipelines view, then drag it from here onto the paper. One that holds this pipeline is not listed." : "Every group is hidden. Show Groups..., in the Blocks view's menu, brings them back.";
   paletteList.replaceChildren(...(rows.length ? rows : [el("p", "dim", none)]));
 }
 paletteSearch.addEventListener("input", drawPalette);
@@ -1021,7 +1022,7 @@ paper.addEventListener("dblclick", (e) => {
   }
   if (target.closest("#search, button, .port, [data-wire], .edit, .choose")) return;
   const kind = block && findBlock(pipeline, block.dataset.id!)?.kind;
-  if (kind?.startsWith(PIPELINE_PREFIX)) vscode.postMessage({ type: "openPipeline", kind });
+  if (kind?.startsWith(PIPELINE_PREFIX)) vscode.postMessage({ type: "openPipeline", kind, id: block!.dataset.id! });
   else if (block) openPanel(block.dataset.id!);
   else openSearch(inPaper(e));
 });
@@ -1349,6 +1350,16 @@ const errorButton = button("", "Go to the block with the error, and with more, t
   if (all.length) reveal(all[errorAt++ % all.length].id);
 }, "error-count");
 const clearButton = button("Clear Errors", "Take the errors off every block. Resume still goes on with the run", () => vscode.postMessage({ type: "clear" }));
+/** Says whose results are shown when they are another pipeline's, which has this one as a block. */
+const lookFrom = el("b");
+const lookBar = el("div", "", el("span", "", "Results from ", lookFrom), button("Show Its Own", "The results this pipeline made itself, when it was run by itself", () => vscode.postMessage({ type: "ownResults" })));
+lookBar.id = "look";
+lookBar.hidden = true;
+function drawLook(from: string | undefined): void {
+  lookBar.hidden = !from;
+  lookFrom.textContent = from ?? "";
+  lookBar.title = from ? `This pipeline is a block in ${from}. What you see and run here is that block's: run there, pick there, kept there.` : "";
+}
 const topFill = el("i");
 const topLine = el("div", "", topFill);
 topLine.id = "progress";
@@ -1396,7 +1407,7 @@ document.addEventListener("click", (e) => {
   setTimeout(() => b.classList.remove("hit"), 100);
 });
 
-document.body.append(paper, pageView, palette, rail, panel.element, bar, problemList, topLine, note, broken);
+document.body.append(paper, pageView, palette, rail, panel.element, bar, problemList, lookBar, topLine, note, broken);
 drawView();
 paper.focus();
 vscode.postMessage({ type: "ready" });

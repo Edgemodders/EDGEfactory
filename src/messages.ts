@@ -68,8 +68,10 @@ export type ToExtension =
   /** A block kind's page, drawn, to read beside the drawer; and a link in it. */
   | { type: "page"; kind: string }
   | { type: "link"; url: string }
-  /** A pipeline block's pipeline, in its own tab. */
-  | { type: "openPipeline"; kind: string }
+  /** A pipeline block's pipeline, in its own tab; with the block, showing what it made there. */
+  | { type: "openPipeline"; kind: string; id?: string }
+  /** The pipeline's own results again. */
+  | { type: "ownResults" }
   /** The blocks selected, as the clipboard has them, to make a pipeline of. */
   | { type: "makePipeline"; clip: string }
   | { type: "drawer"; drawer: Drawer }
@@ -78,7 +80,8 @@ export type ToExtension =
 
 export type ToPage =
   | { type: "load"; ack: number; pipeline?: Pipeline; error?: string; highest?: number; folder?: string }
-  | { type: "state"; progress?: Progress; blocks: Record<string, BlockView> }
+  /** `from`: the pipeline whose run is shown, when it is not this one's own. */
+  | { type: "state"; progress?: Progress; blocks: Record<string, BlockView>; from?: string }
   /** Goes to a block, such as one with an error. */
   | { type: "reveal"; id: string }
   /** Every block kind there is, and the groups to list them in. */

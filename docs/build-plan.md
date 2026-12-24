@@ -202,11 +202,12 @@ Asked for by the owner on 2026-12-24; the plan, agreed the same day: the block, 
 | Groups of pipelines | The Pipelines view's (`PipelinesView` in `src/views.ts`), kept in VS Code's global state by file; the drawer shows them, then the pipelines in no group |
 | Running (0.9.0) | `flatten` in `pipes.ts` lays the blocks of each pipeline block out in the outer pipeline, at any depth, with ids after its own (`b5-b2`), and the runner runs that: one order, one cost question, one progress. Files named in the inner pipeline are read from its own folder (`withFullPaths`) |
 | Results and choices | A folder `b5-b2` in the outer pipeline's results. A take chosen inside is kept on the pipeline block in the outer file, `"inside": { "b3": { "take", "key" } }`, never in the inner file |
+| Opened from its block (0.11.0) | The inner canvas looks at a place in the outer run (`Look` in `src/editor.ts`, `Place` in `src/running.ts`): it shows, runs and picks for the blocks inside that pipeline block, until **Show Its Own** or the outer pipeline's last canvas closes. A run from there saves the inner file first, since the outer run reads files |
 | What the block shows | `pipeView` in `src/running.ts`: one status for the blocks in it, what comes out of its ports, and its Picks |
 | Cut, copy and paste (0.10.0) | VS Code's own menu and keys reach the page as `cut`, `copy` and `paste` events. The blocks go as text, a small pipeline with a mark and its folder (`clipText`, `readClip` in `src/core/ops.ts`); from another folder their files are named in full |
 | Make Pipeline and the Desk (0.10.0) | `src/desk.ts`: `%LOCALAPPDATA%\EDGEfactory\desk`, as the other EDGE tools' Desks. The page sends the blocks as the clipboard has them, and they are pasted into a new pipeline there. The menu entry is a `webview/context` item, shown while a block is selected |
 | In the blocks' place (0.10.1) | `replaceOps` in `src/core/ops.ts`, one change to undo. A port that both the blocks and the rest use is not a loose end: the new file marks it under `"exposed"`, and `pipelineKind` shows it. An input outside that takes several keeps its order; one inside gets the inner wires first |
-| Not in it | Older results of a block inside cannot be gone through on the pipeline block; the newest goes on |
+| Not in it | Older results of a block inside cannot be gone through on the pipeline block; open it from there to do that (0.11.0) |
 
 ## Later phases: what each builds on
 

@@ -2,7 +2,7 @@
   "name": "edgefactory",
   "displayName": "EDGEfactory",
   "description": "An AI automation and pipeline builder for Cyberpunk 2077: turn a concept into a game-ready asset, step by step. In early development.",
-  "version": "0.10.2",
+  "version": "0.11.0",
   "publisher": "edgemodders",
   "preview": true,
   "pricing": "Free",

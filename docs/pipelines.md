@@ -45,9 +45,9 @@ A pipeline can be one block in another. **Pipelines**, on the toolbar at the can
 |---|---|
 | Its ports | Every input in it with no wire into it, and every output with no wire out of it, named after its block, such as "Text to image: References". Two blocks of one name are told apart by their ids |
 | A change to it | Saved, it gives the block its new ports in every pipeline that holds it |
-| Open it | Double-click the block, or click the pipeline in the drawer and press **Open the Pipeline** |
+| Open it | Double-click the block: its canvas shows what the block made, and what you run or pick there is the block's. A strip at the top says so, and **Show Its Own** goes back to the results the pipeline made by itself. Or click the pipeline in the drawer and press **Open the Pipeline** |
 | In the file | `"kind": "pipeline"`, with the file it uses in `settings.file`, relative to the pipeline that holds it |
 | Running | The blocks in it run as part of the pipeline that holds it. ▶ on the block runs what in it is not done, and when all of it is, all of it again |
 | A Pick in it | Its pictures show on the block, and the run waits there for your choice |
-| Its results | What comes out of its ports shows on the block. They are kept with the outer pipeline's results, apart from the pipeline's own, so one used twice has two sets |
+| Its results | What comes out of its ports shows on the block. They are kept with the outer pipeline's results, apart from the pipeline's own, so one used twice has two sets. Open a block to see its set |
 | An error in it | Shows on the block with the name of the block inside, and the message names the way to it |

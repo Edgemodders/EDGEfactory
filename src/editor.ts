@@ -7,15 +7,15 @@ import * as crypto from "node:crypto";
 import * as path from "node:path";
 import { Catalogue } from "./catalogue";
 import { PIPELINE_PREFIX, blockKind } from "./core/blocks";
-import { fileOfKind } from "./core/pipes";
+import { fileOfKind, sameFile } from "./core/pipes";
 import { deskNameProblem, putOnDesk } from "./desk";
 import { Pipes } from "./pipes";
 import { Op, applyOps, readClip, replaceOps, sharedPorts } from "./core/ops";
-import { FILE_ENDING, View, findBlock, parsePipeline, serializePipeline } from "./core/pipeline";
+import { FILE_ENDING, findBlock, newPipeline, parsePipeline, serializePipeline, titleOf } from "./core/pipeline";
 import { settingOf } from "./core/settings";
 import { ToExtension, ToPage } from "./messages";
 import { resultsFolder } from "./run/store";
-import { Canvas, Run, Runs } from "./running";
+import { Canvas, Place, Run, Runs } from "./running";
 
 export const CANVAS_VIEW_TYPE = "edgefactory.canvas";
 const DRAWER_KEY = "edgefactory.drawer";
@@ -38,9 +38,10 @@ export class CanvasProvider implements vscode.CustomTextEditorProvider {
   resolveCustomTextEditor(document: vscode.TextDocument, panel: vscode.WebviewPanel): void {
     const root = this.context.extensionUri;
     const folders = [vscode.Uri.joinPath(root, "dist", "webview"), vscode.Uri.joinPath(root, "media")];
-    if (document.uri.scheme === "file") folders.push(vscode.Uri.file(resultsFolder(document.uri.fsPath)));
+    // Its own results, and those of the pipelines open now: it may be a block in one, and show what it made there.
+    for (const d of [document, ...[...this.sessions].map((s) => s.document)]) if (d.uri.scheme === "file") folders.push(vscode.Uri.file(resultsFolder(d.uri.fsPath)));
     panel.webview.options = { enableScripts: true, localResourceRoots: folders };
-    const session = new CanvasSession(this.context, document, panel, this.runs.of(document), this.blocks, this.pipes);
+    const session = new CanvasSession(this.context, document, panel, this.runs.of(document), this.blocks, this.pipes, (file) => this.canvasOf(file));
     this.sessions.add(session);
     this.last = session;
     this.opened(document.uri);
@@ -64,6 +65,12 @@ export class CanvasProvider implements vscode.CustomTextEditorProvider {
     panel.webview.html = pageHtml(panel.webview, root);
   }
 
+  /** The canvas of a file, the one in front first. */
+  private canvasOf(file: vscode.Uri): CanvasSession | undefined {
+    const its = [...this.sessions].filter((s) => sameFile(s.document.uri.fsPath, file.fsPath));
+    return its.find((s) => s.panel.active) ?? its[0];
+  }
+
   /** Make Pipeline, from the canvas's right-click menu. */
   makePipeline(): void {
     ([...this.sessions].find((s) => s.panel.active) ?? this.last)?.post({ type: "makePipeline" });
@@ -80,6 +87,11 @@ export class CanvasProvider implements vscode.CustomTextEditorProvider {
   }
 }
 
+/** A place in a run (running.ts), and the run. */
+interface Look extends Place {
+  run: Run;
+}
+
 class CanvasSession implements Canvas {
   private ack = 0;
   /** The page has asked for its pipeline and has it. */
@@ -87,11 +99,13 @@ class CanvasSession implements Canvas {
   /** Changes are made one after another: each needs the document the one before it left. */
   private tail: Promise<void> = Promise.resolve();
 
-  constructor(private readonly context: vscode.ExtensionContext, readonly document: vscode.TextDocument, readonly panel: vscode.WebviewPanel, private readonly run: Run, private readonly blocks: Catalogue, private readonly pipes: Pipes) {
+  constructor(private readonly context: vscode.ExtensionContext, readonly document: vscode.TextDocument, readonly panel: vscode.WebviewPanel, private readonly run: Run, private readonly blocks: Catalogue, private readonly pipes: Pipes, private readonly canvasOf: (file: vscode.Uri) => CanvasSession | undefined) {
+    this.look = { run, path: [], names: [] };
     run.attach(this);
   }
 
   close(): void {
+    this.lookEnds?.();
     this.run.detach(this);
   }
 
@@ -133,7 +147,40 @@ class CanvasSession implements Canvas {
 
   showState(): void {
     const { webview } = this.panel;
-    this.post({ type: "state", ...this.run.views((file) => webview.asWebviewUri(vscode.Uri.file(file)).toString()) });
+    const address = (file: string) => webview.asWebviewUri(vscode.Uri.file(file)).toString();
+    const { run, path, names } = this.look;
+    if (!path.length) return this.post({ type: "state", ...run.views(address) });
+    this.post({ type: "state", ...run.views(address, { path, names }, this.pipeline()), from: [run.name, ...names.slice(0, -1)].join(" › ") });
+  }
+
+  /** Whose results the canvas shows and runs: its own, or a pipeline block's in the run of the pipeline that holds it. */
+  private look: Look;
+  private lookEnds: (() => void) | undefined;
+
+  /** Shows this pipeline as a block of another's run has it; with nothing, its own results again. */
+  lookAt(there?: Look): void {
+    this.lookEnds?.();
+    this.look = there ?? { run: this.run, path: [], names: [] };
+    this.lookEnds = there?.run.watch({ changed: () => this.showState(), ended: () => this.lookAt() });
+    if (there) this.allow(there.run.store.folder);
+    this.showState();
+  }
+
+  /** Lets the page show the pictures in a folder. A page that could not until now is made again by VS Code, and asks (ready). */
+  private allow(folder: string | undefined): void {
+    const { webview } = this.panel;
+    const roots = webview.options.localResourceRoots ?? [];
+    if (!folder || roots.some((r) => sameFile(r.fsPath, folder))) return;
+    webview.options = { ...webview.options, localResourceRoots: [...roots, vscode.Uri.file(folder)] };
+  }
+
+  /** Runs blocks; inside another's run, that runs this pipeline's file, so what is changed here is saved first. */
+  private async start(ids?: string[]): Promise<boolean> {
+    if (this.look.path.length && this.document.isDirty) {
+      await this.document.save();
+      await this.pipes.refresh();
+    }
+    return this.look.run.start(ids, this.look);
   }
 
   /** Brings the canvas to the front, at a block. A page that is not there yet asks for it (ready). */
@@ -200,21 +247,21 @@ class CanvasSession implements Canvas {
         return;
       case "run":
         // After the changes sent before it; the question it may ask holds up nothing.
-        this.queue(() => void this.run.start(m.ids).then((some) => {
+        this.queue(() => void this.start(m.ids).then((some) => {
           if (!some) this.post({ type: "refused", text: "Every block is done. Press ▶ on a block to run it again." });
         }));
         return;
       case "resume":
-        this.queue(() => void this.run.runner.resume(this.run.within(m.id)));
+        this.queue(() => void this.look.run.runner.resume(this.look.run.within(m.id, this.look)));
         return;
       case "clear":
-        this.run.runner.clear(this.run.within(m.id));
+        this.look.run.runner.clear(this.look.run.within(m.id, this.look));
         return;
       case "stop":
-        this.run.runner.stop(this.run.within(m.id));
+        this.look.run.runner.stop(this.look.run.within(m.id, this.look));
         return;
       case "choose":
-        void this.run.choose(m.id, m.take, m.inside).catch((err: Error) => this.post({ type: "refused", text: err.message }));
+        void this.look.run.choose(m.id, m.take, m.inside, this.look).catch((err: Error) => this.post({ type: "refused", text: err.message }));
         return;
       case "guide":
         void vscode.commands.executeCommand("edgefactory.blockProperties", blockKind(m.kind));
@@ -226,7 +273,10 @@ class CanvasSession implements Canvas {
         void this.makePipeline(m.clip).catch((err: Error) => vscode.window.showErrorMessage(`The pipeline was not made: ${err.message}`));
         return;
       case "openPipeline":
-        void vscode.commands.executeCommand("vscode.openWith", vscode.Uri.file(fileOfKind(m.kind)), CANVAS_VIEW_TYPE);
+        void this.openInside(m.kind, m.id);
+        return;
+      case "ownResults":
+        this.lookAt();
         return;
       case "link":
         if (/^https?:\/\//i.test(m.url)) void openPage(m.url);
@@ -235,7 +285,7 @@ class CanvasSession implements Canvas {
         void this.context.globalState.update(DRAWER_KEY, m.drawer);
         return;
       case "picture": {
-        const file = this.run.fileOf(m.id, m);
+        const file = this.look.run.fileOf(m.id, m, this.look);
         if (file) void vscode.commands.executeCommand("vscode.open", vscode.Uri.file(file), { preview: true });
         return;
       }
@@ -273,6 +323,16 @@ class CanvasSession implements Canvas {
     if (tries <= 1) throw new Error("VS Code did not take the change to the file");
     await new Promise((r) => setTimeout(r, 100));
     return this.edit(ops, tries - 1);
+  }
+
+  /** Opens a pipeline block's pipeline, showing what the block made in the run shown here. */
+  private async openInside(kind: string, id?: string): Promise<void> {
+    const b = id === undefined ? undefined : findBlock(this.pipeline() ?? newPipeline(""), id);
+    const { run, path, names } = this.look;
+    const there = b && { run, path: [...path, b.id], names: [...names, titleOf(b)] };
+    const file = vscode.Uri.file(fileOfKind(kind));
+    await vscode.commands.executeCommand("vscode.openWith", file, CANVAS_VIEW_TYPE);
+    if (there) this.canvasOf(file)?.lookAt(there);
   }
 
   /** Asks for a name, and whether the new pipeline takes the blocks' place here, and puts them on the Desk as a pipeline of their own. */

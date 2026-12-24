@@ -796,8 +796,44 @@ try {
   const resultIn = () => ask(`${block(pipeId, '.picture img')}?.naturalWidth`);
   check(await until(async () => (await state(pipeId)) === 'done' && (await resultIn()) === 384), 'one picked goes on, and what comes out shows on the block');
   await shoot('pipeline-done.png');
+  // Opened from its block, the pipeline shows what the block made; a choice there is the outer pipeline's.
+  await double(...Object.values(await at(block(pipeId, '.title'))));
+  await until(() => win.run("/^inner/.test(document.querySelector('.tab.active')?.innerText ?? '')"));
+  await openPage();
+  const loaded = (id, wide) => ask(`${block(id, '.picture img')}?.naturalWidth === ${wide}`);
+  check(await until(async () => (await state('b2')) === 'done' && (await state('b3')) === 'done' && (await loaded('b2', 128)) && (await loaded('b3', 384))), 'opened from its block, the blocks inside show their results');
+  check(/Results from outer/.test(await ask(`${q('#look')}.innerText`)), 'and a strip says whose they are');
+  await shoot('pipeline-inside.png');
+  await pressIn(block('b5', '.take[data-take="t2"]'));
+  check(await until(async () => (await ask(`${block('b5', '.take.on')}?.dataset.take`)) === 't2' && (await state('b3')) === 'stale'), 'a pick made there counts');
+  await pressIn(block('b5', '.take[data-take="t1"]'));
+  await until(async () => (await state('b3')) === 'done');
+  await pressIn("[...d.querySelectorAll('#look button')][0]");
+  check(await until(async () => (await state('b3')) === 'idle' && (await ask(`${q('#look')}.hidden`))), 'Show Its Own shows that it has none of its own');
+  await key('w', 2);
+  await openPage();
+  await until(async () => (await state(pipeId)) === 'done');
   await key('s', 2);
   await until(async () => !(await dirty()));
+  // The same with the pipeline's own canvas open before the one that holds it.
+  await key('w', 2);
+  await until(() => win.run("!document.querySelector('.tab')"));
+  for (const name of ['inner', 'outer']) {
+    await press(pipeRow(name));
+    await until(() => win.run(`/^${name}/.test(document.querySelector('.tab.active')?.innerText ?? '')`));
+    await openPage();
+    await until(async () => (await count('.block')) > 1);
+    await wait(600);
+  }
+  await double(...Object.values(await at(block(pipeId, '.title'))));
+  await until(() => win.run("/^inner/.test(document.querySelector('.tab.active')?.innerText ?? '')"));
+  const again = await until(async () => { await openPage(); return (await loaded('b2', 128)) && (await loaded('b3', 384)) && (await ask(`!${q('#look')}.hidden`)); }, 12, 400);
+  check(again, 'and so does a canvas of it that was open already');
+  await pressIn(block('b3', '.go'));
+  check(await until(async () => /2 of 2/.test(await ask(`${block('b3')}.innerText`))) && fs.existsSync(path.join(work, 'outer.factory', `${pipeId}-b3`, 't2.json')), 'a block run there runs in the outer pipeline');
+  await key('w', 2);
+  await openPage();
+  await until(async () => (await state(pipeId)) === 'done');
   const kept = JSON.parse(fs.readFileSync(outerFile, 'utf8')).blocks.find((b) => b.kind === 'pipeline');
   check(kept.inside?.b5?.take === `${pipeId}-b2/t1` && fs.existsSync(path.join(work, 'outer.factory', `${pipeId}-b2`, 't2.json')) && !fs.existsSync(path.join(work, 'inner.factory')), 'the choice and the results are the outer pipeline\'s');
   service.refuse = 'rejected by the safety system';
@@ -861,6 +897,8 @@ try {
   check(await until(async () => (await drawerGroups()) === 'Desk, Kits'), `and the drawer has it: ${await drawerGroups()}`);
   await shoot('desk.png');
   // Again, and this time in their place: the pipeline block alone, so that the picture's wire goes to the new one.
+  await pressIn(inBar('Fit'));
+  await wait(300);
   await click(...Object.values(await at(q('#paper'), 0.35, 0.2)));
   const innerAt = await at("[...d.querySelectorAll('.block header')].find((h) => /inner/.test(h.innerText))", 0.2, 0.5);
   await fromMenu(innerAt, 'Make Pipeline...');
