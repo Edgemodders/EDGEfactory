@@ -10,7 +10,7 @@ import { PIPELINE_PREFIX, blockKind } from "./core/blocks";
 import { fileOfKind } from "./core/pipes";
 import { deskNameProblem, putOnDesk } from "./desk";
 import { Pipes } from "./pipes";
-import { Op, applyOps } from "./core/ops";
+import { Op, applyOps, readClip, replaceOps, sharedPorts } from "./core/ops";
 import { FILE_ENDING, View, findBlock, parsePipeline, serializePipeline } from "./core/pipeline";
 import { settingOf } from "./core/settings";
 import { ToExtension, ToPage } from "./messages";
@@ -236,8 +236,8 @@ class CanvasSession implements Canvas {
   }
 
   /** Makes changes of the extension's own, after the ones under way. */
-  write(ops: Op[]): Promise<void> {
-    const done = this.tail.then(() => this.edit(ops));
+  write(ops: Op[] | (() => Op[])): Promise<void> {
+    const done = this.tail.then(() => this.edit(typeof ops === "function" ? ops() : ops));
     this.tail = done.then(() => undefined, () => undefined);
     return done.then(() => undefined);
   }
@@ -265,18 +265,35 @@ class CanvasSession implements Canvas {
     return this.edit(ops, tries - 1);
   }
 
-  /** Asks for a name and puts the blocks on the Desk as a pipeline of their own; the ones here stay as they are. */
+  /** Asks for a name, and whether the new pipeline takes the blocks' place here, and puts them on the Desk as a pipeline of their own. */
   private async makePipeline(clip: string): Promise<void> {
+    const title = "Make Pipeline";
+    const ignoreFocusOut = true; // the menu it is chosen from gives the focus back to the canvas a moment later
     const name = await vscode.window.showInputBox({
-      title: "Make Pipeline", prompt: "The name of the new pipeline. It goes on the Desk, in the Pipelines view",
-      ignoreFocusOut: true, // the menu it is chosen from gives the focus back to the canvas a moment later
+      title: `${title} (1 of 2)`, prompt: "The name of the new pipeline. It goes on the Desk, in the Pipelines view", ignoreFocusOut,
       validateInput: (v) => (v.trim() ? deskNameProblem(v) : undefined),
     });
     if (!name?.trim()) return;
-    const file = vscode.Uri.file(putOnDesk(name, clip));
+    const [keep, replace] = [
+      { label: "Keep the blocks here", detail: "The canvas stays as it is." },
+      { label: "Replace them with the new pipeline", detail: "One block takes their place, with the wires to the rest. It starts without their results. Ctrl+Z brings the blocks back." },
+    ];
+    const answer = await vscode.window.showQuickPick([keep, replace], { title: `${title} (2 of 2)`, placeHolder: `The blocks you made "${name.trim()}" of`, ignoreFocusOut });
+    if (!answer) return;
+    const ids = readClip(clip, "")?.blocks.map((b) => b.id) ?? [];
+    let made!: ReturnType<typeof putOnDesk>;
+    const replacing = answer === replace && this.write(() => {
+      const p = this.read().pipeline;
+      if (!p || ids.some((id) => !findBlock(p, id))) throw new Error("The blocks changed meanwhile. Try again");
+      if (ids.some((id) => !blockKind(findBlock(p, id)!.kind))) throw new Error("One of the blocks is of a kind this EDGEfactory does not know");
+      made = putOnDesk(name, clip, sharedPorts(p, ids));
+      return replaceOps(p, ids, this.pipes.know(made.file), made.renamed, this.run.store.highestBlock()).ops;
+    });
+    if (replacing) await replacing;
+    else made = putOnDesk(name, clip);
     await vscode.commands.executeCommand("edgefactory.refreshPipelines");
     const open = "Open";
-    if ((await vscode.window.showInformationMessage(`"${name.trim()}" is on the Desk.`, open)) === open) await vscode.commands.executeCommand("vscode.openWith", file, CANVAS_VIEW_TYPE);
+    if ((await vscode.window.showInformationMessage(`"${name.trim()}" is on the Desk.`, open)) === open) await vscode.commands.executeCommand("vscode.openWith", vscode.Uri.file(made.file), CANVAS_VIEW_TYPE);
   }
 
   private async page(kind: string): Promise<void> {

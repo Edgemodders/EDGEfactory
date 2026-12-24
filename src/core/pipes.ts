@@ -16,6 +16,11 @@ export const pipelineKindOf = (file: string): string => `${PIPELINE_PREFIX}${fil
 /** The full path a pipeline block's kind names. */
 export const fileOfKind = (kind: string): string => kind.slice(PIPELINE_PREFIX.length).split(LOOP)[0];
 
+/** A port shown on a pipeline's block although it is wired inside, kept in the pipeline's file under `exposed`. */
+export interface Shared extends End {
+  side: "in" | "out";
+}
+
 /** A port's id on the block: the inner block's and its port's. */
 const portId = (block: string, port: string) => `${block}.${port}`;
 
@@ -23,6 +28,8 @@ const portId = (block: string, port: string) => `${block}.${port}`;
 export function pipelineKind(p: Pipeline, file: string, folder: string, holds: readonly string[]): BlockKind {
   const inputs: InputPort[] = [];
   const outputs: OutputPort[] = [];
+  // Make Pipeline marks the ports the blocks left behind use too: they show although they are wired inside.
+  const marked = new Set((Array.isArray(p.exposed) ? p.exposed : []).flatMap((e: Partial<Shared> | null) => (typeof e?.block === "string" && typeof e.port === "string" ? [`${e.side} ${portId(e.block, e.port)}`] : [])));
   // Two blocks of one name are told apart by their ids.
   const names = p.blocks.map((b) => titleOf(b));
   for (const b of p.blocks) {
@@ -30,11 +37,11 @@ export function pipelineKind(p: Pipeline, file: string, folder: string, holds: r
     if (!kind) continue;
     const name = names.filter((n) => n === titleOf(b)).length > 1 ? `${titleOf(b)} (${b.id})` : titleOf(b);
     for (const port of kind.inputs) {
-      if (p.wires.some((w) => w.to.block === b.id && w.to.port === port.id)) continue;
+      if (p.wires.some((w) => w.to.block === b.id && w.to.port === port.id) && !(port.list && marked.has(`in ${portId(b.id, port.id)}`))) continue;
       inputs.push({ ...port, id: portId(b.id, port.id), title: `${name}: ${port.title}` });
     }
     for (const port of kind.outputs) {
-      if (p.wires.some((w) => w.from.block === b.id && w.from.port === port.id)) continue;
+      if (p.wires.some((w) => w.from.block === b.id && w.from.port === port.id) && !marked.has(`out ${portId(b.id, port.id)}`)) continue;
       const followed = port.follows && inputPort(kind, port.follows);
       const loose = followed && !p.wires.some((w) => w.to.block === b.id && w.to.port === port.follows);
       const { follows: _f, ...rest } = port;

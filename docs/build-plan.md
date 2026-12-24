@@ -205,6 +205,7 @@ Asked for by the owner on 2026-12-24; the plan, agreed the same day: the block, 
 | What the block shows | `pipeView` in `src/running.ts`: one status for the blocks in it, what comes out of its ports, and its Picks |
 | Cut, copy and paste (0.10.0) | VS Code's own menu and keys reach the page as `cut`, `copy` and `paste` events. The blocks go as text, a small pipeline with a mark and its folder (`clipText`, `readClip` in `src/core/ops.ts`); from another folder their files are named in full |
 | Make Pipeline and the Desk (0.10.0) | `src/desk.ts`: `%LOCALAPPDATA%\EDGEfactory\desk`, as the other EDGE tools' Desks. The page sends the blocks as the clipboard has them, and they are pasted into a new pipeline there. The menu entry is a `webview/context` item, shown while a block is selected |
+| In the blocks' place (0.10.1) | `replaceOps` in `src/core/ops.ts`, one change to undo. A port that both the blocks and the rest use is not a loose end: the new file marks it under `"exposed"`, and `pipelineKind` shows it. An input outside that takes several keeps its order; one inside gets the inner wires first |
 | Not in it | Older results of a block inside cannot be gone through on the pipeline block; the newest goes on |
 
 ## Later phases: what each builds on

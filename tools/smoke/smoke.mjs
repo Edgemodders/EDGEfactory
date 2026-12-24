@@ -240,8 +240,12 @@ try {
   await pressIn(q('#palette [data-kind="upscale"]'));
   check(await until(async () => !(await ask(`${q('#page')}.classList.contains('open')`))), 'a second click takes it away');
   await shoot('drawer.png');
+  // This click was lost in one run, and the cause is not known: what the page heard is told when it happens again.
+  await ask("(() => { const w = d.defaultView; w.heard = []; for (const t of ['pointerdown', 'pointerup', 'pointercancel', 'click', 'blur', 'focus']) w.addEventListener(t, (e) => w.heard.push(`${t} ${e.target.closest?.('button, [id]')?.innerText?.slice(0, 12) ?? ''}`), true); return 1; })()");
   await pressIn(q('#rail button'));
-  check(await until(async () => (await drawerX()) <= 52), 'the Blocks button slides the drawer away');
+  const away = await until(async () => (await drawerX()) <= 52);
+  if (!away) log('note', `the page heard ${JSON.stringify(await ask('d.defaultView.heard'))}`);
+  check(away, 'the Blocks button slides the drawer away');
   await shoot('drawer-in.png');
   await key('w', 2);
   await until(() => win.run("!document.querySelector('.tab')"));
@@ -838,6 +842,10 @@ try {
   await win.send('Input.insertText', { text: 'Kit' });
   await wait(300);
   await key('Enter');
+  const asked = () => win.run("document.querySelector('.quick-input-widget')?.innerText ?? ''");
+  check(await until(async () => /Keep the blocks here/.test(await asked()) && /Replace them/.test(await asked())), 'then whether to keep the blocks or replace them');
+  await wait(300);
+  await key('Enter');
   check(await until(async () => /^Desk, Kit, Kits, inner, outer/.test(await pipeRows())), `Make Pipeline... asks for a name and puts it on the Desk, in the Pipelines view: ${await pipeRows()}`);
   const kit = JSON.parse(fs.readFileSync(path.join(env.LOCALAPPDATA, 'EDGEfactory', 'desk', 'Kit.factory.json'), 'utf8'));
   const same = (a, b) => a.toLowerCase() === b.toLowerCase(); // the drive's letter
@@ -845,6 +853,23 @@ try {
   check(kit.name === 'Kit' && kit.wires.length === 1 && same(path.resolve(picked), path.join(work, 'mine.png')) && same(path.resolve(env.LOCALAPPDATA, 'EDGEfactory', 'desk', used), innerFile) && (await count('.block')) === 2, 'with the wire, its picture and the pipeline in it named from there, and the blocks here as they were');
   check(await until(async () => (await drawerGroups()) === 'Desk, Kits'), `and the drawer has it: ${await drawerGroups()}`);
   await shoot('desk.png');
+  // Again, and this time in their place: the pipeline block alone, so that the picture's wire goes to the new one.
+  await click(...Object.values(await at(q('#paper'), 0.35, 0.2)));
+  const innerAt = await at("[...d.querySelectorAll('.block header')].find((h) => /inner/.test(h.innerText))", 0.2, 0.5);
+  await fromMenu(innerAt, 'Make Pipeline...');
+  await until(() => win.run("!!document.activeElement?.closest('.quick-input-widget')"));
+  await win.send('Input.insertText', { text: 'Second' });
+  await wait(300);
+  await key('Enter');
+  await until(async () => /Replace them/.test(await asked()));
+  await wait(300);
+  await key('ArrowDown');
+  await key('Enter');
+  check(await until(async () => (await titles()) === 'Image file, Second' && (await count('.wire:not(.loose)')) === 1 && (await count('.block.wrong')) === 0), `replaced, the new pipeline is in their place with the wire: ${await titles()}`);
+  await shoot('replaced.png');
+  await click(...Object.values(await at(q('#paper'), 0.35, 0.2)));
+  await key('z', 2);
+  check(await until(async () => (await titles()) === 'Image file, inner' && (await count('.wire:not(.loose)')) === 1), 'and Ctrl+Z brings them back');
   }
   // The page of VS Code's own webview logs some of its own; only what names our script counts.
   check(!errors.length, `no errors on the page${errors.length ? `: ${errors.join(' | ')}` : ''}`);

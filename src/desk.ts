@@ -5,7 +5,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { FILE_ENDING, serializePipeline, newPipeline } from "./core/pipeline";
 import { Clip, applyOps, pasteOps, readClip } from "./core/ops";
-import { pipesOut } from "./core/pipes";
+import { Shared, pipesOut } from "./core/pipes";
 import { pathsOf } from "./paths";
 
 /** Its name as a group in the Pipelines view and the drawer. */
@@ -35,8 +35,12 @@ export function deskNameProblem(name: string): string | undefined {
   return undefined;
 }
 
-/** Puts blocks on the Desk as a pipeline of their own, from the clipboard's text for them (core/ops.ts); gives its file. */
-export function putOnDesk(name: string, text: string): string {
+/**
+ * Puts blocks on the Desk as a pipeline of their own, from the clipboard's text for them (core/ops.ts). Gives its
+ * file, and each block's id in it; one of a kind not known here has none. `shared` are ports to show on its block
+ * although they are wired inside.
+ */
+export function putOnDesk(name: string, text: string, shared: readonly Shared[] = []): { file: string; renamed: Map<string, string> } {
   const no = deskNameProblem(name);
   if (no) throw new Error(no);
   const file = deskFile(name);
@@ -44,8 +48,10 @@ export function putOnDesk(name: string, text: string): string {
   if (!clip) throw new Error("There are no blocks to make a pipeline of");
   const by = { x: -Math.min(...clip.blocks.map((b) => b.x)), y: -Math.min(...clip.blocks.map((b) => b.y)) };
   const empty = newPipeline(name.trim());
-  const p = applyOps(empty, pasteOps(empty, clip, by).ops);
+  const { ops, renamed } = pasteOps(empty, clip, by);
+  const exposed = shared.flatMap((e) => (renamed.has(e.block) ? [{ ...e, block: renamed.get(e.block)! }] : []));
+  const p = { ...applyOps(empty, ops), ...(exposed.length ? { exposed } : {}) };
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, serializePipeline(pipesOut(p, pathsOf(file))), { flag: "wx" });
-  return file;
+  return { file, renamed };
 }

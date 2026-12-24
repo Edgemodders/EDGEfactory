@@ -80,6 +80,13 @@ export class Pipes implements vscode.Disposable {
     return pipesOut(p, pathsOf(canon(file)));
   }
 
+  /** The block kind of a pipeline just made, before the watcher tells of its file. */
+  know(file: string): string {
+    const full = canon(file);
+    this.named.add(full);
+    return this.kindOf(full).kind;
+  }
+
   /** A pipeline block's pipeline, to run inside another. */
   readonly inside = (kind: string): Pipeline | undefined => this.held.get(key(kind));
 

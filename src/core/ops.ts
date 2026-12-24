@@ -2,7 +2,7 @@
 // F5's factory_edit takes the same ones, so a person and an assistant change a pipeline the same way.
 // A batch is made whole or not at all: applyOps never changes the pipeline it is given.
 import { blockKind } from "./blocks";
-import { pickInside } from "./pipes";
+import { Shared, pickInside } from "./pipes";
 import { settingOf, valueProblem } from "./settings";
 import { Block, End, FORMAT, Pipeline, Wire, findBlock, nextId, parsePipeline, sameEnd, sameWire, snap, titleOf, wireProblem } from "./pipeline";
 
@@ -124,7 +124,7 @@ export function clipOf(p: Pipeline, ids: readonly string[]): Clip {
 }
 
 /** The changes that put blocks in, moved by so much, and their new ids. A kind this EDGEfactory does not know is left out. */
-export function pasteOps(p: Pipeline, clip: Clip, by: { x: number; y: number }, after = 0): { ops: Op[]; ids: string[] } {
+export function pasteOps(p: Pipeline, clip: Clip, by: { x: number; y: number }, after = 0): { ops: Op[]; ids: string[]; renamed: Map<string, string> } {
   let last = after;
   const copies = new Map<string, string>();
   const ops: Op[] = [];
@@ -144,11 +144,45 @@ export function pasteOps(p: Pipeline, clip: Clip, by: { x: number; y: number }, 
     made = applyOps(made, [op]);
     ops.push(op);
   }
-  return { ops, ids: [...copies.values()] };
+  return { ops, ids: [...copies.values()], renamed: copies };
 }
 
 /** The changes that copy blocks beside themselves, and the copies' ids. */
 export const duplicateOps = (p: Pipeline, ids: readonly string[], after = 0, by = 32) => pasteOps(p, clipOf(p, ids), { x: by, y: by }, after);
+
+/** The ports of some blocks that both a wire between them and a wire to the rest of the pipeline use. An input and an output may have one name. */
+export function sharedPorts(p: Pipeline, ids: readonly string[]): Shared[] {
+  const has = new Set(ids);
+  const of = (side: Shared["side"]) => {
+    const mine = p.wires.map((w) => (side === "out" ? { end: w.from, other: w.to } : { end: w.to, other: w.from })).filter((x) => has.has(x.end.block));
+    const [inside, across] = [mine.filter((x) => has.has(x.other.block)), mine.filter((x) => !has.has(x.other.block))];
+    return across.filter((x, i) => inside.some((y) => sameEnd(y.end, x.end)) && across.findIndex((y) => sameEnd(y.end, x.end)) === i).map((x) => ({ ...x.end, side }));
+  };
+  return [...of("in"), ...of("out")];
+}
+
+/**
+ * The changes that put one pipeline block in the place of the blocks it was made of, its wires to the rest where
+ * theirs were. `renamed` gives each block's id inside the pipeline.
+ */
+export function replaceOps(p: Pipeline, ids: readonly string[], kind: string, renamed: ReadonlyMap<string, string>, after = 0): { ops: Op[]; id: string } {
+  const gone = ids.map((id) => need(p, id));
+  const has = new Set(ids);
+  const id = nextId(p, after);
+  const middle = (of: (b: Block) => number) => snap((Math.min(...gone.map(of)) + Math.max(...gone.map(of))) / 2);
+  const end = (e: End): End => (has.has(e.block) ? { block: id, port: `${renamed.get(e.block)}.${e.port}` } : { ...e });
+  const across = p.wires.filter((w) => has.has(w.from.block) !== has.has(w.to.block));
+  const ops: Op[] = [
+    { op: "remove", ids: [...ids] }, { op: "add", id, kind, x: middle((b) => b.x), y: middle((b) => b.y) },
+    ...across.map((w): Op => ({ op: "connect", from: end(w.from), to: end(w.to) })),
+  ];
+  // An input outside that takes several keeps their order, such as reference pictures.
+  for (const to of across.filter((w) => has.has(w.from.block)).map((w) => w.to).filter((e, i, all) => all.findIndex((x) => sameEnd(x, e)) === i)) {
+    const from = p.wires.filter((w) => sameEnd(w.to, to)).map((w) => end(w.from));
+    if (from.length > 1) ops.push({ op: "order", to, from });
+  }
+  return { ops, id };
+}
 
 const CLIP = "blocks";
 /** Blocks as text for the clipboard; `folder` is their pipeline's, which the files they name are beside. */

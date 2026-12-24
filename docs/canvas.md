@@ -18,7 +18,7 @@ A [pipeline](pipelines.html) opens as graph paper. Blocks stand on it, and wires
 | Write in a **Text** block, or choose an **Image file**'s picture | Click in the block |
 | Choose several blocks | Shift+click, or Shift and drag a box |
 | Copy, cut and paste them | Ctrl+C, Ctrl+X and Ctrl+V, or the right-click menu. The wires between them come too, and they go into another pipeline as well; their results do not. They land where the pointer is |
-| Make a pipeline of them | Right-click one of them, **Make Pipeline...**, and give it a name. It goes on [the Desk](pipelines.html#the-desk), and the blocks here stay as they are |
+| Make a pipeline of them | Right-click one of them, **Make Pipeline...**, and give it a name. It goes on [the Desk](pipelines.html#the-desk). Then choose: keep the blocks here, or replace them with the new pipeline as one block, with the wires to the rest. It starts without their results; Ctrl+Z brings the blocks back |
 | Copy them beside themselves, or remove them | Ctrl+D, Delete |
 | Move and zoom | Drag the paper; the wheel; **Fit** shows every block |
 | Undo, redo, save | Ctrl+Z, Ctrl+Y, Ctrl+S |

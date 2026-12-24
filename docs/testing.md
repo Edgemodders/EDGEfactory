@@ -12,7 +12,7 @@ Every test of EDGEfactory, with its steps for running again and each run's resul
 |---|---|
 | `npm run typecheck` | The extension's types |
 | `npm run build` | The bundle |
-| `npm test` | Unit tests in `test/` (59 at 0.10.0): the pipeline file, every check, the block catalogue, the changes, the canvas's sums; the runner (order, side by side, failures, Pick, Stop, the spend check, out of date), the results folder, Upscale, OpenAI's calls against a stand-in on this PC; the groups, a person's own blocks and their scripts, and the MCP server as an assistant's client talks to it |
+| `npm test` | Unit tests in `test/` (60 at 0.10.1): the pipeline file, every check, the block catalogue, the changes, the canvas's sums; the runner (order, side by side, failures, Pick, Stop, the spend check, out of date), the results folder, Upscale, OpenAI's calls against a stand-in on this PC; the groups, a person's own blocks and their scripts, and the MCP server as an assistant's client talks to it |
 | `npm run package`, then `npm run smoke` | Three parts of about a minute each (canvas, blocks, pipes), on this PC only: the packaged extension in a VS Code of its own with the REDnode HUD theme, laying out the owner's example with the mouse and the keyboard, then saving, closing and opening it again, and running a second pipeline against a stand-in for the image service; then groups, a block's properties, and a block made and changed over MCP (`tools/smoke/smoke.mjs`). Its blocks folder is its own, never this user's. Pictures in `.vscode-test/smoke/` |
 
 ## Hand tests
@@ -133,7 +133,7 @@ Every test of EDGEfactory, with its steps for running again and each run's resul
 
 | Run | By | Result |
 |---|---|---|
-| 2026-12-24 | Claude, by script (`npm run smoke`) | Steps 1, 2, 3, 5 and 6 passed (5 with every group open), and 7 and 8 in 0.7.0, with a page in markdown drawn safely. Not run: the search with groups closed (4) |
+| 2026-12-24 | Claude, by script (`npm run smoke`) | Steps 1, 2, 3, 5 and 6 passed (5 with every group open), and 7 and 8 in 0.7.0, with a page in markdown drawn safely. Not run: the search with groups closed (4). In one of three runs of 0.10.1 a click on the **Blocks** button was lost, and the drawer stayed; the cause is not known, and the script now records what the page heard |
 | 2026-12-24 | The owner, in 0.7.0 to 0.8.1 | **Passed**, all 9 steps. The drawer stays: "Yes" |
 
 ### Properties view, books and the fit view (EDGEfactory 0.6.0)
@@ -195,13 +195,14 @@ Every test of EDGEfactory, with its steps for running again and each run's resul
 | 8 | **Look:** is what the pipeline block shows enough to work with? | Yes or no |
 | 9 | From 0.10.0: right-click a block and press **Copy**, then right-click an empty place on the paper and press **Paste** | A copy of the block where you clicked |
 | 10 | From 0.10.0: select two wired blocks (Shift+click), press Ctrl+X, open another pipeline, point at its paper and press Ctrl+V | They go from the first, and are in the second with their wire |
-| 11 | From 0.10.0: select two wired blocks, one of them a pipeline block. Right-click one, press **Make Pipeline...** and name it `Kit` | **Desk** at the top of the Pipelines view, with Kit in it. The blocks you selected are still on the canvas |
+| 11 | From 0.10.0: select two wired blocks, one of them a pipeline block. Right-click one, press **Make Pipeline...**, name it `Kit`, and choose **Keep the blocks here** | **Desk** at the top of the Pipelines view, with Kit in it. The blocks you selected are still on the canvas |
 | 12 | Open Kit | The two blocks with their wire. The pipeline block is still one block |
+| 13 | From 0.10.1: select two wired blocks with wires to others, press **Make Pipeline...**, and choose **Replace them with the new pipeline**. Then press Ctrl+Z | One block in their place, with the wires to the others. Ctrl+Z brings the two back |
 
 | Run | By | Result |
 |---|---|---|
 | 2026-12-24 | Claude, by script (`node tools/smoke/smoke.mjs pipes`), with a stand-in for OpenAI | Steps 2, 3 and 6 passed, 5 with the ▶ and Resume; also a refused prompt inside, and a picture wired into its References. Not run: a wire out of the block into another that runs (4; a unit test does it), an empty Text inside (7), a real call |
-| 2026-12-24 | Claude, by script (0.10.0) | Steps 9 and 11 passed, 10 within one pipeline, and 12 by the file. Not run: into another pipeline in the editor (a unit test does it) |
+| 2026-12-24 | Claude, by script (0.10.0) | Steps 9 and 11 passed, 10 within one pipeline, and 12 by the file. 13 in 0.10.1, with one block. Not run: into another pipeline in the editor (a unit test does it) |
 
 The owner's observations while testing and using it:
 
@@ -220,3 +221,4 @@ The owner's observations while testing and using it:
 | 11 | 2026-12-24 | The Pipelines view's book needs a page of its own: it opened EDGEfactory's front page | Built in 0.9.0: a **Pipelines** page and one for the canvas, on the docs site until the wiki has them at the first release |
 | 12 | 2026-12-24 | The canvas has a right-click menu with Cut, Copy and Paste that does nothing | VS Code gives every page that menu, and the canvas did not answer it. Since 0.10.0 the three work on the blocks selected, from the menu and with their keys: "Running a pipeline block", steps 9 and 10. The menu no longer comes where there is nothing to cut or paste (the toolbar, the drawers' lists) |
 | 13 | 2026-12-24 | A **Make Pipeline** entry in that menu: a new pipeline of the blocks selected, its name asked for, stored on the Desk; a pipeline block among them is not affected | Built in 0.10.0: "Running a pipeline block", steps 11 and 12. EDGEfactory had no Desk: it has one now, as the other EDGE tools |
+| 14 | 2026-12-24 | Make Pipeline should also offer to replace the blocks with the new pipeline block, keeping the wires to the rest | Built in 0.10.1, as a second question after the name: "Running a pipeline block", step 13 |
