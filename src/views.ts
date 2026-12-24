@@ -176,10 +176,21 @@ const ROWS = "application/vnd.code.tree.edgefactory.blocks";
 export class BlocksView implements vscode.TreeDataProvider<Row>, vscode.TreeDragAndDropController<Row> {
   readonly dropMimeTypes = [ROWS];
   readonly dragMimeTypes = [ROWS];
-  readonly onDidChangeTreeData: vscode.Event<void>;
+  private readonly changed = new vscode.EventEmitter<void>();
+  readonly onDidChangeTreeData = this.changed.event;
+  /** The groups Collapse All closed, and how often it did: VS Code keeps a row open or closed by its id. */
+  private closed: ReadonlySet<string> = new Set();
+  private turn = 0;
 
   constructor(private readonly blocks: Catalogue) {
-    this.onDidChangeTreeData = blocks.onDidChange;
+    blocks.onDidChange(() => this.changed.fire());
+  }
+
+  /** Collapse All: the groups come again as new rows, closed. VS Code's own command closes the list with the keyboard's focus only. */
+  collapseAll(): void {
+    this.closed = new Set(this.blocks.groups.map((g) => g.name));
+    this.turn++;
+    this.changed.fire();
   }
 
   getChildren(parent?: Row): Row[] {
@@ -196,8 +207,8 @@ export class BlocksView implements vscode.TreeDataProvider<Row>, vscode.TreeDrag
   getTreeItem(row: Row): vscode.TreeItem {
     if (typeof row === "string") {
       const group = this.blocks.groups.find((g) => g.name === row);
-      const item = new vscode.TreeItem(row, vscode.TreeItemCollapsibleState.Expanded);
-      item.id = `group:${row}`;
+      const item = new vscode.TreeItem(row, this.closed.has(row) ? vscode.TreeItemCollapsibleState.Collapsed : vscode.TreeItemCollapsibleState.Expanded);
+      item.id = `group:${this.turn}:${row}`;
       item.contextValue = group?.own ? "group own" : "group";
       // Open even when it is empty: VS Code would keep it closed once it is filled.
       if (group?.own && !group.kinds.length) item.description = "drag blocks here";

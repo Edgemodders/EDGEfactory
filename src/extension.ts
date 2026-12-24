@@ -60,10 +60,7 @@ export function activate(context: vscode.ExtensionContext): void {
     command("edgefactory.blockClicked", doubleClick((kind) => canvas.addBlock(kind.kind))),
     command("edgefactory.expandBlocks", () => expandAll(blocks, catalogue)),
     // VS Code's own Collapse All always goes last on the view's title bar; this one lets the book be last.
-    command("edgefactory.collapseBlocks", async () => {
-      await vscode.commands.executeCommand("edgefactory.blocks.focus");
-      await vscode.commands.executeCommand("list.collapseAll");
-    }),
+    command("edgefactory.collapseBlocks", () => rows.collapseAll()),
     command("edgefactory.newGroup", () => catalogue.newGroup()),
     command("edgefactory.showGroups", () => catalogue.showGroups()),
     command("edgefactory.renameGroup", (group?: Row) => typeof group === "string" && catalogue.rename(group)),

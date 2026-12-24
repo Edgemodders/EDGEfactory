@@ -95,7 +95,7 @@ check(installed(`edgemodders.edgefactory-${pkg.version}`), `the .vsix installs (
 try { install('edgemodders.rednode-hud-theme'); } catch { /* checked below */ }
 check(installed('edgemodders.rednode-hud-theme-'), 'the REDnode HUD theme installs, for the pictures');
 
-const PORT = PART === 'canvas' ? 9341 : 9343; // not side by side: VS Code's Collapse All then misses its presses
+const PORT = { canvas: 9341, blocks: 9343, pipes: 9345 }[PART]; // one each: two parts may run side by side
 const code = spawn(CODE, [work, '--new-window', ...dirs, `--remote-debugging-port=${PORT}`, '--skip-welcome', '--skip-release-notes', '--disable-workspace-trust',
   '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows'], { env, stdio: 'ignore' });
 
@@ -202,16 +202,12 @@ try {
   const names = "[...document.querySelectorAll('.sidebar .monaco-list-row .label-name')].map((e) => e.innerText)";
   check(await until(() => win.run(`${names}.includes('Text to image')`)), 'the Blocks view lists the blocks');
   const pane = "[...document.querySelectorAll('.sidebar .pane')].find((p) => /^blocks$/i.test(p.querySelector('.pane-header .title')?.innerText ?? ''))";
-  const header = await boxOf(`${pane}.querySelector('.pane-header')`);
-  await mouse('mouseMoved', header.x, header.y);
-  await wait(300);
+  const collapse = `${pane}.querySelector('.action-label[aria-label^="Collapse All"]')`;
+  // The views move while VS Code starts: the header is pointed at until its buttons show.
+  await until(async () => { const h = await boxOf(`${pane}.querySelector('.pane-header')`); await mouse('mouseMoved', h.x, h.y); await wait(300); return boxOf(collapse); });
   await shoot('sidebar.png');
   const blockRows = () => win.run(`[...${pane}.querySelectorAll('.monaco-list-row .label-name')].map((e) => e.innerText).join(', ')`);
-  // Just after VS Code starts, its own button may miss a press: a second one is told, not hidden.
-  const collapse = `${pane}.querySelector('.action-label[aria-label^="Collapse All"]')`;
   await press(collapse);
-  await wait(800);
-  if (/Text/.test(await blockRows())) { log('note', 'the first press on Collapse All did nothing; pressed again'); await press(collapse); }
   check(await until(async () => (await blockRows()) === 'Inputs, Images, 3D, EDGEfab, EDGEmat, Game, Flow'), `Collapse All leaves the groups: ${await blockRows()}`);
   await press(`${pane}.querySelector('.action-label[aria-label^="Expand All"]')`);
   check(await until(async () => /^Inputs, Text, .*Image to 3D/.test(await blockRows())), 'Expand All opens every group');
@@ -596,7 +592,7 @@ try {
   check(await until(() => win.run("/run\\.mjs/.test(document.querySelector('.tab.active')?.innerText ?? '') && /The First/.test(document.querySelector('.editor-instance .view-lines')?.innerText.replaceAll('\u00a0', ' ') ?? '')")), 'Read the Script opens it, and nothing runs');
   await key('w', 2);
   await openPage();
-  check((await state('b2')) === 'idle', 'the block has not run');
+  check(await until(async () => ['idle', 'done', 'running'].includes(await state('b2'))) && (await state('b2')) === 'idle', 'the block has not run');
   await pressIn(inBar('Run All'));
   const first2 = await goes('Allow and Run');
   check(/Name ideas/.test(first2), `a script asks before its first run: ${first2.split('\n')[0]}`);

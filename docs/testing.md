@@ -83,7 +83,7 @@ Every test of EDGEfactory, with its steps for running again and each run's resul
 
 | Run | By | Result |
 |---|---|---|
-| 2026-12-24 | Claude, by script (`node tools/smoke/smoke.mjs blocks`) | Steps 1 to 5, 7 and 8 passed (Guide on the block made over MCP), with the server called by the script in place of an assistant. Not run: Connect Claude Code and a real assistant (6). In one run, beside the unit tests, VS Code's Collapse All did not answer two presses; three runs alone after it had no failure |
+| 2026-12-24 | Claude, by script (`node tools/smoke/smoke.mjs blocks`) | Steps 1 to 5, 7 and 8 passed (Guide on the block made over MCP), with the server called by the script in place of an assistant. Not run: Connect Claude Code and a real assistant (6). In one run, beside the unit tests, VS Code's Collapse All did not answer two presses; three runs alone after it had no failure. Found later the same day: the test pointed at the header before the side bar had settled |
 | 2026-12-24 | The owner, in 0.3.0 to 0.7.0 | **Passed**, all 9 steps, with Claude Code making and changing the block. Steps 4, 5 and 8 were unclear as written: they say more now. **Guide** shows only once a block's page has words |
 
 ### Errors, progress and references (EDGEfactory 0.4.0)
@@ -134,6 +134,7 @@ Every test of EDGEfactory, with its steps for running again and each run's resul
 | Run | By | Result |
 |---|---|---|
 | 2026-12-24 | Claude, by script (`npm run smoke`) | Steps 1, 2, 3, 5 and 6 passed (5 with every group open), and 7 and 8 in 0.7.0, with a page in markdown drawn safely. Not run: the search with groups closed (4) |
+| 2026-12-24 | The owner, in 0.7.0 to 0.8.1 | **Passed**, all 9 steps. The drawer stays: "Yes" |
 
 ### Properties view, books and the fit view (EDGEfactory 0.6.0)
 
@@ -153,6 +154,7 @@ Every test of EDGEfactory, with its steps for running again and each run's resul
 | Run | By | Result |
 |---|---|---|
 | 2026-12-24 | Claude, by script (`npm run smoke`) | Steps 1 to 5 passed: the books on the Pipelines view and the canvas tab, and the Properties view's typed words kept. Not run: the Blocks and Properties views' books, and the red title bar (6) |
+| 2026-12-24 | The owner, in 0.6.0 to 0.8.1 | **Passed**, all 6 steps |
 
 ### Pipelines as blocks (EDGEfactory 0.8.0)
 
