@@ -18,7 +18,8 @@ As of 2026-12-23. Each phase ends with a hand test by the owner.
 |---|---|
 | S0 Repo | Done 2026-12-23: the scaffold, the workflows, the brand and the design's draft 0 |
 | The design | Done: draft 1 written and agreed with the owner on 2026-12-23, with phases F1 to F6 |
-| F1 Canvas | Built 2026-12-23 (EDGEfactory 0.1.1), the owner's hand test pending ([Tests](testing.html)): the paper, the palette, blocks, wires, the settings panel, save and open |
-| F2 to F6 | Planned: running, images to a model, into the game, agents, other tools' blocks |
+| F1 Canvas | Done 2026-12-23 (EDGEfactory 0.1.2), the owner's hand test passed ([Tests](testing.html)): the paper, the palette, blocks, wires, the settings panel, save and open |
+| F2 Running | Next: the runner, takes, the local blocks and Text to image ([build plan](build-plan.html)) |
+| F3 to F6 | Planned: images to a model, into the game, agents, other tools' blocks |
 
 EDGEfactory is not affiliated with CD Projekt RED. Source code and issues: [github.com/Edgemodders/EDGEfactory](https://github.com/Edgemodders/EDGEfactory)

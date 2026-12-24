@@ -17,7 +17,7 @@ Every test of EDGEfactory, with its steps for running again and each run's resul
 
 ## Hand tests
 
-### F1 Canvas (EDGEfactory 0.1.1)
+### F1 Canvas (EDGEfactory 0.1.2)
 
 **Before:** open the EDGEfactory repo in VS Code and press F5 (**Run EDGEfactory**). In the window that opens, open any folder you do not mind a test file in, and press the EDGEfactory icon in the activity bar.
 
@@ -35,11 +35,12 @@ Every test of EDGEfactory, with its steps for running again and each run's resul
 
 | Run | By | Result |
 |---|---|---|
-| 2026-12-23 | Claude, by script (`npm run smoke`) | Steps 1 to 8 done by mouse and keyboard, except choosing the size (set by script) and dragging two blocks at once (moved by the arrow key): passed. In one of the runs while the script was being written a dropped block did not appear; it was not seen again in five runs after it, and its cause is not known. If a drop ever does nothing, say so |
-| | The owner | Not run |
+| 2026-12-23 | Claude, by script (`npm run smoke`) | Steps 1 to 8 done by mouse and keyboard, except choosing the size (set by script) and dragging two blocks at once (moved by the arrow key): passed. A dropped block did not appear in 2 of the script's runs that day. 160 drops repeated with the pointer recorded lost none, and the owner's run saw none. The cause is not known; the test window was seen losing the focus to other work on the PC, which may be it. The script now records the pointer and tells it when it happens |
+| 2026-12-23 | The owner | **Passed**, all 9 steps |
 
 The owner's observations while testing and using it:
 
 | # | Date | Observation | Answer |
 |---|---|---|---|
 | 1 | 2026-12-23 | The Blocks view needs Expand All and Collapse All as hover buttons on its header | Built in 0.1.1; both pressed by script, as expected. The owner has not seen it yet |
+| 2 | 2026-12-23 | After making the crate pipeline, the Pipelines view never showed it | Found: the test window had no folder open, the file went to Documents, and the view listed only an open folder's files. Since 0.1.2 it also lists every pipeline made or opened on this PC, with its folder, and **Remove from the List** in its menu. By script with a file outside the open folder: listed. The owner has not seen it yet |
