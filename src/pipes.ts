@@ -98,6 +98,11 @@ export class Pipes implements vscode.Disposable {
     return undefined;
   }
 
+  /** The pipelines known so far, for a canvas that opens: its own blocks' are among them (inDocument). */
+  known(): readonly BlockKind[] {
+    return pipelineKinds();
+  }
+
   /** The pipelines drawer of a canvas: every pipeline but itself and those that hold it, by the Pipelines view's groups. */
   async drawer(file: string): Promise<{ kinds: readonly BlockKind[]; groups: Groups }> {
     const groups = (await this.view.groupsOf()).map((g) => ({ name: g.name, kinds: g.files.map((f) => `pipeline:${canon(f.fsPath)}`).filter((k) => blockKind(k) && !this.refuses(k, file)) }));

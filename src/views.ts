@@ -44,7 +44,10 @@ export class PipelinesView implements vscode.TreeDataProvider<PipelineRow>, vsco
   /** The Desk first while something is on it, then the person's groups, then the pipelines in none. */
   async getChildren(parent?: PipelineRow): Promise<PipelineRow[]> {
     if (parent instanceof vscode.Uri) return [];
-    const all = await this.list();
+    return this.rows(await this.list(), parent);
+  }
+
+  private rows(all: readonly vscode.Uri[], parent?: string): PipelineRow[] {
     const l = this.layout();
     const groupOf = (u: vscode.Uri) => (l.groups.includes(l.placed[u.toString()]) ? l.placed[u.toString()] : onDesk(u.fsPath) ? DESK : undefined);
     if (parent !== undefined) return all.filter((u) => groupOf(u) === parent);
@@ -70,16 +73,23 @@ export class PipelinesView implements vscode.TreeDataProvider<PipelineRow>, vsco
   /** The groups and the pipelines in each, for a canvas's drawer: the person's, then those in none. */
   async groupsOf(): Promise<{ name: string; own: boolean; files: vscode.Uri[] }[]> {
     const l = this.layout();
-    const rows = await this.getChildren();
+    const all = await this.list(); // one search of the folders, however many groups there are
+    const rows = this.rows(all);
     const rest = rows.filter((r): r is vscode.Uri => r instanceof vscode.Uri);
-    const desk = rows.includes(DESK) && !l.groups.includes(DESK) ? [{ name: DESK, own: false, files: (await this.getChildren(DESK)) as vscode.Uri[] }] : [];
-    const own = await Promise.all(l.groups.map(async (g) => ({ name: g, own: true, files: (await this.getChildren(g)) as vscode.Uri[] })));
+    const desk = rows.includes(DESK) && !l.groups.includes(DESK) ? [{ name: DESK, own: false, files: this.rows(all, DESK) as vscode.Uri[] }] : [];
+    const own = l.groups.map((g) => ({ name: g, own: true, files: this.rows(all, g) as vscode.Uri[] }));
     const others = l.groups.length + desk.length;
     return [...desk, ...own, ...(rest.length || !others ? [{ name: others ? "In no group" : "Pipelines", own: false, files: rest }] : [])];
   }
 
-  /** Every pipeline: those in the open folders, and those made or opened elsewhere that are still there. */
-  async list(): Promise<vscode.Uri[]> {
+  /** Every pipeline: those in the open folders, and those made or opened elsewhere that are still there. Asked for again while it looks, it looks once. */
+  list(): Promise<vscode.Uri[]> {
+    this.looking ??= this.look().finally(() => (this.looking = undefined));
+    return this.looking;
+  }
+  private looking: Promise<vscode.Uri[]> | undefined;
+
+  private async look(): Promise<vscode.Uri[]> {
     const found = await vscode.workspace.findFiles(PIPELINES, "**/node_modules/**");
     const here = new Set(found.map((f) => f.toString()));
     const desk = deskFiles().map((f) => vscode.Uri.file(f));

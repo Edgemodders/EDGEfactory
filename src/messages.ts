@@ -84,8 +84,8 @@ export type ToPage =
   | { type: "state"; progress?: Progress; blocks: Record<string, BlockView>; from?: string }
   /** Goes to a block, such as one with an error. */
   | { type: "reveal"; id: string }
-  /** Every block kind there is, and the groups to list them in. */
-  | { type: "catalogue"; kinds: readonly BlockKind[]; groups: Groups; pipes: { kinds: readonly BlockKind[]; groups: Groups } }
+  /** Every block kind there is, and the groups to list them in. With no groups of pipelines, they are still being looked for. */
+  | { type: "catalogue"; kinds: readonly BlockKind[]; groups: Groups; pipes: { kinds: readonly BlockKind[]; groups?: Groups } }
   | { type: "drawer"; drawer: Drawer }
   /** The page asked for; with no html, the editor cannot draw markdown. */
   | { type: "page"; kind: string; text: string; html?: string }

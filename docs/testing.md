@@ -112,6 +112,7 @@ Every test of EDGEfactory, with its steps for running again and each run's resul
 | 2026-12-24 | Claude, by script (`node tools/smoke/smoke.mjs blocks`), with a stand-in for OpenAI | Steps 1, 4, 5 and 6 passed, 2 with **Show Block**, 3 with the ✕, 7 with **Resume** on the block. Not run: a real call with two pictures |
 | 2026-12-24 | The owner, in 0.4.0 to 0.8.0 | Steps 1 to 6 and 8 to 10 passed. **7 is open:** the lines on the canvas and the block stood still. Cause: Windows' animation effects are off on that PC, and the page then drew a still line. Since 0.8.1 they move there too, as VS Code's own loading line does |
 | 2026-12-24 | Claude, by script (0.8.1), on the same PC with the animations off | Both lines have their moving animation (7); 11 and 12 passed |
+| 2026-12-24 | The owner, in 0.11.0 | **Passed**: 7 again, with the lines moving, and 11 and 12. All 12 steps have passed |
 
 ### The drawer of blocks (EDGEfactory 0.7.0)
 
@@ -176,6 +177,7 @@ Every test of EDGEfactory, with its steps for running again and each run's resul
 | Run | By | Result |
 |---|---|---|
 | 2026-12-24 | Claude, by script (`node tools/smoke/smoke.mjs pipes`) | Steps 1 to 5 and 7 passed, the wire's end checked on its port. Not run: 6 (a unit test checks that a block holding the pipeline it is in is marked as a problem) |
+| 2026-12-24 | The owner, in 0.8.0 to 0.11.0 | **Passed**, all 8 steps |
 
 ### Running a pipeline block (EDGEfactory 0.9.0)
 
@@ -204,6 +206,22 @@ Every test of EDGEfactory, with its steps for running again and each run's resul
 |---|---|---|
 | 2026-12-24 | Claude, by script (`node tools/smoke/smoke.mjs pipes`), with a stand-in for OpenAI | Steps 2, 3 and 6 passed, 5 with the ▶ and Resume; also a refused prompt inside, and a picture wired into its References. Not run: a wire out of the block into another that runs (4; a unit test does it), an empty Text inside (7), a real call |
 | 2026-12-24 | Claude, by script (0.10.0) | Steps 9 and 11 passed, 10 within one pipeline, and 12 by the file. 13 in 0.10.1, with one block. Not run: into another pipeline in the editor (a unit test does it) |
+| 2026-12-24 | The owner, in 0.11.0 | **Passed**, all 14 steps, with real calls to OpenAI from inside a pipeline block |
+
+### Opening a pipeline (EDGEfactory 0.11.1)
+
+**Cost:** nothing.
+
+**Before:** close the EDGEfactory test window, then press F5 again. Have a pipeline with a few blocks in the folder it opens.
+
+| # | Do | Should see |
+|---|---|---|
+| 1 | As soon as the Pipelines view lists it, click the pipeline | A line moves at the top of the **Pipelines** view until the blocks show. If it takes over a second, a message says what is opening |
+| 2 | **Look:** is it plain that it is opening, and does it come up faster than before? | Yes or no |
+
+| Run | By | Result |
+|---|---|---|
+| 2026-12-24 | Claude, by script (`node tools/smoke/smoke.mjs pipes`) | 1 passed for the line, in a small folder: blocks after 0.4 to 0.9 s from the click. Not seen: the message, which no opening there took long enough for |
 
 The owner's observations while testing and using it:
 
@@ -225,3 +243,4 @@ The owner's observations while testing and using it:
 | 14 | 2026-12-24 | Make Pipeline should also offer to replace the blocks with the new pipeline block, keeping the wires to the rest | Built in 0.10.1, as a second question after the name: "Running a pipeline block", step 13 |
 | 15 | 2026-12-24 | On switching tabs, pipeline blocks flicker with red lines for a moment, and other blocks change their look too | Seen by filming the window by script: one picture with red in each switch and each opening. The page was made again on every switch, and since 0.8.0 the pipelines' ports came after the blocks. Since 0.10.2 a canvas keeps its page behind another tab, and a new page draws its blocks once everything is there: no red in any picture. "Running a pipeline block", step 14 |
 | 16 | 2026-12-24 | After a run, a pipeline block shows its result, but the pipeline opened from it by a double-click shows none on its blocks | The results are the outer pipeline's, and the inner canvas looked only at its own. Since 0.11.0 a pipeline opened from its block shows that block's results, runs and picks there, with a strip to go back to its own: "Running a pipeline block", step 6 |
+| 17 | 2026-12-24 | The first pipeline clicked in a new window was empty for a second or two: show that it is busy | Filmed by script: the tab is empty while VS Code makes the page. Since 0.11.1 the Pipelines view's line moves meanwhile, a message comes after a second, and the page itself has a line and words until its blocks are drawn. The canvas also no longer waits for the search of the open folder for pipelines, which only the drawer needs: "Opening a pipeline" above |

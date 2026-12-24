@@ -123,6 +123,10 @@ textarea { resize: vertical; user-select: text; }
 .made .picture img { display: block; width: 100%; max-height: 300px; object-fit: contain; background: var(--vscode-editor-background); }
 .made .result { margin: 0; }
 #look { position: absolute; left: 64px; top: 12px; display: flex; align-items: center; gap: 10px; padding: 4px 4px 4px 10px; background: var(--surface); border: 1px solid var(--edge-accent); transition: left .14s ease-out; }
+/* From the page's first moment until its pipeline is drawn. It waits a little, so a quick one does not blink. */
+#opening { position: fixed; inset: 0; z-index: 7; display: grid; place-items: center; pointer-events: none; color: var(--dim); opacity: 0; animation: opening 0s .2s forwards; }
+#opening::after { content: ""; position: absolute; top: 0; height: 3px; width: 25%; background: var(--edge-focus); animation: working 1.6s linear infinite; }
+@keyframes opening { to { opacity: 1; } }
 #world.filling { visibility: hidden; }
 .choose { cursor: pointer; }
 .made .inner { margin: 6px 0 4px; font-size: 11px; color: var(--dim); }

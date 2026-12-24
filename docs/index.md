@@ -24,10 +24,10 @@ As of 2026-12-24. Each phase ends with a hand test by the owner.
 | F1 Canvas | Done 2026-12-23 (EDGEfactory 0.1.2), the owner's hand test passed ([Tests](testing.html)): the paper, the palette, blocks, wires, the settings panel, save and open |
 | F2 Running | Done 2026-12-24 (EDGEfactory 0.2.0), the owner's hand test passed ([Tests](testing.html)): the runner, takes, the local blocks and Text to image |
 | Blocks and groups | Done 2026-12-24 (EDGEfactory 0.3.0), asked for by the owner during F2's test; the owner's hand test passed ([Tests](testing.html)): groups, properties and pages, and blocks made by an assistant over MCP, which is a part of F5 done early |
-| Errors and progress | Built 2026-12-24 (EDGEfactory 0.4.0), asked for by the owner during F2's test; the owner's hand test passed but for the working lines, put right in 0.8.1 and to be looked at again ([Tests](testing.html)): errors on their blocks, Resume, progress, typing in the block, and the order of references |
+| Errors and progress | Done 2026-12-24 (EDGEfactory 0.4.0), asked for by the owner during F2's test; the owner's hand test passed ([Tests](testing.html)): errors on their blocks, Resume, progress, typing in the block, and the order of references |
 | The drawer of blocks | Done 2026-12-24 (EDGEfactory 0.5.0, a block's page beside it in 0.7.0), asked for by the owner; the hand test passed ([Tests](testing.html)) |
 | Properties view and books | Done 2026-12-24 (EDGEfactory 0.6.0), asked for by the owner while testing; the hand test passed ([Tests](testing.html)) |
-| Pipelines as blocks | Built 2026-12-24 (EDGEfactory 0.8.0 the block, its drawer and pipeline groups; 0.9.0 running), asked for by the owner; the hand tests not run ([Tests](testing.html)) |
+| Pipelines as blocks | Done 2026-12-24 (EDGEfactory 0.8.0 the block, its drawer and pipeline groups; 0.9.0 running; 0.10.0 Make Pipeline and the Desk; 0.11.0 opened from its block), asked for by the owner; the hand tests passed ([Tests](testing.html)) |
 | F3 to F6 | Planned: images to a model, into the game, the rest of agents, other tools' blocks |
 
 EDGEfactory is not affiliated with CD Projekt RED. Source code and issues: [github.com/Edgemodders/EDGEfactory](https://github.com/Edgemodders/EDGEfactory)

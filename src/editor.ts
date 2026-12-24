@@ -13,7 +13,7 @@ import { Pipes } from "./pipes";
 import { Op, applyOps, readClip, replaceOps, sharedPorts } from "./core/ops";
 import { FILE_ENDING, findBlock, newPipeline, parsePipeline, serializePipeline, titleOf } from "./core/pipeline";
 import { settingOf } from "./core/settings";
-import { ToExtension, ToPage } from "./messages";
+import { Groups, ToExtension, ToPage } from "./messages";
 import { resultsFolder } from "./run/store";
 import { Canvas, Place, Run, Runs } from "./running";
 
@@ -62,6 +62,12 @@ export class CanvasProvider implements vscode.CustomTextEditorProvider {
       this.sessions.delete(session);
       if (this.last === session) this.last = [...this.sessions].pop();
     });
+    // VS Code takes its time to make a window's first page. Until that can say so itself, the Pipelines view's line
+    // moves, and after a second a message says what is opening.
+    const drawn = Promise.race([session.drawn, new Promise((r) => setTimeout(r, 15_000))]);
+    void vscode.window.withProgress({ location: { viewId: "edgefactory.pipelines" } }, () => drawn);
+    const slow = setTimeout(() => void vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: `Opening ${path.basename(document.uri.path).replace(FILE_ENDING, "")}...` }, () => drawn), 1000);
+    void drawn.then(() => clearTimeout(slow));
     panel.webview.html = pageHtml(panel.webview, root);
   }
 
@@ -96,6 +102,9 @@ class CanvasSession implements Canvas {
   private ack = 0;
   /** The page has asked for its pipeline and has it. */
   private shown = false;
+  private isDrawn!: () => void;
+  /** Its page has the pipeline for the first time, or is closed. */
+  readonly drawn = new Promise<void>((done) => (this.isDrawn = done));
   /** Changes are made one after another: each needs the document the one before it left. */
   private tail: Promise<void> = Promise.resolve();
 
@@ -105,6 +114,7 @@ class CanvasSession implements Canvas {
   }
 
   close(): void {
+    this.isDrawn();
     this.lookEnds?.();
     this.run.detach(this);
   }
@@ -139,10 +149,13 @@ class CanvasSession implements Canvas {
 
   /** Sent before the pipeline whenever both are: a block whose ports the page does not know yet is drawn as wrong. */
   private async showBlocks(): Promise<void> {
-    const groups = this.blocks.groups.filter((g) => !g.hidden).map((g) => ({ name: g.name, kinds: g.kinds.map((k) => k.kind) }));
     // The pipelines the page knows go with the blocks, in one message, so it never has a block without its ports.
     const pipes = await this.pipes.drawer(this.document.uri.fsPath);
-    this.post({ type: "catalogue", kinds: this.blocks.files.kinds, groups, pipes });
+    this.post({ type: "catalogue", kinds: this.blocks.files.kinds, groups: this.blockGroups(), pipes });
+  }
+
+  private blockGroups(): Groups {
+    return this.blocks.groups.filter((g) => !g.hidden).map((g) => ({ name: g.name, kinds: g.kinds.map((k) => k.kind) }));
   }
 
   showState(): void {
@@ -211,17 +224,21 @@ class CanvasSession implements Canvas {
     switch (m.type) {
       case "ready":
         // A page made again (its tab moved to another window) counts its changes from one.
-        this.queue(async () => {
+        this.queue(() => {
           this.ack = 0;
           this.post({ type: "drawer", drawer: this.context.globalState.get(DRAWER_KEY, { open: true, closed: [] }) });
-          // The pipeline last: the page draws it once, whole.
-          await this.showBlocks();
+          // The pipeline last: the page draws it once, whole. Its blocks' ports are known by then (read), and the
+          // drawer's pipelines, which take a search of the open folders, come after it.
+          this.read();
+          this.post({ type: "catalogue", kinds: this.blocks.files.kinds, groups: this.blockGroups(), pipes: { kinds: this.pipes.known() } });
           this.showState();
           this.load();
           this.shown = true;
+          this.isDrawn();
           const id = this.run.toReveal;
           this.run.toReveal = undefined;
           if (id) this.post({ type: "reveal", id });
+          this.queue(() => this.showBlocks());
         });
         return;
       case "ops":
@@ -417,6 +434,7 @@ function pageHtml(webview: vscode.Webview, root: vscode.Uri): string {
 <link rel="stylesheet" href="${uri("media", "buttons.css")}">
 </head>
 <body>
+<div id="opening" role="status"><p>Opening the pipeline...</p></div>
 <script nonce="${nonce}" src="${uri("dist", "webview", "canvas.js")}"></script>
 </body>
 </html>`;

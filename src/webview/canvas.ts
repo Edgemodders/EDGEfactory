@@ -33,9 +33,10 @@ let progress: Progress | undefined;
 /** The block list, as the side bar has it; `edition` counts its changes. */
 let groups: Groups = [];
 /** The pipelines that can be blocks here, by group. */
-let pipeGroups: Groups = [];
+let pipeGroups: Groups | undefined;
 let edition = 0;
 let lastCatalogue = "";
+let lastKinds = "";
 const selected = new Set<string>();
 let selectedWire: Wire | undefined;
 /** A pointer drag in progress: how it moves and ends. What the extension sends meanwhile waits. */
@@ -62,6 +63,7 @@ band.id = "band";
 band.hidden = true;
 const empty = el("div", "", "Drag a block from Blocks, on the left, onto the paper, or double-click the paper to search.");
 empty.id = "empty";
+empty.hidden = true;
 paper.append(world, band, empty);
 
 const note = el("div");
@@ -127,7 +129,10 @@ window.addEventListener("message", (e: MessageEvent<ToPage>) => {
     setPipelineKinds(m.pipes.kinds);
     groups = m.groups;
     pipeGroups = m.pipes.groups;
-    edition++;
+    // The blocks are drawn again only for other kinds, not for another order in the drawers.
+    const kinds = JSON.stringify([m.kinds, m.pipes.kinds]);
+    if (kinds !== lastKinds) edition++;
+    lastKinds = kinds;
     drawPalette();
     if (pageKind && !blockKind(pageKind)) showPage(undefined);
     else if (pageKind) showPage(pageKind);
@@ -154,13 +159,17 @@ window.addEventListener("message", (e: MessageEvent<ToPage>) => {
   }
 });
 
+/** The page came with a line that moves and words (editor.ts, pageHtml): the pipeline is there now. */
+const opened = () => document.getElementById("opening")?.remove();
+
 /** The first time, the blocks show once their pictures are there, and not after half a second without: the view fits them as they will be. */
 function showFirst(): void {
   const pictures = [...blocks.querySelectorAll("img")].map((i) => i.decode().catch(() => undefined));
-  if (!pictures.length) return;
+  if (!pictures.length) return opened();
   world.classList.add("filling");
   void Promise.race([Promise.all(pictures), new Promise((r) => setTimeout(r, 500))]).then(() => {
     world.classList.remove("filling");
+    opened();
     drawWires();
     if (!touched) fit();
   });
@@ -172,6 +181,7 @@ for (const type of ["pointerdown", "wheel", "keydown"]) window.addEventListener(
 function load(m: Extract<ToPage, { type: "load" }>): void {
   if (m.ack < seq) return; // it does not hold the newest change yet: the answer to that one follows
   broken.hidden = !m.error;
+  if (m.error) opened();
   if (m.error) {
     broken.replaceChildren(el("h2", "", "This pipeline cannot be shown"), el("p", "", m.error), button("Open as Text", "Put it right in the text editor", () => vscode.postMessage({ type: "openText" })));
   }
@@ -728,7 +738,7 @@ const palette = el("nav");
 palette.id = "palette";
 palette.setAttribute("aria-label", "Blocks");
 const foldButton = (name: string, open: boolean) => {
-  const b = button("", name, () => setDrawer(pipesShown() ? { closedPipelines: open ? [] : pipeGroups.map((g) => g.name) } : { closed: open ? [] : groups.map((g) => g.name) }), "icon");
+  const b = button("", name, () => setDrawer(pipesShown() ? { closedPipelines: open ? [] : (pipeGroups ?? []).map((g) => g.name) } : { closed: open ? [] : groups.map((g) => g.name) }), "icon");
   b.setAttribute("aria-label", name);
   b.append(foldIcon(open));
   return b;
@@ -747,7 +757,7 @@ palette.append(paletteHead, paletteSearch, paletteList);
 function drawPalette(): void {
   if (!edition) return; // the block list is on its way
   const pipes = pipesShown();
-  const lists = pipes ? pipeGroups : groups;
+  const lists = pipes ? pipeGroups ?? [] : groups;
   const closed = (pipes ? drawer.closedPipelines : drawer.closed) ?? [];
   const what = pipes ? "pipeline" : "block";
   paletteTitle.textContent = pipes ? "Pipelines" : "Blocks";
@@ -789,7 +799,7 @@ function drawPalette(): void {
   // What is searched for is found in the groups not shown too.
   const others = searching && !pipes ? found.filter((k) => !groups.some((g) => g.kinds.includes(k.kind))) : [];
   if (others.length) rows.push(el("h3", "", "In groups not shown"), ...others.map(row));
-  const none = searching ? `No ${what} has those words.` : pipes ? "No pipeline to add here yet. Make one with New Pipeline... in the Pipelines view, then drag it from here onto the paper. One that holds this pipeline is not listed." : "Every group is hidden. Show Groups..., in the Blocks view's menu, brings them back.";
+  const none = pipes && !pipeGroups ? "Looking for pipelines..." : searching ? `No ${what} has those words.` : pipes ? "No pipeline to add here yet. Make one with New Pipeline... in the Pipelines view, then drag it from here onto the paper. One that holds this pipeline is not listed." : "Every group is hidden. Show Groups..., in the Blocks view's menu, brings them back.";
   paletteList.replaceChildren(...(rows.length ? rows : [el("p", "dim", none)]));
 }
 paletteSearch.addEventListener("input", drawPalette);

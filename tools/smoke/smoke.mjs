@@ -214,7 +214,15 @@ try {
   await until(async () => { const h = await boxOf(`${pane}.querySelector('.pane-header')`); await mouse('mouseMoved', h.x, h.y); await wait(300); return boxOf(collapse); });
   await shoot('sidebar.png');
   const blockRows = () => win.run(`[...${pane}.querySelectorAll('.monaco-list-row .label-name')].map((e) => e.innerText).join(', ')`);
-  await press(collapse);
+  // The side bar may still move, and take the header from under the pointer before the press: then it is pointed at again.
+  await win.run("(() => { window.heard = 0; window.addEventListener('click', (e) => { if (e.target.closest?.('[aria-label^=\"Collapse All\"]')) window.heard++; }, true); return 1; })()");
+  for (let i = 0; i < 8 && !(await win.run('window.heard')); i++) {
+    const h = await boxOf(`${pane}.querySelector('.pane-header')`);
+    await mouse('mouseMoved', h.x, h.y);
+    await wait(200);
+    const b = await boxOf(collapse);
+    if (b) await click(b.x, b.y);
+  }
   check(await until(async () => (await blockRows()) === 'Inputs, Images, 3D, EDGEfab, EDGEmat, Game, Flow'), `Collapse All leaves the groups: ${await blockRows()}`);
   await press(`${pane}.querySelector('.action-label[aria-label^="Expand All"]')`);
   check(await until(async () => /^Inputs, Text, .*Image to 3D/.test(await blockRows())), 'Expand All opens every group');
@@ -696,6 +704,23 @@ try {
   const pipesPane = "[...document.querySelectorAll('.sidebar .pane')].find((p) => /^pipelines$/i.test(p.querySelector('.pane-header .title')?.innerText ?? ''))";
   const pipeRow = (name) => `[...${pipesPane}.querySelectorAll('.monaco-list-row')].find((e) => e.querySelector('.label-name')?.innerText === '${name}')`;
   const hover = async (find) => { const p = await until(() => boxOf(find)); if (p) await mouse('mouseMoved', p.x, p.y); await wait(300); };
+  // The first canvas of a window, from the press on: how long it is empty.
+  await until(() => boxOf(pipeRow('inner')));
+  await win.run(`(() => { window.lines = 0; const p = ${pipesPane}; const go = () => { if (p.querySelector('.monaco-progress-container.active')) window.lines++; requestAnimationFrame(go); }; go(); return 1; })()`);
+  frames.length = 0;
+  await win.send('Page.startScreencast', { format: 'png', everyNthFrame: 1 });
+  const pressed = Date.now();
+  await press(pipeRow('inner'));
+  const pageAt = (await openPage()) && Date.now() - pressed;
+  await until(() => ask("d.querySelectorAll('.block').length > 0"), 400, 20);
+  const blocksAt = Date.now() - pressed;
+  check((await until(() => ask('!d.getElementById("opening")'))) && (await count('.block')) > 0, 'the line that says it opens is gone once the blocks are there');
+  await win.send('Page.stopScreencast');
+  frames.forEach((f, i) => fs.writeFileSync(path.join(T, `first-${String(i).padStart(2, '0')}.png`), Buffer.from(f, 'base64')));
+  check((await win.run('window.lines')) > 0, `the Pipelines view's line moved while it opened (${await win.run('window.lines')} frames)`);
+  log('note', `the first canvas: its page after ${pageAt} ms, its blocks after ${blocksAt} ms`);
+  await key('w', 2);
+  await until(() => win.run("!document.querySelector('.tab')"));
   check(await until(() => boxOf(pipeRow('outer'))) && await press(pipeRow('outer')) && await openPage() && await until(() => ask("d.querySelectorAll('#rail button').length === 2 && d.querySelectorAll('#palette .group').length > 0")), 'a canvas has a Pipelines button below Blocks');
   await wait(300);
   await pressIn("[...d.querySelectorAll('#rail button')].find((b) => b.innerText === 'Pipelines')");
