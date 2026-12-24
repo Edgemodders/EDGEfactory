@@ -1,10 +1,15 @@
 // The properties tab's page: a block's name, group and description, and its guide in markdown with the
-// preview beside it. Each letter goes to the extension, which keeps it (src/properties.ts).
+// preview beside it. Each letter goes to the extension, which keeps it (src/properties.ts). In the side bar's
+// Properties view (body.side) the same but the page, which opens in its tab.
+
 import { FromProperties, ToProperties } from "../messages";
 import { button, el } from "./dom";
 
 declare function acquireVsCodeApi(): { postMessage(m: FromProperties): void };
 const vscode = acquireVsCodeApi();
+const side = document.body.classList.contains("side");
+/** The block shown: what is typed goes to it. */
+let kind = "";
 
 const field = <T extends HTMLElement>(name: string, input: T, hint: string): HTMLElement => {
   input.id = name.toLowerCase();
@@ -34,19 +39,22 @@ const preview = el("article");
 preview.id = "preview";
 const state = el("span", "state");
 state.setAttribute("role", "status");
-const reset = button("Use EDGEfactory's Words", "Put back the name and description this block came with", () => vscode.postMessage({ type: "reset" }));
+const reset = button("Use EDGEfactory's Words", "Put back the name and description this block came with", () => vscode.postMessage({ type: "reset", kind }));
+const pageButton = button("Edit the Page...", "Its page, a short guide in markdown, in a tab", () => vscode.postMessage({ type: "tab" }));
+const none = el("p", "hint", "Choose a block in the Blocks view to see its properties here.");
+none.hidden = true;
 
 const about = () => {
   state.textContent = "";
-  vscode.postMessage({ type: "about", title: title.value, description: description.value, ...(inlineRow.hidden ? {} : { inline: inline.checked }) });
+  vscode.postMessage({ type: "about", kind, title: title.value, description: description.value, ...(inlineRow.hidden ? {} : { inline: inline.checked }) });
 };
 title.addEventListener("input", about);
 inline.addEventListener("change", about);
 description.addEventListener("input", about);
-group.addEventListener("change", () => vscode.postMessage({ type: "group", group: group.value }));
+group.addEventListener("change", () => vscode.postMessage({ type: "group", kind, group: group.value }));
 text.addEventListener("input", () => {
   state.textContent = "";
-  vscode.postMessage({ type: "page", text: text.value });
+  vscode.postMessage({ type: "page", kind, text: text.value });
 });
 
 /** Types over the selection, as the keyboard would, so Ctrl+Z takes it back. */
@@ -106,10 +114,19 @@ function clean(from: Node, to: Node): void {
 
 window.addEventListener("message", (e: MessageEvent<ToProperties>) => {
   const m = e.data;
-  if (m.type === "block") {
-    // What is being typed stays as it is.
+  if (m.type === "none") {
+    kind = "";
+    aboutPart.hidden = true;
+    none.hidden = false;
+  } else if (m.type === "block") {
+    // What is being typed stays as it is, unless it is another block now.
+    const other = m.kind !== kind;
+    kind = m.kind;
+    aboutPart.hidden = false;
+    none.hidden = true;
+    if (other) state.textContent = "";
     const fill = (input: HTMLInputElement | HTMLTextAreaElement, value: string) => {
-      if (input.value !== value && document.activeElement !== input) input.value = value;
+      if (input.value !== value && (other || document.activeElement !== input)) input.value = value;
     };
     fill(title, m.title);
     fill(description, m.description);
@@ -137,10 +154,17 @@ document.addEventListener("click", (e) => {
   setTimeout(() => b.classList.remove("hit"), 100);
 });
 
-document.body.append(
-  el("section", "about", field("Name", title, "What the block list and the canvas call it"), field("Category", group, "Its group in the block list"), field("Description", description, "One or two sentences, shown when the block is pointed at"), inlineRow, reset),
-  el("h2", "", "Page"),
-  el("p", "hint", "A short guide to this block, in markdown. Guide, in the block's settings on the canvas, opens it."),
-  tools, el("section", "page", text, preview),
-);
+const aboutPart = el("section", "about", field("Name", title, "What the block list and the canvas call it"), field("Category", group, "Its group in the block list"), field("Description", description, "One or two sentences, shown when the block is pointed at"), inlineRow, reset);
+if (side) {
+  aboutPart.hidden = true;
+  aboutPart.append(el("div", "row", pageButton, state));
+  document.body.append(none, aboutPart);
+} else {
+  document.body.append(
+    aboutPart,
+    el("h2", "", "Page"),
+    el("p", "hint", "A short guide to this block, in markdown. Guide, in the block's settings on the canvas, opens it."),
+    tools, el("section", "page", text, preview),
+  );
+}
 vscode.postMessage({ type: "ready" });

@@ -2,7 +2,7 @@
   "name": "edgefactory",
   "displayName": "EDGEfactory",
   "description": "An AI automation and pipeline builder for Cyberpunk 2077: turn a concept into a game-ready asset, step by step. In early development.",
-  "version": "0.5.1",
+  "version": "0.6.0",
   "publisher": "edgemodders",
   "preview": true,
   "pricing": "Free",
@@ -57,6 +57,11 @@
         {
           "id": "edgefactory.blocks",
           "name": "Blocks"
+        },
+        {
+          "type": "webview",
+          "id": "edgefactory.properties",
+          "name": "Properties"
         }
       ]
     },
@@ -165,6 +170,26 @@
         "title": "Open the Docs",
         "category": "EDGEfactory",
         "icon": "$(book)"
+      },
+      {
+        "command": "edgefactory.docs.pipelines",
+        "title": "Open the Pipelines View in the Docs",
+        "icon": "$(book)"
+      },
+      {
+        "command": "edgefactory.docs.blocks",
+        "title": "Open the Blocks View in the Docs",
+        "icon": "$(book)"
+      },
+      {
+        "command": "edgefactory.docs.properties",
+        "title": "Open the Properties View in the Docs",
+        "icon": "$(book)"
+      },
+      {
+        "command": "edgefactory.docs.editor",
+        "title": "Open This Editor in the Docs",
+        "icon": "$(book)"
       }
     ],
     "menus": {
@@ -175,7 +200,7 @@
           "group": "navigation@1"
         },
         {
-          "command": "edgefactory.openDocs",
+          "command": "edgefactory.docs.pipelines",
           "when": "view == edgefactory.pipelines",
           "group": "navigation@9"
         },
@@ -183,6 +208,11 @@
           "command": "edgefactory.expandBlocks",
           "when": "view == edgefactory.blocks",
           "group": "navigation@8"
+        },
+        {
+          "command": "edgefactory.docs.blocks",
+          "when": "view == edgefactory.blocks",
+          "group": "navigation@9"
         },
         {
           "command": "edgefactory.newGroup",
@@ -198,6 +228,11 @@
           "command": "edgefactory.connectAssistant",
           "when": "view == edgefactory.blocks",
           "group": "9_connect"
+        },
+        {
+          "command": "edgefactory.docs.properties",
+          "when": "view == edgefactory.properties",
+          "group": "navigation@9"
         }
       ],
       "view/item/context": [
@@ -267,6 +302,11 @@
           "command": "edgefactory.openAsCanvas",
           "when": "resourceFilename =~ /\\.factory\\.json$/ && activeCustomEditorId != edgefactory.canvas",
           "group": "navigation"
+        },
+        {
+          "command": "edgefactory.docs.editor",
+          "when": "activeCustomEditorId == edgefactory.canvas || activeWebviewPanelId == 'edgefactory.properties'",
+          "group": "navigation@99"
         }
       ],
       "commandPalette": [
@@ -313,6 +353,29 @@
         {
           "command": "edgefactory.hideGroup",
           "when": "false"
+        },
+        {
+          "command": "edgefactory.docs.pipelines",
+          "when": "false"
+        },
+        {
+          "command": "edgefactory.docs.blocks",
+          "when": "false"
+        },
+        {
+          "command": "edgefactory.docs.properties",
+          "when": "false"
+        },
+        {
+          "command": "edgefactory.docs.editor",
+          "when": "false"
+        }
+      ],
+      "viewContainer/title": [
+        {
+          "command": "edgefactory.openDocs",
+          "when": "viewContainer == workbench.view.extension.edgefactory",
+          "group": "navigation"
         }
       ]
     },

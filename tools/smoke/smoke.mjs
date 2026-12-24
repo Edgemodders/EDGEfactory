@@ -176,7 +176,8 @@ try {
   const ask = (expression) => page.run(`(() => { const d = document.getElementById('active-frame').contentDocument; return ${expression}; })()`);
   /** The middle of an element of the page, in the window. */
   const at = async (find, dx = 0.5, dy = 0.5) => {
-    const o = await win.run("(() => { const r = [...document.querySelectorAll('iframe.webview')].find((f) => f.getBoundingClientRect().width > 200)?.getBoundingClientRect(); return r && { x: r.x, y: r.y }; })()");
+    // The page in use is the largest: an editor tab's, else the side bar's Properties view.
+    const o = await win.run("(() => { const r = [...document.querySelectorAll('iframe.webview')].map((f) => f.getBoundingClientRect()).filter((r) => r.width > 200).sort((a, b) => b.width * b.height - a.width * a.height)[0]; return r && { x: r.x, y: r.y }; })()");
     const p = await ask(`(() => { const r = (${find})?.getBoundingClientRect(); return r?.width ? { x: r.x + r.width * ${dx}, y: r.y + r.height * ${dy} } : null; })()`);
     if (!o || !p) throw new Error(`not on the page: ${find}`);
     return { x: o.x + p.x, y: o.y + p.y };
@@ -362,13 +363,19 @@ try {
   const shown = () => ask("JSON.stringify([d.getElementById('world').style.transform, [...d.querySelectorAll('.block')].map((b) => [b.dataset.id, b.style.left, b.style.top, (b.querySelector('.result, .made').value ?? b.querySelector('.result, .made').innerText)]), [...d.querySelectorAll('.wire:not(.loose)')].map((w) => w.getAttribute('d'))])");
   const first = await shown();
   const text1 = fs.readFileSync(file, 'utf8');
+  await pressIn("[...d.querySelectorAll('#bar button')].find((b) => b.title === 'Zoom in')");
+  const zoomed = JSON.parse(await shown())[0];
   check(!text1.includes('\r') && saved().blocks.length === 10 && saved().wires.length === 8, 'the file holds it, with LF line ends');
   await key('w', 2);
   check(await until(() => win.run("!document.querySelector('.tab') && !document.querySelector('.monaco-dialog-box')")), 'Ctrl+W, a key the canvas leaves to VS Code, closes the tab without asking to save');
   check(await press(`[...document.querySelectorAll('.sidebar .monaco-list-row')].find((e) => e.querySelector('.label-name')?.innerText === 'crate')`), 'and opens again from the Pipelines view');
   check(await openPage(), 'the canvas is back');
   await wait(600);
-  check((await shown()) === first, 'everything as it was, the view too');
+  const again = JSON.parse(await shown());
+  check(JSON.stringify(again.slice(1)) === JSON.stringify(JSON.parse(first).slice(1)), 'everything as it was');
+  await pressIn("[...d.querySelectorAll('#bar button')].find((b) => b.innerText === 'Fit')");
+  await wait(300);
+  check(again[0] !== zoomed && JSON.parse(await shown())[0] === again[0], `and the view fits every block, as Fit does: ${again[0]} then ${JSON.parse(await shown())[0]}`);
   check(!(await dirty()) && fs.readFileSync(file, 'utf8') === text1, 'and the file is not changed by it');
 
   // A file changed outside, with mistakes, still opens and says what is wrong; one that is not JSON says so.
@@ -443,13 +450,20 @@ try {
   check(await openPage() && await until(async () => (await wide('b2')) === 128 && (await wide('b6')) === 192), 'closed and opened again, the results are there');
   await double(...Object.values(await at(block('b6', '.picture'))));
   check(await until(() => win.run("[...document.querySelectorAll('.tab')].some((t) => /\\.png/.test(t.innerText))")), 'a double-click on a picture opens it in a tab');
-  // The docs open in the editor's own browser, not outside it.
+  // The docs open in the editor's own browser, not outside it: the canvas tab's own book, then the Pipelines view's.
+  await press("[...document.querySelectorAll('.tab')].find((t) => /^run/.test(t.innerText))");
+  await wait(300);
+  const before = await win.run("document.querySelectorAll('.tab').length");
+  const pressed = await press("[...document.querySelectorAll(\".editor-actions .action-label[aria-label^='Open This Editor in the Docs']\")].find((a) => a.getBoundingClientRect().width > 0)");
+  const opened = await until(() => win.run(`document.querySelectorAll('.tab').length > ${before}`));
+  if (!opened) log('note', `pressed ${pressed}, tabs: ${await win.run("[...document.querySelectorAll('.tab')].map((t) => t.innerText).join(' | ')")}`);
+  check(pressed && opened, "the canvas tab's book opens the docs in a tab");
   const firstPane = await boxOf("[...document.querySelectorAll('.sidebar .pane-header')][0]");
   await mouse('mouseMoved', firstPane.x, firstPane.y);
   await wait(300);
   const tabs = await win.run("document.querySelectorAll('.tab').length");
-  await press("[...document.querySelectorAll('.sidebar .pane')][0].querySelector('.action-label[aria-label^=\"Open the Docs\"]')");
-  check(await until(() => win.run(`document.querySelectorAll('.tab').length > ${tabs}`)), 'Open the Docs opens a tab in the editor');
+  await press("[...document.querySelectorAll('.sidebar .pane')][0].querySelector('.action-label[aria-label^=\"Open the Pipelines View in the Docs\"]')");
+  check(await until(() => win.run(`document.querySelectorAll('.tab').length > ${tabs}`)), "the Pipelines view's book opens a tab in the editor");
   await wait(1000);
   await shoot('docs.png');
 
@@ -523,6 +537,26 @@ try {
   check(await until(async () => /^Crates, Image file, Make larger, /.test(await blockRows())), 'another category moves it');
   await wait(500);
   await shoot('properties.png');
+  await key('w', 2);
+  await until(() => win.run("!document.querySelector('.tab')"));
+
+  // The Properties view: the block chosen in the Blocks view, without its page.
+  await press(rowOf('Make larger'));
+  check(await openPage('name') && await until(() => ask(`${q('#name')}.value === 'Make larger' && !d.getElementById('text') && !${q('.about')}.hidden`)), 'the Properties view shows the block chosen in the Blocks view, without its page');
+  await pressIn(q('#description'));
+  await key('a', 2);
+  await win.send('Input.insertText', { text: 'Four times larger, on this PC.' });
+  check(await until(() => ask(`${q('.state')}.innerText === 'Saved'`)), 'what is typed there is kept');
+  await press(rowOf('Text'));
+  check(await until(() => ask(`${q('#name')}.value === 'Text' && ${q('#inline')}.checked && ${q('.state')}.innerText === ''`)), 'another block chosen shows its own');
+  await press(rowOf('Make larger'));
+  check(await until(() => ask(`${q('#description')}.value === 'Four times larger, on this PC.'`)), 'and the first again, with its new words');
+  await shoot('properties-view.png');
+  const editPage = "[...d.querySelectorAll('button')].find((b) => b.innerText === 'Edit the Page...')";
+  await ask(`${editPage}.scrollIntoView()`);
+  await wait(400);
+  await pressIn(editPage);
+  check(await until(() => win.run("/Make larger \\(block\\)/.test(document.querySelector('.tab.active')?.innerText ?? '')")), 'Edit the Page... opens its tab');
   await key('w', 2);
   await until(() => win.run("!document.querySelector('.tab')"));
 

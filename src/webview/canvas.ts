@@ -149,7 +149,8 @@ function load(m: Extract<ToPage, { type: "load" }>): void {
   render();
   if (pipeline && !viewSet) {
     viewSet = true;
-    const kept = vscode.getState()?.view ?? m.view ?? pipeline.view;
+    // A tab opened again shows every block; one only hidden meanwhile shows what it did.
+    const kept = vscode.getState()?.view;
     if (kept) setView(kept);
     else fit();
   }
@@ -535,13 +536,10 @@ function drawView(): void {
   zoomText.textContent = `${Math.round(view.zoom * 100)}%`;
 }
 
-let viewTimer: ReturnType<typeof setTimeout> | undefined;
 function setView(v: View): void {
   view = v;
   drawView();
   vscode.setState({ ...vscode.getState(), view });
-  clearTimeout(viewTimer);
-  viewTimer = setTimeout(() => vscode.postMessage({ type: "view", view }), 400);
 }
 
 /** The part of the window with nothing over it. */

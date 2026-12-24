@@ -14,7 +14,6 @@ import { resultsFolder } from "./run/store";
 import { Canvas, Run, Runs } from "./running";
 
 export const CANVAS_VIEW_TYPE = "edgefactory.canvas";
-const VIEWS_KEY = "edgefactory.views";
 const DRAWER_KEY = "edgefactory.drawer";
 
 export class CanvasProvider implements vscode.CustomTextEditorProvider {
@@ -124,8 +123,8 @@ class CanvasSession implements Canvas {
     return parsePipeline(this.document.getText(), path.basename(this.document.uri.path).replace(FILE_ENDING, ""));
   }
 
-  load(view?: View): void {
-    this.post({ type: "load", ack: this.ack, ...this.read(), ...(view ? { view } : {}), highest: this.run.store.highestBlock() });
+  load(): void {
+    this.post({ type: "load", ack: this.ack, ...this.read(), highest: this.run.store.highestBlock() });
   }
 
   private queue(work: () => PromiseLike<unknown> | void): void {
@@ -140,7 +139,7 @@ class CanvasSession implements Canvas {
           this.ack = 0;
           this.post({ type: "drawer", drawer: this.context.globalState.get(DRAWER_KEY, { open: true, closed: [] }) });
           this.showBlocks();
-          this.load(this.context.workspaceState.get<Record<string, View>>(VIEWS_KEY, {})[this.document.uri.toString()]);
+          this.load();
           this.showState();
           const id = this.run.toReveal;
           this.run.toReveal = undefined;
@@ -167,9 +166,6 @@ class CanvasSession implements Canvas {
         return;
       case "openText":
         void vscode.commands.executeCommand("vscode.openWith", this.document.uri, "default");
-        return;
-      case "view":
-        void this.keepView(m.view);
         return;
       case "run":
         // After the changes sent before it; the question it may ask holds up nothing.
@@ -230,13 +226,6 @@ class CanvasSession implements Canvas {
     if (tries <= 1) throw new Error("VS Code did not take the change to the file");
     await new Promise((r) => setTimeout(r, 100));
     return this.edit(ops, tries - 1);
-  }
-
-  /** The view is this PC's, not the pipeline's: panning is not a change to the file. The newest 100 are kept. */
-  private async keepView(view: View): Promise<void> {
-    const key = this.document.uri.toString();
-    const { [key]: _old, ...rest } = this.context.workspaceState.get<Record<string, View>>(VIEWS_KEY, {});
-    await this.context.workspaceState.update(VIEWS_KEY, Object.fromEntries([...Object.entries(rest).slice(-99), [key, view]]));
   }
 
   private async browse(id: string, key: string): Promise<void> {

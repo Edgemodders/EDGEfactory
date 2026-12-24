@@ -29,4 +29,10 @@ h2 { margin: 22px 0 0; font-size: 15px; font-weight: 600; }
 #preview pre { padding: 10px; overflow-x: auto; background: var(--vscode-textCodeBlock-background); } #preview pre code { padding: 0; background: none; }
 #preview table { border-collapse: collapse; } #preview th, #preview td { border: 1px solid var(--line); padding: 4px 8px; text-align: left; }
 #preview blockquote { margin: 8px 0; padding-left: 12px; border-left: 2px solid var(--edge-accent); color: var(--dim); }
+/* The side bar's view: one column, no page. */
+body.side { padding: 8px 12px 14px; height: auto; min-height: 0; background: var(--vscode-sideBar-background, var(--vscode-editor-background)); }
+.side .about { grid-template-columns: 1fr; gap: 12px; }
+.side .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.side .state { margin-left: 0; }
+.side > .hint { margin: 4px 0; }
 @media (max-width: 640px) { body { height: auto; } .about, .page { grid-template-columns: 1fr; } #text { height: 260px; } }

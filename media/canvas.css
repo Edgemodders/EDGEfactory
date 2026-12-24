@@ -79,6 +79,7 @@ textarea { resize: vertical; user-select: text; }
 .block.wrong { --rim: var(--wrong); }
 .block.selected { --rim: var(--edge-accent); --thick: 2px; }
 .block.failed { --rim: var(--wrong); --thick: 2px; }
+.block.failed.selected > header { background: var(--wrong); }
 .block.failed:not(.selected) > header { background: color-mix(in srgb, var(--wrong) 22%, transparent); }
 .block:not(.selected) .clear { color: var(--wrong); }
 .block:not(.selected) .resume { color: var(--edge-accent); }

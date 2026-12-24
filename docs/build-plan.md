@@ -176,6 +176,17 @@ Asked for by the owner on 2026-12-24, to try, in place of dropping the canvas's 
 | The toolbar | `#rail` at the canvas's left edge, always there: a button for each drawer. A later drawer is a button more, one out at a time |
 | What is kept | Whether it is out and the groups closed, on this PC for every canvas (`Drawer` in `src/messages.ts`). A canvas already open keeps its own until it is opened again |
 
+## Properties view and books, as built (EDGEfactory 0.6.0)
+
+Asked for by the owner on 2026-12-24, while testing 0.5.0.
+
+| Part | As built |
+|---|---|
+| The Properties view | A webview view (`PropertiesView` in `src/properties.ts`) sharing the tab's page and its saving (`Sheet`), without the page. It follows the Blocks view's selection; each change it sends names its block |
+| The books | `src/docsPages.ts` (no VS Code): a page for each view (`edgefactory.docs.<view>`), the canvas and properties tabs (`edgefactory.docs.editor`, `editor/title`), and Open the Docs on the side bar's own header (`viewContainer/title`, which only EDGEkit shows), as EDGEhack's. `test/docs.test.ts` checks each view has its book |
+| Before the wiki | `WIKI_LIVE` is false: each book opens the docs site's page. At the first release, the wiki pages named in `docsPages.ts` are written and it is set |
+| The view on opening | The page keeps its view only while its tab is open (the webview's own state). A tab opened again fits every block. The view kept per pipeline in VS Code's workspace state since F1 is gone |
+
 ## Later phases: what each builds on
 
 | Phase | Builds on | First steps |

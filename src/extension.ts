@@ -1,14 +1,14 @@
-// EDGEfactory's extension: the canvas (a custom editor on *.factory.json), the side bar's Pipelines and
-// Blocks, and their commands. What a pipeline is lives in src/core, with no VS Code in it.
+// EDGEfactory's extension: the canvas (a custom editor on *.factory.json), the side bar's Pipelines,
+// Blocks and Properties, and their commands. What a pipeline is lives in src/core, with no VS Code in it.
 import * as vscode from "vscode";
 import { openPage } from "./browser";
 import { Catalogue } from "./catalogue";
 import { BlockKind } from "./core/blocks";
 import { CANVAS_VIEW_TYPE, CanvasProvider } from "./editor";
 import { clearKey } from "./keys";
-import { DOCS_URL } from "./links";
+import { HOME, VIEW_PAGES, pageForTab, urlOf } from "./docsPages";
 import { connectAssistant, installServer, registerWithEditor } from "./mcp";
-import { showProperties } from "./properties";
+import { PropertiesView, showProperties } from "./properties";
 import { BlocksView, PipelinesView, Row, createPipeline, doubleClick, expandAll } from "./views";
 
 export function activate(context: vscode.ExtensionContext): void {
@@ -19,6 +19,8 @@ export function activate(context: vscode.ExtensionContext): void {
   const canvas = new CanvasProvider(context, catalogue, (file) => void pipelines.remember(file));
   const rows = new BlocksView(catalogue);
   const blocks = vscode.window.createTreeView<Row>("edgefactory.blocks", { treeDataProvider: rows, dragAndDropController: rows, showCollapseAll: true, canSelectMany: true });
+  const properties = new PropertiesView(context, catalogue);
+  const chosen = blocks.onDidChangeSelection((e) => properties.choose(e.selection.find((r): r is BlockKind => typeof r !== "string")));
   const tellProblems = () => {
     blocks.message = catalogue.files.problems.length ? `Not read: ${catalogue.files.problems.join(". ")}` : undefined;
   };
@@ -43,6 +45,8 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.window.registerCustomEditorProvider(CANVAS_VIEW_TYPE, canvas, { supportsMultipleEditorsPerDocument: true }),
     vscode.window.registerTreeDataProvider("edgefactory.pipelines", pipelines),
     blocks,
+    chosen,
+    vscode.window.registerWebviewViewProvider("edgefactory.properties", properties),
     command("edgefactory.newPipeline", createPipeline),
     command("edgefactory.forgetPipeline", (uri?: vscode.Uri) => uri && pipelines.forget(uri)),
     command("edgefactory.addBlock", (kind?: BlockKind) => kind && canvas.addBlock(kind.kind)),
@@ -59,8 +63,16 @@ export function activate(context: vscode.ExtensionContext): void {
     command("edgefactory.openAsText", (uri?: vscode.Uri) => openWith(uri, "default")),
     command("edgefactory.openAsCanvas", (uri?: vscode.Uri) => openWith(uri, CANVAS_VIEW_TYPE)),
     command("edgefactory.clearKey", () => clearKey(context)),
-    command("edgefactory.openDocs", () => openPage(DOCS_URL)),
+    command("edgefactory.openDocs", () => openPage(urlOf(HOME))),
+    ...Object.entries(VIEW_PAGES).map(([view, page]) => command(`edgefactory.docs.${view}`, () => openPage(urlOf(page)))),
+    command("edgefactory.docs.editor", () => openPage(urlOf(pageForTab(activeViewType())))),
   );
+}
+
+/** The tab in front's view type, for its page in the docs. */
+function activeViewType(): string | undefined {
+  const input = vscode.window.tabGroups.activeTabGroup.activeTab?.input;
+  return input instanceof vscode.TabInputCustom || input instanceof vscode.TabInputWebview ? input.viewType : undefined;
 }
 
 export function deactivate(): void {}

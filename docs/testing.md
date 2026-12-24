@@ -12,7 +12,7 @@ Every test of EDGEfactory, with its steps for running again and each run's resul
 |---|---|
 | `npm run typecheck` | The extension's types |
 | `npm run build` | The bundle |
-| `npm test` | Unit tests in `test/` (46 at 0.5.0): the pipeline file, every check, the block catalogue, the changes, the canvas's sums; the runner (order, side by side, failures, Pick, Stop, the spend check, out of date), the results folder, Upscale, OpenAI's calls against a stand-in on this PC; the groups, a person's own blocks and their scripts, and the MCP server as an assistant's client talks to it |
+| `npm test` | Unit tests in `test/` (50 at 0.6.0): the pipeline file, every check, the block catalogue, the changes, the canvas's sums; the runner (order, side by side, failures, Pick, Stop, the spend check, out of date), the results folder, Upscale, OpenAI's calls against a stand-in on this PC; the groups, a person's own blocks and their scripts, and the MCP server as an assistant's client talks to it |
 | `npm run package`, then `npm run smoke` | Two parts of under a minute each, on this PC only: the packaged extension in a VS Code of its own with the REDnode HUD theme, laying out the owner's example with the mouse and the keyboard, then saving, closing and opening it again, and running a second pipeline against a stand-in for the image service; then groups, a block's properties, and a block made and changed over MCP (`tools/smoke/smoke.mjs`). Its blocks folder is its own, never this user's. Pictures in `.vscode-test/smoke/` |
 
 ## Hand tests
@@ -127,6 +127,25 @@ Every test of EDGEfactory, with its steps for running again and each run's resul
 |---|---|---|
 | 2026-12-24 | Claude, by script (`npm run smoke`) | Steps 1, 2, 3, 5 and 6 passed (5 with every group open). Not run: the search with groups closed (4) |
 
+### Properties view, books and the fit view (EDGEfactory 0.6.0)
+
+**Cost:** nothing.
+
+**Before:** press F5 in the EDGEfactory repo (**Run EDGEfactory**) and open a folder with a pipeline in it.
+
+| # | Do | Should see |
+|---|---|---|
+| 1 | Click **Upscale** in the **Blocks** view | The **Properties** view below it shows Upscale's name, category and description, and no page |
+| 2 | Change its description there, click **Text**, then click **Upscale** again | Text's own properties, then Upscale's with your words. Pointing at Upscale in the Blocks view shows them too |
+| 3 | Press **Edit the Page...** in the Properties view | Upscale's properties tab, with its page |
+| 4 | Press the book on the **Pipelines**, **Blocks** and **Properties** views, and the book at the top right of the canvas tab | Each opens a docs page in a tab of the editor. Until the wiki has EDGEfactory's pages, these are the docs site's pages |
+| 5 | In a pipeline, zoom in and move the paper, close the tab and open the pipeline again | Every block shows, as **Fit** does |
+| 6 | Empty a **Text** block, press **Run All**, then click the red block | Its title bar is red, not yellow |
+
+| Run | By | Result |
+|---|---|---|
+| 2026-12-24 | Claude, by script (`npm run smoke`) | Steps 1 to 5 passed: the books on the Pipelines view and the canvas tab, and the Properties view's typed words kept. Not run: the Blocks and Properties views' books, and the red title bar (6) |
+
 The owner's observations while testing and using it:
 
 | # | Date | Observation | Answer |
@@ -138,3 +157,4 @@ The owner's observations while testing and using it:
 | 5 | 2026-12-24 | A group for each EDGE tool, groups of one's own, groups on and off in the **...** menu; MCP tools that make and change blocks; a gear on a block's row for its properties and page | Built in 0.3.0: "Blocks and groups" above. The request spoke of two kinds of hover icon and described one, the gear; the other is asked about |
 | 6 | 2026-12-24 | F2's step 2, with no words in Text: "nothing run yet" at the bottom of the window was cryptic. Asked for: a message that goes to the block, a red block with its reason, a way to clear it, Resume, a working line, progress for the whole run, "Previous Result", typing in the Text block, and the references in a numbered order that can be changed | Built in 0.4.0: "Errors, progress and references" above |
 | 7 | 2026-12-24 | New groups and dragging between groups were not found in 0.3.0: looked for in the canvas's own block list, they were in the Blocks view | The owner found them. With a Blocks view that can be searched, filtered and dragged from onto the canvas, the canvas needs no list of its own: Dragging onto the canvas must stay, and VS Code gives a plain drag from a side bar tree to a page only with Shift held. The owner's choice, to try: keep the canvas's list as a drawer. Built in 0.5.0 |
+| 8 | 2026-12-24 | While testing 0.5.0: a red title bar on a selected block with an error; a pipeline opened again at the fit zoom; a book on the Blocks view for its wiki page (a reminder: the page does not exist yet); a Properties view for the block chosen in the Blocks view, without the page; the Pipelines view's book to that view's own page, the main docs from a book on the side bar's own header in EDGEkit, and a book on the canvas tab for the canvas's page | Built in 0.6.0: "Properties view, books and the fit view" above. The wiki has no EDGEfactory pages before a first release, so the books open the docs site until then (`src/docsPages.ts`) |

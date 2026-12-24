@@ -37,4 +37,7 @@ How to keep it (the Edgemodders convention):
 - The gear on a block's row opens its properties: name, category, description, and a page in markdown with a preview, a guide to the block.
 - **Connect an Assistant (MCP)...**: an assistant can make new blocks from your description and change them later. A block's script asks for your yes before it first runs, and again when it changes.
 - EDGEfactory's icon in the activity bar is a factory with a tall stack, in the EDGE tools' corner braces.
-- **Open the Docs** opens in a tab of the editor's own browser.
+- **Open the Docs** opens in a tab of the editor's own browser. Each view has a book of its own that opens its own page, and so do the canvas tab and a block's properties tab.
+- A **Properties** view in the side bar shows the block chosen in the Blocks view: its name, category and description, with **Edit the Page...** for its page.
+- A pipeline opened again shows every block, as **Fit** does.
+- A block with an error has a red title bar when it is selected, not a yellow one.

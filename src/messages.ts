@@ -43,7 +43,6 @@ export type ToExtension =
   | { type: "ready" }
   | { type: "ops"; seq: number; ops: Op[] }
   | { type: "undo" | "redo" | "save" | "openText" }
-  | { type: "view"; view: View }
   | { type: "browse"; id: string; key: string }
   /** Runs blocks again, or with none named, every block that is not done. */
   | { type: "run"; ids?: string[] }
@@ -61,7 +60,7 @@ export type ToExtension =
   | { type: "picture"; id: string; take?: string };
 
 export type ToPage =
-  | { type: "load"; ack: number; pipeline?: Pipeline; error?: string; view?: View; highest?: number }
+  | { type: "load"; ack: number; pipeline?: Pipeline; error?: string; highest?: number }
   | { type: "state"; progress?: Progress; blocks: Record<string, BlockView> }
   /** Goes to a block, such as one with an error. */
   | { type: "reveal"; id: string }
@@ -71,17 +70,21 @@ export type ToPage =
   | { type: "refused"; text: string }
   | { type: "add"; kind: string };
 
-/** A block's properties tab (src/properties.ts). */
+/** A block's properties, in a tab or in the side bar's view (src/properties.ts). Each change names the block it is for. */
 export type FromProperties =
   | { type: "ready" }
-  | { type: "about"; title: string; description: string; inline?: boolean }
-  | { type: "group"; group: string }
-  | { type: "page"; text: string }
+  /** The side bar's view: the block's page, in its tab. */
+  | { type: "tab" }
+  | { type: "about"; kind: string; title: string; description: string; inline?: boolean }
+  | { type: "group"; kind: string; group: string }
+  | { type: "page"; kind: string; text: string }
   /** One of EDGEfactory's blocks: its own name and description again. */
-  | { type: "reset" };
+  | { type: "reset"; kind: string };
 
 export type ToProperties =
-  | { type: "block"; title: string; description: string; group: string; groups: string[]; page: string; own: boolean; changed: boolean; inline?: boolean }
+  /** No block is chosen. */
+  | { type: "none" }
+  | { type: "block"; kind: string; title: string; description: string; group: string; groups: string[]; page: string; own: boolean; changed: boolean; inline?: boolean }
   /** The page drawn; with no html, the editor cannot draw markdown. */
   | { type: "preview"; of: string; html?: string }
   | { type: "saved"; error?: string };
