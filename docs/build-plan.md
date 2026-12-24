@@ -94,7 +94,7 @@ What F1 does otherwise than planned above, and why:
 
 | Part | As built |
 |---|---|
-| Dragging a block on | From the list on the canvas itself. VS Code gives a drag from a side bar view to a page only while Shift is held, so the side bar's Blocks view adds in the middle instead: double-click a row, or its **+** |
+| Dragging a block on | From the list on the canvas itself, a drawer since 0.5.0. VS Code gives a drag from a side bar view to a page only while Shift is held, so the side bar's Blocks view adds in the middle instead: double-click a row, or its **+** |
 | The view (pan and zoom) | Kept by VS Code for each file on this PC, not written to the file: panning would mark the file changed and fill the undo list. A `view` in a file is kept, and used the first time that file opens |
 | Changes | Data in `src/core/ops.ts` (add, remove, move, connect, disconnect, set), a batch whole or not at all. The page sends them, and F5's `factory_edit` can take the same ones |
 | Files that do not open | Not JSON, another format, a block with no id or kind, two blocks with one id: the canvas says why and offers the text editor. Anything else opens with the problem shown |
@@ -166,6 +166,15 @@ Asked for by the owner on 2026-12-24, from step 2 of F2's hand test.
 | A done block run again that fails | Its older result stays and goes on to the blocks after it; clearing the error makes it done again |
 | Progress | Done blocks of those the run is over; a Text or an Image file is not counted |
 | Reference order | The order of the wires in the pipeline file (`order` in `src/core/ops.ts`), which is the order of the pictures in the request. OpenAI's prompting guide says to call them Image 1, Image 2; that the service counts them in the order sent is not stated there, and step 7 of the hand test looks |
+
+## The drawer of blocks, as built (EDGEfactory 0.5.0)
+
+Asked for by the owner on 2026-12-24, to try, in place of dropping the canvas's list or drawing the Blocks view as a page.
+
+| Part | As built |
+|---|---|
+| The toolbar | `#rail` at the canvas's left edge, always there: a button for each drawer. A later drawer is a button more, one out at a time |
+| What is kept | Whether it is out and the groups closed, on this PC for every canvas (`Drawer` in `src/messages.ts`). A canvas already open keeps its own until it is opened again |
 
 ## Later phases: what each builds on
 

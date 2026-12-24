@@ -33,6 +33,12 @@ export interface BlockView {
   url?: string;
 }
 
+/** The canvas's drawer of blocks: whether it is out, and the groups closed in it. Kept on this PC, for every canvas. */
+export interface Drawer {
+  open: boolean;
+  closed: string[];
+}
+
 export type ToExtension =
   | { type: "ready" }
   | { type: "ops"; seq: number; ops: Op[] }
@@ -50,6 +56,7 @@ export type ToExtension =
   | { type: "choose"; id: string; take: string }
   /** Opens a block kind's page. */
   | { type: "guide"; kind: string }
+  | { type: "drawer"; drawer: Drawer }
   /** Opens a block's picture in a tab. */
   | { type: "picture"; id: string; take?: string };
 
@@ -60,6 +67,7 @@ export type ToPage =
   | { type: "reveal"; id: string }
   /** Every block kind there is, and the groups to list them in. */
   | { type: "catalogue"; kinds: readonly BlockKind[]; groups: { name: string; kinds: string[] }[] }
+  | { type: "drawer"; drawer: Drawer }
   | { type: "refused"; text: string }
   | { type: "add"; kind: string };
 

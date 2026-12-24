@@ -12,7 +12,7 @@
 //
 // Environment: EFT_CODE (a Code.exe that is not the one in use; default the newest build in .vscode-test/
 // here or in the EDGEdeck repo beside this one). Everything it writes is in .vscode-test/smoke
-// (git-ignored), with pictures of the window.
+// (git-ignored), a folder for each part, with pictures of the window.
 import { execFileSync, spawn } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
@@ -32,7 +32,7 @@ if (!fs.existsSync(vsix)) throw new Error(`${path.basename(vsix)} is missing: ru
 
 const PART = process.argv[2];
 if (!['canvas', 'blocks'].includes(PART)) throw new Error('Which part: canvas or blocks? npm run smoke runs both.');
-const T = path.join(repo, '.vscode-test', 'smoke');
+const T = path.join(repo, '.vscode-test', 'smoke', PART);
 fs.rmSync(T, { recursive: true, force: true });
 const work = path.join(T, 'work');
 fs.mkdirSync(path.join(T, 'ud', 'User'), { recursive: true });
@@ -94,7 +94,7 @@ check(installed(`edgemodders.edgefactory-${pkg.version}`), `the .vsix installs (
 try { install('edgemodders.rednode-hud-theme'); } catch { /* checked below */ }
 check(installed('edgemodders.rednode-hud-theme-'), 'the REDnode HUD theme installs, for the pictures');
 
-const PORT = 9341;
+const PORT = PART === 'canvas' ? 9341 : 9343; // not side by side: VS Code's Collapse All then misses its presses
 const code = spawn(CODE, [work, '--new-window', ...dirs, `--remote-debugging-port=${PORT}`, '--skip-welcome', '--skip-release-notes', '--disable-workspace-trust',
   '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows'], { env, stdio: 'ignore' });
 
@@ -226,6 +226,31 @@ try {
 
   check(await until(() => ask(`!${q('#empty')}.hidden`)), 'the empty paper says how to begin');
 
+  // The drawer of blocks: its button, its groups, Collapse All and Expand All.
+  const openGroups = () => ask("[...d.querySelectorAll('#palette .group')].filter((g) => g.getAttribute('aria-expanded') === 'true').map((g) => g.textContent).join(', ')");
+  const drawerX = () => ask(`${q('#palette')}.getBoundingClientRect().right`);
+  const every = await openGroups();
+  check(/^Inputs, Images, .*Flow$/.test(every), `the drawer is out, every group open: ${every}`);
+  await pressIn(q('#palette [aria-label="Collapse All"]'));
+  check((await openGroups()) === '' && (await ask(`${q('#palette [data-kind]')}.getBoundingClientRect().height`)) === 0, 'Collapse All closes the groups in the drawer');
+  await pressIn("[...d.querySelectorAll('#palette .group')].find((g) => g.innerText === 'Images')");
+  check((await openGroups()) === 'Images', 'a click on a group opens it');
+  await shoot('drawer.png');
+  await pressIn(q('#rail button'));
+  check(await until(async () => (await drawerX()) <= 52), 'the Blocks button slides the drawer away');
+  await shoot('drawer-in.png');
+  await key('w', 2);
+  await until(() => win.run("!document.querySelector('.tab')"));
+  await press(`[...document.querySelectorAll('.sidebar .monaco-list-row')].find((e) => e.querySelector('.label-name')?.innerText === 'crate')`);
+  await openPage();
+  await until(() => ask("d.querySelectorAll('#palette .group').length > 0"));
+  const left = [await drawerX(), await openGroups()];
+  check(left[0] <= 52 && left[1] === 'Images', `a canvas opened later has the drawer as it was left: ${left.join(', ')}`);
+  await pressIn(q('#rail button'));
+  await until(async () => (await drawerX()) > 200);
+  await pressIn(q('#palette [aria-label="Expand All"]'));
+  check((await openGroups()) === every, 'and Expand All opens them all');
+
   // The owner's example, dropped block by block. The paper is zoomed out first, so that it fits the window.
   for (let i = 0; i < 3; i++) await click(...Object.values(await at("[...d.querySelectorAll('#bar button')].find((b) => b.title === 'Zoom out')")));
   const kinds = ['text', 'text-to-image', 'image-to-views', 'image-to-3d', 'edgefab-make-prop', 'edgefab-game-materials', 'add-to-project', 'shadow-box', 'project'];
@@ -293,7 +318,7 @@ try {
   check((await count('.block')) === 11 && (await count('[data-wire]')) === 9, 'Ctrl+D copies them, with the wire between');
   await key('Delete');
   check((await count('.block')) === 9 && (await count('[data-wire]')) === 8, 'Delete removes the copies');
-  const corner = { x: paper.x + 225, y: paper.y + 285 };
+  const corner = { x: paper.x + 264, y: paper.y + 285 };
   const far = { x: paper.x + 1010, y: paper.y + 640 };
   await drag(corner, far, { modifiers: 8 });
   await drop(far, { modifiers: 8 });
@@ -515,7 +540,7 @@ try {
   fs.writeFileSync(path.join(work, 'own.factory.json'), JSON.stringify({ format: 1, name: 'own', blocks: [{ id: 'b1', kind: 'text', x: 0, y: 0, settings: { text: 'crate' } }, { id: 'b2', kind, x: 320, y: 0, settings: {} }], wires: [{ from: ends('b1.text'), to: ends('b2.about') }] }));
   await press(`[...document.querySelectorAll('.sidebar .monaco-list-row')].find((e) => e.querySelector('.label-name')?.innerText === 'own')`);
   check(await openPage() && await until(async () => (await count('.block.wrong')) === 0 && (await count('.block')) === 2), 'a pipeline with it opens');
-  const heads = await ask("[...d.querySelectorAll('#palette h3, #palette h2, #palette .group')].map((e) => e.innerText).join(', ')");
+  const heads = await ask("[...d.querySelectorAll('#palette .group')].map((e) => e.innerText).join(', ')");
   log('note', `the canvas's own list: ${heads.replaceAll('\n', ' ').slice(0, 200)}`);
   await pressIn(inBar('Run All'));
   await until(dialog);
@@ -563,7 +588,7 @@ try {
   await shoot('error.png');
   await drag(await at(q('#paper'), 0.7, 0.8), await at(q('#paper'), 0.95, 0.1));
   await drop(await at(q('#paper'), 0.95, 0.1));
-  const placed = () => ask(`(() => { const r = ${block('b1')}.getBoundingClientRect(); return Math.abs(r.x + r.width / 2 - 104 - d.defaultView.innerWidth / 2) < 20; })()`);
+  const placed = () => ask(`(() => { const r = ${block('b1')}.getBoundingClientRect(); return Math.abs(r.x + r.width / 2 - 130 - d.defaultView.innerWidth / 2) < 20; })()`);
   await press(`[...${toast}.querySelectorAll('.monaco-button')].find((b) => b.innerText === 'Show Block')`);
   check(await until(async () => (await placed()) && (await ask(`${block('b1')}.classList.contains('selected')`))), 'Show Block goes to it');
   await pressIn(block('b1', '.edit'));

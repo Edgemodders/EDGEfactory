@@ -134,8 +134,21 @@ textarea { resize: vertical; user-select: text; }
 .block.note { --face: color-mix(in srgb, var(--edge-accent) 8%, var(--vscode-editor-background)); }
 .block.note .result { margin-top: 10px; border: none; padding: 0 0 4px; min-height: 32px; }
 
-/* ---- the palette, and the search on the paper */
-#palette { position: absolute; left: 0; top: 0; bottom: 0; width: 208px; display: flex; flex-direction: column; gap: 6px; padding: 10px 8px 0; background: var(--vscode-sideBar-background, var(--surface)); border-right: 1px solid var(--line); }
+/* ---- the toolbar at the left edge, its drawer of blocks, and the search on the paper */
+#rail { position: absolute; left: 0; top: 0; bottom: 0; width: 52px; display: flex; flex-direction: column; gap: 6px; padding: 10px 4px; background: var(--vscode-sideBar-background, var(--surface)); border-right: 1px solid var(--line); }
+:where(#rail button) { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 0 4px; font-size: 11px; }
+#palette { position: absolute; left: 52px; top: 0; bottom: 0; width: 208px; transform: translateX(-100%); visibility: hidden; transition: transform .14s ease-out, visibility .14s; display: flex; flex-direction: column; gap: 6px; padding: 10px 8px 0; background: var(--vscode-sideBar-background, var(--surface)); border-right: 1px solid var(--line); }
+#palette.open { transform: none; visibility: visible; }
+@media (prefers-reduced-motion: reduce) { #palette { transition: none; } }
+.still * { transition: none !important; }
+#palette header { display: flex; align-items: center; gap: 2px; }
+#palette h2 { flex: 1; margin: 0 2px; font-size: 13px; font-weight: 600; }
+#palette header svg { display: block; }
+#palette h3 { margin: 6px 0 4px; }
+:where(#palette .group) { display: flex; align-items: center; gap: 4px; width: 100%; padding: 3px 2px; border-color: transparent; text-align: left; font-weight: 600; }
+#palette .group:disabled { opacity: 1; }
+#palette .group svg { flex: none; }
+#palette .group[aria-expanded="true"] svg { transform: rotate(90deg); }
 .list { overflow-y: auto; min-height: 0; padding-bottom: 10px; }
 .list h3 { margin: 12px 2px 4px; font-size: 11px; font-weight: 600; color: var(--dim); }
 .list p { margin: 10px 4px; }
@@ -178,8 +191,9 @@ textarea { resize: vertical; user-select: text; }
 #panel .made-how h3 { margin: 18px 0 4px; font-size: 13px; font-weight: 600; color: var(--vscode-foreground); }
 
 /* ---- the bar, the problems, the notes */
-#bar { position: absolute; left: 220px; bottom: 12px; max-width: calc(100% - 232px); display: flex; flex-wrap: wrap; gap: 4px; align-items: center; padding: 4px; background: var(--surface); border: 1px solid var(--line); }
-#palette[hidden] ~ #bar, #palette[hidden] ~ #problems { left: 12px; }
+#bar { position: absolute; left: 64px; bottom: 12px; max-width: calc(100% - 76px); transition: left .14s ease-out; display: flex; flex-wrap: wrap; gap: 4px; align-items: center; padding: 4px; background: var(--surface); border: 1px solid var(--line); }
+#palette.open ~ #bar, #palette.open ~ #problems { left: 272px; }
+#palette.open ~ #bar { max-width: calc(100% - 284px); }
 #bar.wrong { border-color: var(--wrong); }
 .progress { padding: 0 6px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 #progress { position: absolute; left: 0; right: 0; top: 0; z-index: 7; height: 3px; overflow: hidden; pointer-events: none; background: color-mix(in srgb, var(--vscode-foreground) 12%, transparent); }
@@ -188,7 +202,7 @@ textarea { resize: vertical; user-select: text; }
 #progress.wrong i { background: var(--wrong); }
 .zoom { width: 44px; text-align: center; font-variant-numeric: tabular-nums; }
 :where(.problem-count, .error-count) { color: var(--wrong); }
-#problems { position: absolute; left: 220px; bottom: 56px; width: min(460px, calc(100% - 240px)); max-height: 45%; overflow-y: auto; padding: 4px 10px; background: var(--surface); border: 1px solid var(--line); }
+#problems { position: absolute; left: 64px; bottom: 56px; width: min(460px, calc(100% - 292px)); max-height: 45%; overflow-y: auto; padding: 4px 10px; background: var(--surface); border: 1px solid var(--line); }
 .problem { display: flex; gap: 8px; align-items: center; padding: 6px 0; }
 .problem > span { flex: 1; }
 .problem button { white-space: nowrap; }

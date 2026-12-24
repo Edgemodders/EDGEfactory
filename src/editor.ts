@@ -15,6 +15,7 @@ import { Canvas, Run, Runs } from "./running";
 
 export const CANVAS_VIEW_TYPE = "edgefactory.canvas";
 const VIEWS_KEY = "edgefactory.views";
+const DRAWER_KEY = "edgefactory.drawer";
 
 export class CanvasProvider implements vscode.CustomTextEditorProvider {
   private readonly sessions = new Set<CanvasSession>();
@@ -137,6 +138,7 @@ class CanvasSession implements Canvas {
         // A page made again (its tab was hidden) counts its changes from one.
         this.queue(() => {
           this.ack = 0;
+          this.post({ type: "drawer", drawer: this.context.globalState.get(DRAWER_KEY, { open: true, closed: [] }) });
           this.showBlocks();
           this.load(this.context.workspaceState.get<Record<string, View>>(VIEWS_KEY, {})[this.document.uri.toString()]);
           this.showState();
@@ -189,6 +191,9 @@ class CanvasSession implements Canvas {
         return;
       case "guide":
         void vscode.commands.executeCommand("edgefactory.blockProperties", blockKind(m.kind));
+        return;
+      case "drawer":
+        void this.context.globalState.update(DRAWER_KEY, m.drawer);
         return;
       case "picture": {
         const file = this.run.fileOf(m.id, m.take);

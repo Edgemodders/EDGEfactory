@@ -33,7 +33,7 @@ The owner, 2026-12-23: EDGEfactory is **a canvas where a visual pipeline graph i
 | Part | Behaviour |
 |---|---|
 | The paper | Graph paper with a faint grid (the owner). Pan by dragging the background, zoom with the wheel, blocks snap to the grid |
-| The palette | Block kinds, grouped (Inputs, Images, 3D, one for each EDGE tool, Game, Flow, and the creator's own groups), searchable. Drag one onto the paper, or double-click the paper to search |
+| The palette | A drawer at the left edge, with a toolbar for it and later ones. Block kinds, grouped (Inputs, Images, 3D, one for each EDGE tool, Game, Flow, and the creator's own groups), searchable. Drag one onto the paper, or double-click the paper to search |
 | A block | A title, input ports on the left, output ports on the right, and its **result inside the block** (the owner's choice): an image, a model's picture, a material swatch, a line of text |
 | The settings panel | Slides out from the block (the owner): every setting of its function or API call, the provider, the prompt, the model, the size |
 | Iterating | A block runs again on its own as often as wanted. Each run is kept as a **take**; the block shows the chosen take, arrows go through the others, and the one picked flows on. Later blocks wait for a pick |

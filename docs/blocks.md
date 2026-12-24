@@ -4,7 +4,11 @@ title: Blocks and groups
 
 # Blocks and groups
 
-The **Blocks** view in the side bar, and the list on the canvas, show the same groups: one for each EDGE tool, those for words, pictures, models and the game, and any you make.
+The **Blocks** view in the side bar, and the drawer on the canvas, show the same groups: one for each EDGE tool, those for words, pictures, models and the game, and any you make.
+
+## The drawer on the canvas
+
+**Blocks**, on the toolbar at the canvas's left edge, slides the drawer out and in. Drag a block from it onto the paper, or double-click it. Click a group to close or open it; the two buttons at the top, **Expand All** and **Collapse All**, do them all. **Find a block** looks in the closed groups and the hidden ones too. The drawer stays as you left it, in every canvas.
 
 ## Groups
 

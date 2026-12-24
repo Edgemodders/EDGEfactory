@@ -1,4 +1,4 @@
-// The canvas's page: graph paper with blocks and wires, the palette on the left, the settings panel on
+// The canvas's page: graph paper with blocks and wires, the drawer of blocks on the left, the settings panel on
 // the right. Blocks are elements, wires one SVG layer. A change shows here at once and goes to the
 // extension as data (core/ops.ts), which writes it into the file and sends the file's pipeline back.
 import { BlockKind, InputPort, OutputPort, blockKind, findKinds, setKinds } from "../core/blocks";
@@ -7,14 +7,13 @@ import { Block, End, GRID, Pipeline, Problem, View, Wire, checkPipeline, findBlo
 import { settingValue } from "../core/settings";
 import { Progress, isPick, makesTakes } from "../core/state";
 import { typeName, typeNames } from "../core/types";
-import { BlockView, ToExtension, ToPage } from "../messages";
+import { BlockView, Drawer, ToExtension, ToPage } from "../messages";
 import { button, el, svg } from "./dom";
 import { BLOCK_WIDTH, Box, Point, between, fitView, portPoint, toPaper, touches, wirePath, zoomAt } from "./geometry";
 import { Panel } from "./panel";
 
 interface Kept {
   view?: View;
-  palette?: boolean;
 }
 declare function acquireVsCodeApi(): { postMessage(m: ToExtension): void; getState(): Kept | undefined; setState(s: Kept): void };
 const vscode = acquireVsCodeApi();
@@ -56,7 +55,7 @@ world.append(wires, blocks, live);
 const band = el("div");
 band.id = "band";
 band.hidden = true;
-const empty = el("div", "", "Drag a block from the list onto the paper, or double-click the paper to search.");
+const empty = el("div", "", "Drag a block from Blocks, on the left, onto the paper, or double-click the paper to search.");
 empty.id = "empty";
 paper.append(world, band, empty);
 
@@ -123,6 +122,13 @@ window.addEventListener("message", (e: MessageEvent<ToPage>) => {
     runs = m.blocks;
     progress = m.progress;
     if (!drag) render(); // a drag's end draws it
+  } else if (m.type === "drawer") {
+    drawer = m.drawer;
+    document.body.classList.add("still"); // as it was left, with no slide
+    drawPalette();
+    showDrawer();
+    void palette.offsetWidth;
+    document.body.classList.remove("still");
   } else if (m.type === "refused") say(m.text);
   else if (m.type === "reveal") reveal(m.id);
   else if (m.type === "add") {
@@ -432,6 +438,28 @@ function resultOf(b: Block, kind: BlockKind | undefined): HTMLElement {
   return el("div", "made", frame, el("div", "line", r.textContent ?? ""));
 }
 
+const line = (d: string) => svg("path", { d, stroke: "currentColor", "stroke-width": "1.2", fill: "none" });
+
+/** Four blocks. */
+function blocksIcon(): SVGSVGElement {
+  const s = svg("svg", { viewBox: "0 0 16 16", width: "18", height: "18" });
+  s.append(line("M2 2h5v5h-5zM9 2h5v5h-5zM2 9h5v5h-5zM9 9h5v5h-5z"));
+  return s;
+}
+
+/** Expand All and Collapse All, as VS Code draws them: two sheets, the front one with a plus or a minus. */
+function foldIcon(plus: boolean): SVGSVGElement {
+  const s = svg("svg", { viewBox: "0 0 16 16", width: "15", height: "15" });
+  s.append(line(`M5 4.5v-2h8.5v8.5h-2M2.5 5h8.5v8.5h-8.5zM4.5 9.25h4.5${plus ? "M6.75 7v4.5" : ""}`));
+  return s;
+}
+
+function chevron(): SVGSVGElement {
+  const s = svg("svg", { viewBox: "0 0 16 16", width: "12", height: "12" });
+  s.append(line("M5.5 3l5 5-5 5"));
+  return s;
+}
+
 function gearIcon(): SVGSVGElement {
   const s = svg("svg", { viewBox: "0 0 16 16", width: "14", height: "14" });
   s.append(svg("path", { d: "M2 4h7M13 4h1M2 12h1M7 12h7", stroke: "currentColor", "stroke-width": "1.4", fill: "none" }), svg("circle", { cx: "11", cy: "4", r: "1.8", stroke: "currentColor", "stroke-width": "1.4", fill: "none" }), svg("circle", { cx: "5", cy: "12", r: "1.8", stroke: "currentColor", "stroke-width": "1.4", fill: "none" }));
@@ -518,7 +546,7 @@ function setView(v: View): void {
 
 /** The part of the window with nothing over it. */
 function clearArea(): Box {
-  const left = palette.hidden ? 0 : palette.offsetWidth;
+  const left = rail.offsetWidth + (drawer.open ? palette.offsetWidth : 0);
   return { x: left, y: 0, w: Math.max(200, paper.clientWidth - left - (panel.open ? panel.element.offsetWidth : 0)), h: Math.max(200, paper.clientHeight) };
 }
 
@@ -586,35 +614,81 @@ function kindButton(k: BlockKind, cls: string): HTMLButtonElement {
   return b;
 }
 
+// The toolbar at the left edge has a button for each drawer; so far there is one, the blocks.
+let drawer: Drawer = { open: false, closed: [] };
+const rail = el("div");
+rail.id = "rail";
+rail.setAttribute("role", "toolbar");
+rail.setAttribute("aria-label", "Drawers");
+const blocksButton = button("", "Show or hide the drawer of blocks", () => setDrawer({ open: !drawer.open }));
+blocksButton.append(blocksIcon(), el("span", "", "Blocks"));
+blocksButton.setAttribute("aria-controls", "palette");
+rail.append(blocksButton);
+
 const palette = el("nav");
 palette.id = "palette";
+palette.setAttribute("aria-label", "Blocks");
+const foldButton = (name: string, open: boolean) => {
+  const b = button("", name, () => setDrawer({ closed: open ? [] : groups.map((g) => g.name) }), "icon");
+  b.setAttribute("aria-label", name);
+  b.append(foldIcon(open));
+  return b;
+};
+const expandButton = foldButton("Expand All", true);
+const collapseButton = foldButton("Collapse All", false);
+const paletteHead = el("header", "", el("h2", "", "Blocks"), expandButton, collapseButton);
 const paletteSearch = el("input");
 paletteSearch.type = "search";
 paletteSearch.placeholder = "Find a block";
 paletteSearch.setAttribute("aria-label", "Find a block");
 const paletteList = el("div", "list");
-palette.append(paletteSearch, paletteList);
+palette.append(paletteHead, paletteSearch, paletteList);
 
 function drawPalette(): void {
   if (!edition) return; // the block list is on its way
   const found = findKinds(paletteSearch.value);
+  // What is found shows, in a closed group too.
+  const searching = !!paletteSearch.value.trim();
+  expandButton.disabled = collapseButton.disabled = searching;
   const rows: Node[] = [];
   const row = (k: BlockKind) => kindButton(k, "kind");
   for (const g of groups) {
     const kinds = g.kinds.flatMap((id) => found.find((k) => k.kind === id) ?? []);
-    if (kinds.length) rows.push(el("h3", "", g.name), ...kinds.map(row));
+    if (!kinds.length) continue;
+    const inside = el("div", "", ...kinds.map(row));
+    const fold = (open: boolean) => {
+      inside.hidden = !open;
+      head.setAttribute("aria-expanded", String(open));
+    };
+    // Folded where it is: a list drawn again would lose the keyboard's place.
+    const head = button("", "", () => {
+      const open = inside.hidden;
+      fold(open);
+      setDrawer({ closed: open ? drawer.closed.filter((n) => n !== g.name) : [...drawer.closed, g.name] }, false);
+    }, "group");
+    head.append(chevron(), el("span", "", g.name));
+    head.disabled = searching;
+    fold(searching || !drawer.closed.includes(g.name));
+    rows.push(el("h3", "", head), inside);
   }
   // What is searched for is found in the groups not shown too.
-  const others = paletteSearch.value.trim() ? found.filter((k) => !groups.some((g) => g.kinds.includes(k.kind))) : [];
+  const others = searching ? found.filter((k) => !groups.some((g) => g.kinds.includes(k.kind))) : [];
   if (others.length) rows.push(el("h3", "", "In groups not shown"), ...others.map(row));
-  paletteList.replaceChildren(...(rows.length ? rows : [el("p", "dim", paletteSearch.value.trim() ? "No block has those words." : "Every group is hidden. Show Groups..., in the Blocks view's menu, brings them back.")]));
+  paletteList.replaceChildren(...(rows.length ? rows : [el("p", "dim", searching ? "No block has those words." : "Every group is hidden. Show Groups..., in the Blocks view's menu, brings them back.")]));
 }
 paletteSearch.addEventListener("input", drawPalette);
 
-function showPalette(on: boolean): void {
-  palette.hidden = !on;
-  paletteButton.classList.toggle("on", on);
-  vscode.setState({ ...vscode.getState(), palette: on });
+function showDrawer(): void {
+  palette.classList.toggle("open", drawer.open);
+  blocksButton.classList.toggle("on", drawer.open);
+  blocksButton.setAttribute("aria-expanded", String(drawer.open));
+}
+
+function setDrawer(change: Partial<Drawer>, draw = true): void {
+  drawer = { ...drawer, ...change };
+  vscode.postMessage({ type: "drawer", drawer });
+  showDrawer();
+  if (draw) drawPalette();
 }
 
 paletteList.addEventListener("pointerdown", (e) => {
@@ -1001,7 +1075,6 @@ window.addEventListener("blur", () => {
 // ---- the bar, the problems and the note
 
 const zoomText = el("span", "zoom");
-const paletteButton = button("Blocks", "Show or hide the list of blocks", () => showPalette(palette.hidden));
 const problemButton = button("", "What is wrong in this pipeline", () => (problemList.hidden = !problemList.hidden), "problem-count");
 const problemList = el("div");
 problemList.id = "problems";
@@ -1027,7 +1100,7 @@ const topLine = el("div", "", topFill);
 topLine.id = "progress";
 topLine.setAttribute("role", "progressbar");
 topLine.setAttribute("aria-label", "The pipeline");
-const bar = el("div", "", runButton, resumeButton, stopButton, progressText, errorButton, clearButton, paletteButton, button("−", "Zoom out", () => zoomBy(1 / 1.25)), zoomText, button("+", "Zoom in", () => zoomBy(1.25)), button("Fit", "Show every block", fit), problemButton);
+const bar = el("div", "", runButton, resumeButton, stopButton, progressText, errorButton, clearButton, button("−", "Zoom out", () => zoomBy(1 / 1.25)), zoomText, button("+", "Zoom in", () => zoomBy(1.25)), button("Fit", "Show every block", fit), problemButton);
 bar.id = "bar";
 
 function drawProblems(): void {
@@ -1069,9 +1142,7 @@ document.addEventListener("click", (e) => {
   setTimeout(() => b.classList.remove("hit"), 100);
 });
 
-document.body.append(paper, palette, panel.element, bar, problemList, topLine, note, broken);
-drawPalette();
-showPalette(vscode.getState()?.palette ?? true);
+document.body.append(paper, palette, rail, panel.element, bar, problemList, topLine, note, broken);
 drawView();
 paper.focus();
 vscode.postMessage({ type: "ready" });

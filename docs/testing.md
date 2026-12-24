@@ -12,7 +12,7 @@ Every test of EDGEfactory, with its steps for running again and each run's resul
 |---|---|
 | `npm run typecheck` | The extension's types |
 | `npm run build` | The bundle |
-| `npm test` | Unit tests in `test/` (46 at 0.4.0): the pipeline file, every check, the block catalogue, the changes, the canvas's sums; the runner (order, side by side, failures, Pick, Stop, the spend check, out of date), the results folder, Upscale, OpenAI's calls against a stand-in on this PC; the groups, a person's own blocks and their scripts, and the MCP server as an assistant's client talks to it |
+| `npm test` | Unit tests in `test/` (46 at 0.5.0): the pipeline file, every check, the block catalogue, the changes, the canvas's sums; the runner (order, side by side, failures, Pick, Stop, the spend check, out of date), the results folder, Upscale, OpenAI's calls against a stand-in on this PC; the groups, a person's own blocks and their scripts, and the MCP server as an assistant's client talks to it |
 | `npm run package`, then `npm run smoke` | Two parts of under a minute each, on this PC only: the packaged extension in a VS Code of its own with the REDnode HUD theme, laying out the owner's example with the mouse and the keyboard, then saving, closing and opening it again, and running a second pipeline against a stand-in for the image service; then groups, a block's properties, and a block made and changed over MCP (`tools/smoke/smoke.mjs`). Its blocks folder is its own, never this user's. Pictures in `.vscode-test/smoke/` |
 
 ## Hand tests
@@ -107,6 +107,26 @@ Every test of EDGEfactory, with its steps for running again and each run's resul
 |---|---|---|
 | 2026-12-24 | Claude, by script (`node tools/smoke/smoke.mjs blocks`), with a stand-in for OpenAI | Steps 1, 4, 5 and 6 passed, 2 with **Show Block**, 3 with the ✕, 7 with **Resume** on the block. Not run: a real call with two pictures |
 
+### The drawer of blocks (EDGEfactory 0.5.0)
+
+**Cost:** nothing.
+
+**Before:** press F5 in the EDGEfactory repo (**Run EDGEfactory**) and open any pipeline.
+
+| # | Do | Should see |
+|---|---|---|
+| 1 | Press **Blocks** at the canvas's left edge, twice | The drawer slides away, then out again |
+| 2 | Click a group's name in the drawer, then click it again | Its blocks fold away and come back |
+| 3 | Press **Collapse All** at the top of the drawer, then **Expand All** | Every group closes, then opens |
+| 4 | Collapse All, then type `up` in **Find a block** | Upscale shows, though its group was closed |
+| 5 | Empty the search, open **Images** and drag **Upscale** onto the paper | The block is where you let go |
+| 6 | Slide the drawer away, close the pipeline's tab and open it again | The drawer is still away, and Images still the only group open |
+| 7 | **Look:** is the drawer good enough to keep as the way to add blocks? | Yes or no |
+
+| Run | By | Result |
+|---|---|---|
+| 2026-12-24 | Claude, by script (`npm run smoke`) | Steps 1, 2, 3, 5 and 6 passed (5 with every group open). Not run: the search with groups closed (4) |
+
 The owner's observations while testing and using it:
 
 | # | Date | Observation | Answer |
@@ -117,4 +137,4 @@ The owner's observations while testing and using it:
 | 4 | 2026-12-23 | Give the blocks the docs theme's angular edges, as its buttons have, and perhaps a bright yellow title bar on the block selected, as REDnode's windows | Built in 0.2.0, to try: F2's step 11 asks |
 | 5 | 2026-12-24 | A group for each EDGE tool, groups of one's own, groups on and off in the **...** menu; MCP tools that make and change blocks; a gear on a block's row for its properties and page | Built in 0.3.0: "Blocks and groups" above. The request spoke of two kinds of hover icon and described one, the gear; the other is asked about |
 | 6 | 2026-12-24 | F2's step 2, with no words in Text: "nothing run yet" at the bottom of the window was cryptic. Asked for: a message that goes to the block, a red block with its reason, a way to clear it, Resume, a working line, progress for the whole run, "Previous Result", typing in the Text block, and the references in a numbered order that can be changed | Built in 0.4.0: "Errors, progress and references" above |
-| 7 | 2026-12-24 | New groups and dragging between groups were not found in 0.3.0: looked for in the canvas's own block list, they were in the Blocks view | The owner found them. With a Blocks view that can be searched, filtered and dragged from onto the canvas, the canvas needs no list of its own: how is being looked into. Dragging onto the canvas must stay |
+| 7 | 2026-12-24 | New groups and dragging between groups were not found in 0.3.0: looked for in the canvas's own block list, they were in the Blocks view | The owner found them. With a Blocks view that can be searched, filtered and dragged from onto the canvas, the canvas needs no list of its own: Dragging onto the canvas must stay, and VS Code gives a plain drag from a side bar tree to a page only with Shift held. The owner's choice, to try: keep the canvas's list as a drawer. Built in 0.5.0 |
