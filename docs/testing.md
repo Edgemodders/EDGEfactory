@@ -46,7 +46,7 @@ Every test of EDGEfactory, with its steps for running again and each run's resul
 
 | # | Do | Should see |
 |---|---|---|
-| 1 | Make a pipeline `run`. Add **Text**, **Text to image**, **Pick** and **Upscale**, wired in that order. Type a description into Text | The three after Text say what they wait for |
+| 1 | Make a pipeline `run`. Add **Text**, **Text to image**, **Pick** and **Upscale**, wired in that order. Type a description into Text | Text to image and Upscale say they have not run yet, and Pick has nothing to choose from yet |
 | 2 | Open **Text to image**'s settings, set **Pictures per run** to 2, then press **Run All** | A question: 2 calls to OpenAI, about $0.09. Press **Cancel**: nothing runs |
 | 3 | Press **Run All** again and agree. If REDcode asks whether EDGEfactory may use your OpenAI key, allow it | Text to image counts the seconds, then shows a picture. Pick shows both and waits; Upscale waits for it |
 | 4 | Click one of the two in **Pick** | It gets a yellow frame, and Upscale runs by itself and shows it. A double-click on a picture opens it in a tab |
