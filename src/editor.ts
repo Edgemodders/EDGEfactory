@@ -82,6 +82,8 @@ export class CanvasProvider implements vscode.CustomTextEditorProvider {
 
 class CanvasSession implements Canvas {
   private ack = 0;
+  /** The page has asked for its pipeline and has it. */
+  private shown = false;
   /** Changes are made one after another: each needs the document the one before it left. */
   private tail: Promise<void> = Promise.resolve();
 
@@ -105,22 +107,28 @@ class CanvasSession implements Canvas {
 
   /** The block list changed: the page shows it, and results made by an older block are out of date. */
   blocksChanged(): void {
-    this.showBlocks();
-    this.showState();
+    this.queue(async () => {
+      await this.showBlocks();
+      this.showState();
+    });
   }
 
   /** The pipelines changed on disk: what this one holds may have other ports now. */
   pipesChanged(): void {
-    this.showBlocks();
-    this.load();
-    this.run.runner.pipelineChanged();
-    this.showState();
+    this.queue(async () => {
+      await this.showBlocks();
+      this.load();
+      this.run.runner.pipelineChanged();
+      this.showState();
+    });
   }
 
-  private showBlocks(): void {
+  /** Sent before the pipeline whenever both are: a block whose ports the page does not know yet is drawn as wrong. */
+  private async showBlocks(): Promise<void> {
     const groups = this.blocks.groups.filter((g) => !g.hidden).map((g) => ({ name: g.name, kinds: g.kinds.map((k) => k.kind) }));
     // The pipelines the page knows go with the blocks, in one message, so it never has a block without its ports.
-    void this.pipes.drawer(this.document.uri.fsPath).then((pipes) => this.post({ type: "catalogue", kinds: this.blocks.files.kinds, groups, pipes }));
+    const pipes = await this.pipes.drawer(this.document.uri.fsPath);
+    this.post({ type: "catalogue", kinds: this.blocks.files.kinds, groups, pipes });
   }
 
   showState(): void {
@@ -128,9 +136,9 @@ class CanvasSession implements Canvas {
     this.post({ type: "state", ...this.run.views((file) => webview.asWebviewUri(vscode.Uri.file(file)).toString()) });
   }
 
-  /** Brings the canvas to the front, at a block. A page whose tab was hidden is made again first, and asks (ready). */
+  /** Brings the canvas to the front, at a block. A page that is not there yet asks for it (ready). */
   reveal(id: string): void {
-    if (this.panel.visible) this.post({ type: "reveal", id });
+    if (this.shown) this.post({ type: "reveal", id });
     else this.run.toReveal = id;
     this.panel.reveal();
   }
@@ -155,13 +163,15 @@ class CanvasSession implements Canvas {
   onMessage(m: ToExtension): void {
     switch (m.type) {
       case "ready":
-        // A page made again (its tab was hidden) counts its changes from one.
-        this.queue(() => {
+        // A page made again (its tab moved to another window) counts its changes from one.
+        this.queue(async () => {
           this.ack = 0;
           this.post({ type: "drawer", drawer: this.context.globalState.get(DRAWER_KEY, { open: true, closed: [] }) });
-          this.showBlocks();
-          this.load();
+          // The pipeline last: the page draws it once, whole.
+          await this.showBlocks();
           this.showState();
+          this.load();
+          this.shown = true;
           const id = this.run.toReveal;
           this.run.toReveal = undefined;
           if (id) this.post({ type: "reveal", id });

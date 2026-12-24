@@ -45,7 +45,8 @@ export function activate(context: vscode.ExtensionContext): void {
     catalogue.onDidChange(tellProblems),
     ...registerWithEditor(context.extension.packageJSON.version, log),
     pipelines,
-    vscode.window.registerCustomEditorProvider(CANVAS_VIEW_TYPE, canvas, { supportsMultipleEditorsPerDocument: true }),
+    // A canvas behind another tab keeps its page: made again on each return, it would be seen to fill.
+    vscode.window.registerCustomEditorProvider(CANVAS_VIEW_TYPE, canvas, { supportsMultipleEditorsPerDocument: true, webviewOptions: { retainContextWhenHidden: true } }),
     pipes,
     vscode.window.createTreeView<PipelineRow>("edgefactory.pipelines", { treeDataProvider: pipelines, dragAndDropController: pipelines, canSelectMany: true }),
     command("edgefactory.makePipeline", () => canvas.makePipeline()),

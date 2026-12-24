@@ -198,6 +198,7 @@ Every test of EDGEfactory, with its steps for running again and each run's resul
 | 11 | From 0.10.0: select two wired blocks, one of them a pipeline block. Right-click one, press **Make Pipeline...**, name it `Kit`, and choose **Keep the blocks here** | **Desk** at the top of the Pipelines view, with Kit in it. The blocks you selected are still on the canvas |
 | 12 | Open Kit | The two blocks with their wire. The pipeline block is still one block |
 | 13 | From 0.10.1: select two wired blocks with wires to others, press **Make Pipeline...**, and choose **Replace them with the new pipeline**. Then press Ctrl+Z | One block in their place, with the wires to the others. Ctrl+Z brings the two back |
+| 14 | From 0.10.2: with two canvases open, one with a pipeline block and pictures, switch between their tabs a few times | **Look:** do the blocks stay as they are, with no flicker and no red? |
 
 | Run | By | Result |
 |---|---|---|
@@ -222,3 +223,4 @@ The owner's observations while testing and using it:
 | 12 | 2026-12-24 | The canvas has a right-click menu with Cut, Copy and Paste that does nothing | VS Code gives every page that menu, and the canvas did not answer it. Since 0.10.0 the three work on the blocks selected, from the menu and with their keys: "Running a pipeline block", steps 9 and 10. The menu no longer comes where there is nothing to cut or paste (the toolbar, the drawers' lists) |
 | 13 | 2026-12-24 | A **Make Pipeline** entry in that menu: a new pipeline of the blocks selected, its name asked for, stored on the Desk; a pipeline block among them is not affected | Built in 0.10.0: "Running a pipeline block", steps 11 and 12. EDGEfactory had no Desk: it has one now, as the other EDGE tools |
 | 14 | 2026-12-24 | Make Pipeline should also offer to replace the blocks with the new pipeline block, keeping the wires to the rest | Built in 0.10.1, as a second question after the name: "Running a pipeline block", step 13 |
+| 15 | 2026-12-24 | On switching tabs, pipeline blocks flicker with red lines for a moment, and other blocks change their look too | Seen by filming the window by script: one picture with red in each switch and each opening. The page was made again on every switch, and since 0.8.0 the pipelines' ports came after the blocks. Since 0.10.2 a canvas keeps its page behind another tab, and a new page draws its blocks once everything is there: no red in any picture. "Running a pipeline block", step 14 |

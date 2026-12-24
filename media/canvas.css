@@ -122,6 +122,7 @@ textarea { resize: vertical; user-select: text; }
 .made { margin: 4px 10px 10px; font-size: 12px; }
 .made .picture img { display: block; width: 100%; max-height: 300px; object-fit: contain; background: var(--vscode-editor-background); }
 .made .result { margin: 0; }
+#world.filling { visibility: hidden; }
 .choose { cursor: pointer; }
 .made .inner { margin: 6px 0 4px; font-size: 11px; color: var(--dim); }
 .made .inner.waits { color: var(--edge-accent); }

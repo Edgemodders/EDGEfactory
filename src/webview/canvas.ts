@@ -35,6 +35,7 @@ let groups: Groups = [];
 /** The pipelines that can be blocks here, by group. */
 let pipeGroups: Groups = [];
 let edition = 0;
+let lastCatalogue = "";
 const selected = new Set<string>();
 let selectedWire: Wire | undefined;
 /** A pointer drag in progress: how it moves and ends. What the extension sends meanwhile waits. */
@@ -118,6 +119,10 @@ window.addEventListener("message", (e: MessageEvent<ToPage>) => {
     if (drag) waiting = m;
     else load(m);
   } else if (m.type === "catalogue") {
+    // Coming back to the window looks at every pipeline again, mostly to find nothing new.
+    const same = JSON.stringify(m);
+    if (same === lastCatalogue) return;
+    lastCatalogue = same;
     setKinds(m.kinds);
     setPipelineKinds(m.pipes.kinds);
     groups = m.groups;
@@ -148,6 +153,21 @@ window.addEventListener("message", (e: MessageEvent<ToPage>) => {
   }
 });
 
+/** The first time, the blocks show once their pictures are there, and not after half a second without: the view fits them as they will be. */
+function showFirst(): void {
+  const pictures = [...blocks.querySelectorAll("img")].map((i) => i.decode().catch(() => undefined));
+  if (!pictures.length) return;
+  world.classList.add("filling");
+  void Promise.race([Promise.all(pictures), new Promise((r) => setTimeout(r, 500))]).then(() => {
+    world.classList.remove("filling");
+    drawWires();
+    if (!touched) fit();
+  });
+}
+/** The person moved the view themselves, or it is the one they left. */
+let touched = false;
+for (const type of ["pointerdown", "wheel", "keydown"]) window.addEventListener(type, () => (touched = true), true);
+
 function load(m: Extract<ToPage, { type: "load" }>): void {
   if (m.ack < seq) return; // it does not hold the newest change yet: the answer to that one follows
   broken.hidden = !m.error;
@@ -161,9 +181,10 @@ function load(m: Extract<ToPage, { type: "load" }>): void {
   render();
   if (pipeline && !viewSet) {
     viewSet = true;
+    showFirst();
     // A tab opened again shows every block; one only hidden meanwhile shows what it did.
     const kept = vscode.getState()?.view;
-    if (kept) setView(kept);
+    if (kept) touched = true, setView(kept);
     else fit();
   }
 }
@@ -633,6 +654,7 @@ function zoomBy(factor: number): void {
 function reveal(id: string): void {
   const b = pipeline && findBlock(pipeline, id);
   if (!b) return;
+  touched = true;
   select([id]);
   const a = clearArea();
   const box = boxOf(b);

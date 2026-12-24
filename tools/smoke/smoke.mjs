@@ -128,12 +128,16 @@ setTimeout(async () => {
 
 let win;
 let dragged;
+const frames = [];
 let page;
 const errors = [];
 try {
   const target = await until(async () => (await targets()).find((t) => t.type === 'page' && /workbench/.test(t.url)), 120);
   if (!target) throw new Error('VS Code did not open a window in 30 s');
-  win = await connect(target.webSocketDebuggerUrl, (m) => { if (m.method === 'Input.dragIntercepted') dragged = m.params.data; });
+  win = await connect(target.webSocketDebuggerUrl, (m) => {
+    if (m.method === 'Input.dragIntercepted') dragged = m.params.data;
+    if (m.method === 'Page.screencastFrame') { frames.push(m.params.data); void win.send('Page.screencastFrameAck', { sessionId: m.params.sessionId }); }
+  });
   await win.send('Emulation.setDeviceMetricsOverride', { width: 1600, height: 950, deviceScaleFactor: 1, mobile: false });
 
   const mouse = (type, x, y, more = {}) => win.send('Input.dispatchMouseEvent', { type, x, y, button: type === 'mouseMoved' && !more.buttons ? 'none' : 'left', clickCount: type === 'mouseMoved' ? 0 : 1, ...more });
@@ -157,12 +161,15 @@ try {
     if (shot) { fs.writeFileSync(path.join(T, name), Buffer.from(shot, 'base64')); log('picture', path.join(T, name)); }
   };
 
+  /** The pages to be seen, the largest first: a canvas behind another tab keeps its page, out of sight. */
+  const framesShown = () => win.run("[...document.querySelectorAll('iframe.webview')].map((f) => { const r = f.getBoundingClientRect(); return { name: f.name, x: r.x, y: r.y, w: r.width, h: r.height, seen: getComputedStyle(f).visibility !== 'hidden' }; }).filter((r) => r.seen && r.w > 200 && r.h > 50).sort((a, b) => b.w * b.h - a.w * a.h)");
   /** Finds the canvas's page, and gives its document as `d` to what is asked of it. */
   const openPage = async (has = 'paper') => {
     page?.socket.close();
     page = undefined;
     page = await until(async () => {
-      for (const t of (await targets()).filter((x) => /^vscode-webview:/.test(x.url))) {
+      const all = (await targets()).filter((x) => /^vscode-webview:/.test(x.url));
+      for (const t of (await framesShown()).flatMap((f) => all.find((x) => x.url.includes(f.name)) ?? [])) {
         const c = await connect(t.webSocketDebuggerUrl, (m) => {
           if (m.method === 'Runtime.exceptionThrown') errors.push(m.params.exceptionDetails.exception?.description ?? m.params.exceptionDetails.text);
           if (m.method === 'Log.entryAdded' && m.params.entry.level === 'error') errors.push(m.params.entry.text);
@@ -178,7 +185,7 @@ try {
   /** The middle of an element of the page, in the window. */
   const at = async (find, dx = 0.5, dy = 0.5) => {
     // The page in use is the largest: an editor tab's, else the side bar's Properties view.
-    const o = await win.run("(() => { const r = [...document.querySelectorAll('iframe.webview')].map((f) => f.getBoundingClientRect()).filter((r) => r.width > 200).sort((a, b) => b.width * b.height - a.width * a.height)[0]; return r && { x: r.x, y: r.y }; })()");
+    const o = (await framesShown())[0];
     const p = await ask(`(() => { const r = (${find})?.getBoundingClientRect(); return r?.width ? { x: r.x + r.width * ${dx}, y: r.y + r.height * ${dy} } : null; })()`);
     if (!o || !p) throw new Error(`not on the page: ${find}`);
     return { x: o.x + p.x, y: o.y + p.y };
@@ -767,7 +774,7 @@ try {
   await drop(pTo);
   await win.send('Input.setInterceptDrags', { enabled: false });
   check(await until(async () => /^Kits, inner, /.test(await pipeRows()) && (await inKits())), `a pipeline is dragged into it: ${await pipeRows()}`);
-  // The canvas's page was hidden behind the pipeline opened, and is made again.
+  // The canvas is in front again.
   await openPage();
   const drawerGroups = () => ask("[...d.querySelectorAll('#palette .group')].map((g) => g.textContent).join(', ')");
   check(await until(async () => (await drawerGroups()) === 'Kits' && (await drawerKinds()) === 'inner'), `and the drawer shows the same groups, without this pipeline: ${await drawerGroups()}`);
@@ -870,6 +877,39 @@ try {
   await click(...Object.values(await at(q('#paper'), 0.35, 0.2)));
   await key('z', 2);
   check(await until(async () => (await titles()) === 'Image file, inner' && (await count('.wire:not(.loose)')) === 1), 'and Ctrl+Z brings them back');
+  // What the window draws while a canvas comes back: no block or wire may be red on the way, nor say it has not run.
+  await key('s', 2);
+  await until(async () => !(await dirty()));
+  await pressIn(inBar('Fit'));
+  const film = async (what, act) => {
+    frames.length = 0;
+    await win.send('Page.startScreencast', { format: 'png', everyNthFrame: 1 });
+    await act();
+    await wait(1800);
+    await win.send('Page.stopScreencast');
+    const seen = frames.map((f) => {
+      const p = PNG.sync.read(Buffer.from(f, 'base64'));
+      let red = 0;
+      const k = p.width / 1600;
+      for (let y = Math.round(100 * k); y < 660 * k; y++) for (let x = Math.round(620 * k); x < 1590 * k; x++) { const i = (y * p.width + x) * 4; if (p.data[i] > 200 && p.data[i + 1] < 90 && p.data[i + 2] < 120) red++; }
+      return red;
+    });
+    const worst = seen.indexOf(Math.max(...seen));
+    fs.writeFileSync(path.join(T, `film-${what}.png`), Buffer.from(frames[worst], 'base64'));
+    log('note', `${what}: ${frames.length} pictures of the window, red in each: ${seen.join(' ')}`);
+    return seen.every((n) => n < 5);
+  };
+  const tab = (name) => press(`[...document.querySelectorAll('.tab')].find((t) => t.innerText.startsWith('${name}'))`);
+  await ask('d.defaultView.stays = 1');
+  await press(pipeRow('inner'));
+  await until(() => win.run("/^inner/.test(document.querySelector('.tab.active')?.innerText ?? '')"));
+  await wait(1200);
+  check(await film('switch', () => tab('outer')), 'switching back to a canvas shows no red on the way');
+  await openPage();
+  check((await ask('d.defaultView.stays')) === 1, 'and its page is the one that was left');
+  await key('w', 2);
+  await wait(500);
+  check(await film('open', () => press(pipeRow('outer'))), 'nor does opening one');
   }
   // The page of VS Code's own webview logs some of its own; only what names our script counts.
   check(!errors.length, `no errors on the page${errors.length ? `: ${errors.join(' | ')}` : ''}`);
