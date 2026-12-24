@@ -8,7 +8,7 @@ import { PORT_TYPES } from "../core/types";
 
 /** What a block's runner made, before it has a place. */
 export interface Made {
-  outputs: Record<string, { type: Value["type"]; bytes: Uint8Array; ending: string }>;
+  outputs: Record<string, { type: Value["type"]; bytes: Uint8Array; ending: string } | { type: "text"; text: string }>;
   service?: string;
   model?: string;
   usd?: number;
@@ -86,6 +86,10 @@ export class Store {
     const outputs: Record<string, Value> = {};
     const written: Record<string, Value> = {};
     for (const [port, v] of Object.entries(made.outputs)) {
+      if ("text" in v) {
+        outputs[port] = written[port] = v;
+        continue;
+      }
       const file = `${id}-${port}.${v.ending}`;
       await fs.promises.writeFile(path.join(dir, file), v.bytes, { flag: "wx" });
       outputs[port] = { type: v.type, file: path.join(dir, file) };
@@ -106,6 +110,10 @@ function readTake(raw: any, dir: string): Take | undefined {
   if ([raw.id, raw.block, raw.kind, raw.key, raw.date].some((v) => typeof v !== "string")) return undefined;
   const outputs: Record<string, Value> = {};
   for (const [port, v] of Object.entries<any>(raw.outputs)) {
+    if (v?.type === "text" && typeof v.text === "string") {
+      outputs[port] = { type: "text", text: v.text };
+      continue;
+    }
     if (!PORT_TYPES.includes(v?.type) || typeof v.file !== "string" || v.file !== path.basename(v.file) || !fs.existsSync(path.join(dir, v.file))) return undefined;
     outputs[port] = { type: v.type, file: path.join(dir, v.file) };
   }

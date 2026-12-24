@@ -33,7 +33,7 @@ The owner, 2026-12-23: EDGEfactory is **a canvas where a visual pipeline graph i
 | Part | Behaviour |
 |---|---|
 | The paper | Graph paper with a faint grid (the owner). Pan by dragging the background, zoom with the wheel, blocks snap to the grid |
-| The palette | Block kinds, grouped (Inputs, Images, 3D, EDGE tools, Game, Flow), searchable. Drag one onto the paper, or double-click the paper to search |
+| The palette | Block kinds, grouped (Inputs, Images, 3D, one for each EDGE tool, Game, Flow, and the creator's own groups), searchable. Drag one onto the paper, or double-click the paper to search |
 | A block | A title, input ports on the left, output ports on the right, and its **result inside the block** (the owner's choice): an image, a model's picture, a material swatch, a line of text |
 | The settings panel | Slides out from the block (the owner): every setting of its function or API call, the provider, the prompt, the model, the size |
 | Iterating | A block runs again on its own as often as wanted. Each run is kept as a **take**; the block shows the chosen take, arrows go through the others, and the one picked flows on. Later blocks wait for a pick |
@@ -87,9 +87,9 @@ Where a tool has both, a block uses its core package (works the same in VS Code 
 | Images | Upscale | `image` | `image` | Remote, or local for a plain resize |
 | Images | Image to views | `image`, `text` (optional) | `views` | Remote: an image model asked for the views on one sheet, at first; a dedicated service later if one does it better (to try in F3) |
 | 3D | Image to 3D | `views` or `image` | `model` | Remote: Tripo first (its key is in the store; EDGEfab already uses it), others as providers |
-| EDGE tools | EDGEfab: Make a prop | `model` | `prop` | EDGE code: `fab_make` (real size, standing on its base, LODs, tangents) |
-| EDGE tools | EDGEfab: Game materials | `prop` | `prop`, `material` (list) | EDGE code: `fab_material` (the game's materials on the prop's parts, through EDGEmat's `mat_match`) |
-| EDGE tools | EDGEmat: New material | `text` or `image` | `material` | EDGE code: `mat_generate` (from words, through an image service) or `mat_from_image` (no service) |
+| EDGEfab | EDGEfab: Make a prop | `model` | `prop` | EDGE code: `fab_make` (real size, standing on its base, LODs, tangents) |
+| EDGEfab | EDGEfab: Game materials | `prop` | `prop`, `material` (list) | EDGE code: `fab_material` (the game's materials on the prop's parts, through EDGEmat's `mat_match`) |
+| EDGEmat | EDGEmat: New material | `text` or `image` | `material` | EDGE code: `mat_generate` (from words, through an image service) or `mat_from_image` (no service) |
 | Game | Add to project | `prop`, `project` | `gameobject` | EDGE code: `fab_add` |
 | Game | Shadow Box | `gameobject` | | Extension or local: EDGEfab's one-file client `shadowBox.ts`, the box in the running game through REDnode |
 | Flow | Pick | anything | the same | Local: stops the run until the creator picks a take. Several going on in parallel is not built yet |
@@ -131,6 +131,7 @@ The owner: an agent assembles the graph from the creator's description, over MCP
 | Tool | What it does | Asks first |
 |---|---|---|
 | `factory_blocks` | The block kinds: ports, types, settings (their schemas) | No |
+| `factory_block_create`, `factory_block_update` | Make a block from a description, and change one made so ([Blocks and groups](blocks.html)). Built in 0.3.0 | No: its script is asked about in EDGEfactory before it first runs |
 | `factory_read` | A pipeline: blocks, wires, settings, each block's state and takes | No |
 | `factory_edit` | Adds, moves, removes and connects blocks, and changes settings, in one batch | No: the canvas shows the change, and Ctrl+Z undoes it |
 | `factory_run` | Runs one block or the whole pipeline | Yes, when it calls a paid service |

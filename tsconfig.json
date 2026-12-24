@@ -22,6 +22,7 @@
   "exclude": [
     "src/webview/canvas.ts",
     "src/webview/panel.ts",
+    "src/webview/properties.ts",
     "src/webview/dom.ts"
   ]
 }

@@ -5,6 +5,7 @@ import * as http from "node:http";
 import * as os from "node:os";
 import * as path from "node:path";
 import { PNG } from "pngjs";
+import { BLOCK_KINDS, blockKind, setKinds } from "../src/core/blocks";
 import { Op, applyOps } from "../src/core/ops";
 import { Pipeline, newPipeline, parsePipeline, serializePipeline } from "../src/core/pipeline";
 import { World, evaluate } from "../src/core/state";
@@ -38,7 +39,7 @@ function bench(ops: Op[], workers: Record<string, Partial<Worker>> = {}) {
   };
   const ran: string[] = [];
   const asked: number[] = [];
-  const box = { yes: true, key: "k" as string | undefined, atOnce: 2 };
+  const box = { yes: true, key: "k" as string | undefined, atOnce: 2, allow: true };
   const stand = (kind: string): Worker => ({
     async run(w) {
       ran.push(kind);
@@ -52,7 +53,7 @@ function bench(ops: Op[], workers: Record<string, Partial<Worker>> = {}) {
     runner.pipelineChanged();
   };
   const runner: Runner = new Runner({
-    pipeline: () => p, world, store, workers: { "text-to-image": stand("text-to-image"), upscale: stand("upscale") },
+    pipeline: () => p, world, store, worker: (kind) => (kind in workers || ["text-to-image", "upscale"].includes(kind) ? stand(kind) : undefined), allow: async () => box.allow,
     agree: async (c) => {
       asked.push(c.reduce((n, x) => n + x.estimate.usd, 0));
       return box.yes;
@@ -292,4 +293,29 @@ test("text to image: each picture a call, kept as it comes, with its cost; and O
   await until(() => !t.runner.busy);
   assert.match(t.runner.see().get("b2")!.failure!, /refused the key/);
   assert.doesNotMatch(t.runner.see().get("b2")!.failure!, /sk-/);
+});
+
+test("an own block gives text on, is asked about before the cost, and a new version puts it out of date", async () => {
+  const own = { ...blockKind("upscale")!, kind: "own-names", inputs: [], outputs: [{ id: "names", title: "Names", type: "text" as const }], settings: { type: "object" as const, properties: {} }, own: true, version: "1" };
+  setKinds([...BLOCK_KINDS, own]);
+  try {
+    const t = bench([add("b1", "own-names"), add("b2", "text-to-image"), wire("b1", "names", "b2", "prompt")], {
+      "own-names": { run: async (w) => void (await w.keep({ outputs: { names: { type: "text", text: "Max" } } })) },
+      "text-to-image": { run: async (w) => {
+        assert.equal(w.inputs.prompt[0].text, "Max");
+        await w.keep({ outputs: { image: { type: "image", bytes: png(), ending: "png" } } });
+      } },
+    });
+    t.box.allow = false;
+    await t.runner.start("all");
+    assert.deepEqual([t.status("b1"), t.asked], ["idle", []]);
+    t.box.allow = true;
+    await t.runner.start("all");
+    await until(() => t.status("b2") === "done");
+    setKinds([...BLOCK_KINDS, { ...own, version: "2" }]);
+    t.runner.pipelineChanged();
+    assert.deepEqual([t.status("b1"), t.status("b2")], ["stale", "stale"]);
+  } finally {
+    setKinds(BLOCK_KINDS);
+  }
 });

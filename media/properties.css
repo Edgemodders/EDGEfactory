@@ -1,0 +1,30 @@
+/* A block's properties tab. Colours come from the editor's theme, the accents from buttons.css. */
+:root { --line: var(--vscode-editorWidget-border, var(--vscode-panel-border, #808080)); --dim: var(--vscode-descriptionForeground); }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; padding: 20px 24px; height: 100vh; min-height: 560px; display: flex; flex-direction: column; color: var(--vscode-foreground); background: var(--vscode-editor-background); font: 13px/1.45 var(--vscode-font-family); }
+:where(button) { font: inherit; color: inherit; background: transparent; border: 1px solid var(--line); padding: 3px 10px; cursor: pointer; }
+button:not(:focus-visible) { clip-path: polygon(0 0, calc(100% - 7px) 0, 100% 7px, 100% 100%, 0 100%); }
+input, textarea, select { font: inherit; width: 100%; padding: 5px 7px; color: var(--vscode-input-foreground); background: var(--vscode-input-background); border: 1px solid var(--vscode-input-border, var(--line)); }
+input:focus, textarea:focus { outline: 1px solid var(--edge-focus); outline-offset: -1px; }
+.about { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 20px; max-width: 900px; justify-items: start; }
+.field { width: 100%; }
+.field:nth-child(3) { grid-column: 1 / -1; }
+.field label { display: block; margin-bottom: 4px; }
+.field textarea { resize: vertical; }
+.hint { margin: 4px 0 0; color: var(--dim); font-size: 12px; }
+h2 { margin: 22px 0 0; font-size: 15px; font-weight: 600; }
+.tools { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 12px 0 8px; }
+.state { margin-left: auto; color: var(--dim); font-size: 12px; }
+.state.wrong { color: var(--vscode-errorForeground); }
+.page { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+#text { height: 100%; resize: none; font-family: var(--vscode-editor-font-family); font-size: var(--vscode-editor-font-size); line-height: 1.5; padding: 10px 12px; }
+#preview { min-width: 0; overflow: auto; padding: 2px 16px 12px; border: 1px solid var(--line); line-height: 1.55; overflow-wrap: anywhere; user-select: text; }
+#preview h1, #preview h2, #preview h3 { margin: 16px 0 6px; line-height: 1.25; }
+#preview h1 { font-size: 20px; } #preview h2 { font-size: 16px; } #preview h3 { font-size: 14px; }
+#preview a { color: var(--vscode-textLink-foreground); }
+#preview code { font-family: var(--vscode-editor-font-family); background: var(--vscode-textCodeBlock-background); padding: 1px 4px; }
+#preview pre { padding: 10px; overflow-x: auto; background: var(--vscode-textCodeBlock-background); } #preview pre code { padding: 0; background: none; }
+#preview table { border-collapse: collapse; } #preview th, #preview td { border: 1px solid var(--line); padding: 4px 8px; text-align: left; }
+#preview blockquote { margin: 8px 0; padding-left: 12px; border-left: 2px solid var(--edge-accent); color: var(--dim); }
+@media (max-width: 640px) { body { height: auto; } .about, .page { grid-template-columns: 1fr; } #text { height: 260px; } }

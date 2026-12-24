@@ -2,16 +2,28 @@
 // Blocks, and their commands. What a pipeline is lives in src/core, with no VS Code in it.
 import * as vscode from "vscode";
 import { openPage } from "./browser";
+import { Catalogue } from "./catalogue";
 import { BlockKind } from "./core/blocks";
 import { CANVAS_VIEW_TYPE, CanvasProvider } from "./editor";
 import { clearKey } from "./keys";
 import { DOCS_URL } from "./links";
-import { BlocksView, PipelinesView, createPipeline, doubleClick, expandAll } from "./views";
+import { connectAssistant, installServer, registerWithEditor } from "./mcp";
+import { showProperties } from "./properties";
+import { BlocksView, PipelinesView, Row, createPipeline, doubleClick, expandAll } from "./views";
 
 export function activate(context: vscode.ExtensionContext): void {
+  const catalogue = new Catalogue();
+  const out = vscode.window.createOutputChannel("EDGEfactory");
+  const log = (line: string) => out.appendLine(line);
   const pipelines = new PipelinesView(context);
-  const canvas = new CanvasProvider(context, (file) => void pipelines.remember(file));
-  const blocks = vscode.window.createTreeView("edgefactory.blocks", { treeDataProvider: new BlocksView(), showCollapseAll: true });
+  const canvas = new CanvasProvider(context, catalogue, (file) => void pipelines.remember(file));
+  const rows = new BlocksView(catalogue);
+  const blocks = vscode.window.createTreeView<Row>("edgefactory.blocks", { treeDataProvider: rows, dragAndDropController: rows, showCollapseAll: true, canSelectMany: true });
+  const tellProblems = () => {
+    blocks.message = catalogue.files.problems.length ? `Not read: ${catalogue.files.problems.join(". ")}` : undefined;
+  };
+  tellProblems();
+  installServer(context.extensionPath, log);
   const command = (id: string, run: (...args: any[]) => unknown) => vscode.commands.registerCommand(id, run);
   /** The file a command is for: the row it was pressed on, or the tab in front. */
   const target = (uri?: vscode.Uri) => {
@@ -23,6 +35,10 @@ export function activate(context: vscode.ExtensionContext): void {
     return file && vscode.commands.executeCommand("vscode.openWith", file, editor);
   };
   context.subscriptions.push(
+    catalogue,
+    out,
+    catalogue.onDidChange(tellProblems),
+    ...registerWithEditor(context.extension.packageJSON.version, log),
     pipelines,
     vscode.window.registerCustomEditorProvider(CANVAS_VIEW_TYPE, canvas, { supportsMultipleEditorsPerDocument: true }),
     vscode.window.registerTreeDataProvider("edgefactory.pipelines", pipelines),
@@ -31,7 +47,15 @@ export function activate(context: vscode.ExtensionContext): void {
     command("edgefactory.forgetPipeline", (uri?: vscode.Uri) => uri && pipelines.forget(uri)),
     command("edgefactory.addBlock", (kind?: BlockKind) => kind && canvas.addBlock(kind.kind)),
     command("edgefactory.blockClicked", doubleClick((kind) => canvas.addBlock(kind.kind))),
-    command("edgefactory.expandBlocks", () => expandAll(blocks)),
+    command("edgefactory.expandBlocks", () => expandAll(blocks, catalogue)),
+    command("edgefactory.newGroup", () => catalogue.newGroup()),
+    command("edgefactory.showGroups", () => catalogue.showGroups()),
+    command("edgefactory.renameGroup", (group?: Row) => typeof group === "string" && catalogue.rename(group)),
+    command("edgefactory.removeGroup", (group?: Row) => typeof group === "string" && catalogue.remove(group)),
+    command("edgefactory.hideGroup", (group?: Row) => typeof group === "string" && catalogue.hide(group)),
+    command("edgefactory.blockProperties", (kind?: BlockKind) => kind && showProperties(context, catalogue, kind)),
+    command("edgefactory.deleteBlock", (kind?: BlockKind) => kind && catalogue.delete(kind)),
+    command("edgefactory.connectAssistant", () => connectAssistant(context, out)),
     command("edgefactory.openAsText", (uri?: vscode.Uri) => openWith(uri, "default")),
     command("edgefactory.openAsCanvas", (uri?: vscode.Uri) => openWith(uri, CANVAS_VIEW_TYPE)),
     command("edgefactory.clearKey", () => clearKey(context)),

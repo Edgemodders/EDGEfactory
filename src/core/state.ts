@@ -68,13 +68,13 @@ export type Status = "idle" | "waiting" | "running" | "pick" | "done" | "stale" 
 /** The kinds with nothing to run: they have what they were given at once. */
 export const isInput = (kind: string): boolean => {
   const k = blockKind(kind);
-  return !!k?.works && !k.inputs.length;
+  return !!k?.works && !!k.shows;
 };
 export const isPick = (kind: string): boolean => kind === "pick";
 /** The kinds that make takes. */
 export const makesTakes = (kind: string): boolean => {
   const k = blockKind(kind);
-  return !!k && k.inputs.length > 0 && !isPick(kind);
+  return !!k && k.runner !== "none" && !k.shows && !isPick(kind);
 };
 
 /** Every block's state. */
@@ -135,7 +135,7 @@ export function evaluate(p: Pipeline, world: World): Map<string, BlockState> {
     }
 
     const settings = Object.entries(kind.settings.properties).filter(([, s]) => !s.runOnly).map(([k]) => [k, settingValue(kind.settings, b.settings, k)]);
-    const key = world.hash(JSON.stringify([b.kind, settings, sources.map(({ port, from }) => [port.id, from.map(({ w, s }) => [w.from.port, s.identity === "none" ? `none:${s.key}` : s.identity])])]));
+    const key = world.hash(JSON.stringify([b.kind, ...(kind.version ? [kind.version] : []), settings, sources.map(({ port, from }) => [port.id, from.map(({ w, s }) => [w.from.port, s.identity === "none" ? `none:${s.key}` : s.identity])])]));
     const takes = world.takes(b.id).filter((t) => t.kind === b.kind);
     const picked = b.take ? takes.find((t) => t.id === b.take) : undefined;
     const take = picked ?? takes[takes.length - 1];

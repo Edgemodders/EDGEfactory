@@ -2,10 +2,13 @@
 // profile and the REDnode HUD theme, and lays out the owner's example with the mouse and the keyboard: a
 // pipeline is made, blocks are dropped and wired, a wire that does not fit is refused, a setting is typed,
 // blocks are moved, removed and brought back, and the file is saved, closed and opened again. Then a second
-// pipeline is run, with a stand-in for the image service (no key, no cost, nothing leaves this PC). Never the
-// installed VS Code. From EDGEfx's tools/smoke/smoke.mjs.
+// pipeline is run, with a stand-in for the image service (no key, no cost, nothing leaves this PC). The
+// second part, `blocks`, makes a group, drags a block into it, hides one, writes a block's page, and has an
+// assistant make a block over MCP, which is then allowed and run. Never the installed VS Code, and never this
+// user's own blocks. From EDGEfx's tools/smoke/smoke.mjs.
 //
-//   npm run package && npm run smoke
+//   npm run package && npm run smoke              both parts
+//   node tools/smoke/smoke.mjs blocks             one of them (canvas, blocks), each under a minute
 //
 // Environment: EFT_CODE (a Code.exe that is not the one in use; default the newest build in .vscode-test/
 // here or in the EDGEdeck repo beside this one). Everything it writes is in .vscode-test/smoke
@@ -27,6 +30,8 @@ if (!CODE) throw new Error('No VS Code of its own to run: set EFT_CODE to a Code
 const vsix = path.join(repo, `${pkg.name}-${pkg.version}.vsix`);
 if (!fs.existsSync(vsix)) throw new Error(`${path.basename(vsix)} is missing: run npm run package first.`);
 
+const PART = process.argv[2];
+if (!['canvas', 'blocks'].includes(PART)) throw new Error('Which part: canvas or blocks? npm run smoke runs both.');
 const T = path.join(repo, '.vscode-test', 'smoke');
 fs.rmSync(T, { recursive: true, force: true });
 const work = path.join(T, 'work');
@@ -36,7 +41,7 @@ fs.writeFileSync(path.join(T, 'ud', 'User', 'settings.json'), JSON.stringify({
   'security.workspace.trust.enabled': false, 'workbench.startupEditor': 'none', 'telemetry.telemetryLevel': 'off', 'update.mode': 'none',
   'window.dialogStyle': 'custom', 'files.simpleDialog.enable': true, 'extensions.autoUpdate': false, 'extensions.autoCheckUpdates': false,
   'chat.disableAIFeatures': true, 'workbench.secondarySideBar.defaultVisibility': 'hidden', 'git.enabled': false, 'workbench.tips.enabled': false,
-  'window.commandCenter': false, 'workbench.layoutControl.enabled': false, 'workbench.colorTheme': 'REDnode HUD',
+  'window.commandCenter': false, 'window.menuStyle': 'custom', 'workbench.layoutControl.enabled': false, 'workbench.colorTheme': 'REDnode HUD',
 }));
 const log = (...a) => console.log('[smoke]', ...a);
 let failed = 0;
@@ -56,6 +61,8 @@ const standIn = http.createServer((req, res) => {
   });
 });
 await new Promise((r) => standIn.listen(0, '127.0.0.1', r));
+// The blocks folder and the MCP server's fixed place are under it: not this user's.
+env.LOCALAPPDATA = path.join(T, 'local');
 env.EDGEFACTORY_IMAGES = `http://127.0.0.1:${standIn.address().port}`;
 const dirs = ['--user-data-dir', path.join(T, 'ud'), '--extensions-dir', path.join(T, 'ex')];
 
@@ -109,13 +116,23 @@ async function connect(url, heard) {
 const targets = () => fetch(`http://127.0.0.1:${PORT}/json`).then((r) => r.json()).catch(() => []);
 const until = async (ask, tries = 40, every = 250) => { for (let i = 0; i < tries; i++) { const v = await Promise.resolve(ask()).catch(() => null); if (v) return v; await wait(every); } return null; };
 
+// A step that waits for an answer that does not come must not leave the window open: the parts take under a
+// minute each. The exit puts the link handler back.
+setTimeout(async () => {
+  check(false, `it did not end in 100 s`);
+  code.kill();
+  await wait(1500);
+  process.exit(1);
+}, 100_000).unref();
+
 let win;
+let dragged;
 let page;
 const errors = [];
 try {
   const target = await until(async () => (await targets()).find((t) => t.type === 'page' && /workbench/.test(t.url)), 120);
   if (!target) throw new Error('VS Code did not open a window in 30 s');
-  win = await connect(target.webSocketDebuggerUrl);
+  win = await connect(target.webSocketDebuggerUrl, (m) => { if (m.method === 'Input.dragIntercepted') dragged = m.params.data; });
   await win.send('Emulation.setDeviceMetricsOverride', { width: 1600, height: 950, deviceScaleFactor: 1, mobile: false });
 
   const mouse = (type, x, y, more = {}) => win.send('Input.dispatchMouseEvent', { type, x, y, button: type === 'mouseMoved' && !more.buttons ? 'none' : 'left', clickCount: type === 'mouseMoved' ? 0 : 1, ...more });
@@ -140,7 +157,7 @@ try {
   };
 
   /** Finds the canvas's page, and gives its document as `d` to what is asked of it. */
-  const openPage = async () => {
+  const openPage = async (has = 'paper') => {
     page?.socket.close();
     page = undefined;
     page = await until(async () => {
@@ -149,7 +166,7 @@ try {
           if (m.method === 'Runtime.exceptionThrown') errors.push(m.params.exceptionDetails.exception?.description ?? m.params.exceptionDetails.text);
           if (m.method === 'Log.entryAdded' && m.params.entry.level === 'error') errors.push(m.params.entry.text);
         });
-        if (await c.run("!!document.getElementById('active-frame')?.contentDocument?.getElementById('paper')")) { await c.send('Runtime.enable'); await c.send('Log.enable'); return c; }
+        if (await c.run("!!document.getElementById('active-frame')?.contentDocument?.getElementById('" + has + "')")) { await c.send('Runtime.enable'); await c.send('Log.enable'); return c; }
         c.socket.close();
       }
       return null;
@@ -170,6 +187,13 @@ try {
   const count = (s) => ask(`d.querySelectorAll(${JSON.stringify(s)}).length`);
   const file = path.join(work, 'crate.factory.json');
   const saved = () => JSON.parse(fs.readFileSync(file, 'utf8'));
+  const ends = (s) => { const [b, p] = s.split('.'); return { block: b, port: p }; };
+  const inBar = (words) => `[...d.querySelectorAll('#bar button')].find((b) => b.innerText === '${words}')`;
+  const pressIn = async (find) => click(...Object.values(await at(find)));
+  const state = (id) => ask(`${block(id, '.made')}?.dataset.status`);
+  const dialog = () => win.run("document.querySelector('.monaco-dialog-box')?.innerText ?? ''");
+  const answer = (words) => press(`[...document.querySelectorAll('.monaco-dialog-box .monaco-button')].find((b) => b.innerText === '${words}')`);
+  const goes = async (words) => { await until(dialog); const said = await dialog(); await answer(words); await until(async () => !(await dialog())); return said; };
   const dirty = () => win.run("!!document.querySelector('.tab.active.dirty')");
 
   check(await press("[...document.querySelectorAll('.activitybar .action-label')].find((x) => /^EDGEfactory/.test(x.getAttribute('aria-label') ?? ''))"), 'the activity bar has the EDGEfactory icon');
@@ -186,9 +210,10 @@ try {
   await press(collapse);
   await wait(800);
   if (/Text/.test(await blockRows())) { log('note', 'the first press on Collapse All did nothing; pressed again'); await press(collapse); }
-  check(await until(async () => (await blockRows()) === 'Inputs, Images, 3D, EDGE tools, Game, Flow'), `Collapse All leaves the groups: ${await blockRows()}`);
+  check(await until(async () => (await blockRows()) === 'Inputs, Images, 3D, EDGEfab, EDGEmat, Game, Flow'), `Collapse All leaves the groups: ${await blockRows()}`);
   await press(`${pane}.querySelector('.action-label[aria-label^="Expand All"]')`);
   check(await until(async () => /^Inputs, Text, .*Image to 3D/.test(await blockRows())), 'Expand All opens every group');
+  if (PART === 'canvas') {
   check(await press("[...document.querySelectorAll('.sidebar .monaco-button')].find((b) => /New Pipeline/.test(b.innerText))"), 'New Pipeline...');
   await until(() => win.run("!!document.activeElement?.closest('.quick-input-widget')"));
   await win.run('document.activeElement.select()');
@@ -298,7 +323,7 @@ try {
   const over = await boxOf(row);
   if (over) await mouse('mouseMoved', over.x, over.y);
   await wait(300);
-  await press(`${row}?.querySelector('.action-label')`);
+  await press(`${row}?.querySelector('.action-label[aria-label^="Add to the Canvas"]')`);
   check(await until(async () => (await count('.block')) === 11), 'the + on a row of the Blocks view adds it');
   await key('z', 2, page);
   await until(async () => (await count('.block')) === 10);
@@ -336,7 +361,6 @@ try {
   // Running: words to two pictures, a pick, a larger one; beside them a picture from this PC made larger.
   await key('w', 2);
   await until(() => win.run("!document.querySelector('.tab')"));
-  const ends = (s) => { const [b, p] = s.split('.'); return { block: b, port: p }; };
   fs.writeFileSync(path.join(work, 'mine.png'), picture(64, 5));
   fs.writeFileSync(path.join(work, 'run.factory.json'), JSON.stringify({
     format: 1, name: 'run',
@@ -344,13 +368,7 @@ try {
     wires: [['b1.text', 'b2.prompt'], ['b2.image', 'b3.in'], ['b3.out', 'b4.image'], ['b5.image', 'b6.image']].map(([a, b]) => ({ from: ends(a), to: ends(b) })),
   }));
   check(await press(`[...document.querySelectorAll('.sidebar .monaco-list-row')].find((e) => e.querySelector('.label-name')?.innerText === 'run')`) && await openPage(), 'a pipeline to run opens');
-  const inBar = (words) => `[...d.querySelectorAll('#bar button')].find((b) => b.innerText === '${words}')`;
-  const pressIn = async (find) => click(...Object.values(await at(find)));
   const wide = (id, s = 'img') => ask(`(() => { const i = ${block(id, s)}; return i?.complete ? i.naturalWidth : 0; })()`);
-  const state = (id) => ask(`${block(id, '.made')}?.dataset.status`);
-  const dialog = () => win.run("document.querySelector('.monaco-dialog-box')?.innerText ?? ''");
-  const answer = (words) => press(`[...document.querySelectorAll('.monaco-dialog-box .monaco-button')].find((b) => b.innerText === '${words}')`);
-  const goes = async (words) => { await until(dialog); const said = await dialog(); await answer(words); await until(async () => !(await dialog())); return said; };
   check(await until(async () => (await wide('b5')) === 64), 'an Image file block shows its picture');
   await pressIn(inBar('Run All'));
   await until(dialog);
@@ -424,6 +442,106 @@ try {
   await key('Enter');
   check(await until(() => win.run(`${names}.includes('far') && ${names}.includes('crate')`)), 'a pipeline made outside the open folder is in the Pipelines view too');
   await shoot('outside.png');
+  }
+  if (PART === 'blocks') {
+  // The person's own groups.
+  const rowOf = (name) => `[...${pane}.querySelectorAll('.monaco-list-row')].find((e) => e.querySelector('.label-name')?.innerText === '${name}')`;
+  const hover = async (find) => { const p = await until(() => boxOf(find)); if (p) await mouse('mouseMoved', p.x, p.y); await wait(300); };
+  const inHeader = async (label) => { await hover(`${pane}.querySelector('.pane-header')`); return press(`${pane}.querySelector('.pane-header .action-label[aria-label*="${label}"]')`); };
+  const quick = "document.querySelector('.quick-input-widget:not([style*=\"display: none\"])')";
+  await inHeader('New Group');
+  await until(() => win.run("!!document.activeElement?.closest('.quick-input-widget')"));
+  await win.send('Input.insertText', { text: 'images' });
+  await wait(300);
+  check(/already/.test(await win.run(`${quick}?.innerText ?? ''`)), 'New Group... refuses a name that is there');
+  await win.run('document.activeElement.select()');
+  await win.send('Input.insertText', { text: 'Crates' });
+  await wait(300);
+  await key('Enter');
+  check(await until(async () => /^Crates, Inputs/.test(await blockRows())), 'and makes a group, on top of the list');
+  await shoot('group.png');
+  const [from, to] = [await boxOf(rowOf('Image file')), await boxOf(rowOf('Crates'))];
+  await win.send('Input.setInterceptDrags', { enabled: true });
+  dragged = undefined;
+  await drag(from, { x: from.x + 5, y: from.y - 15 });
+  const data = await until(() => dragged);
+  for (const type of ['dragEnter', 'dragOver', 'dragOver', 'drop']) { await win.send('Input.dispatchDragEvent', { type, ...to, data }); await wait(150); }
+  await drop(to);
+  await win.send('Input.setInterceptDrags', { enabled: false });
+  check(await until(async () => /^Crates, Image file, Inputs, Text, /.test(await blockRows())), `a block is dragged into it: ${(await blockRows()).slice(0, 60)}`);
+  await inHeader('More Actions');
+  const menuItem = (words) => `[document, ...[...document.querySelectorAll('.shadow-root-host')].map((h) => h.shadowRoot)].flatMap((r) => [...(r?.querySelectorAll('.monaco-menu .action-label') ?? [])]).find((e) => e.innerText.startsWith('${words}'))`;
+  await until(() => boxOf(menuItem('Show Groups')));
+  check(!!(await boxOf(menuItem('Connect an Assistant'))), 'the ... menu has Show Groups... and Connect an Assistant (MCP)...');
+  await shoot('menu.png');
+  await press(menuItem('Show Groups'));
+  const entry = (name) => `[...document.querySelectorAll('.quick-input-widget .monaco-list-row')].find((e) => e.innerText.trim().startsWith('${name}'))`;
+  await press(entry('Game'));
+  check(await until(async () => !/, Game,/.test(await blockRows())), 'a tick taken off hides the group at once');
+  await shoot('checklist.png');
+  await key('Escape');
+
+  // A block's properties.
+  await hover(rowOf('Upscale'));
+  await shoot('hover.png');
+  check(await press(`${rowOf('Upscale')}?.querySelector('.action-label[aria-label^="Properties"]')`) && await openPage('preview'), 'the gear on a row opens the block\'s properties');
+  await until(() => ask(`${q('#name')}.value === 'Upscale'`));
+  const fill = async (s, words) => { await pressIn(q(s)); await ask(`${q(s)}.select()`); await win.send('Input.insertText', { text: words }); };
+  await fill('#name', 'Make larger');
+  await fill('#text', '# Make larger\n\nTurns a **small** picture into a large one.\n\n<script>window.bad = 1</script><img src=x onerror="window.bad = 1">\n\n| Setting | What it does |\n|---|---|\n| Factor | How many times larger |\n');
+  check(await until(() => ask(`${q('#preview strong')}?.innerText === 'small' && !!${q('#preview td')} && !d.querySelector('#preview script, #preview img') && !d.defaultView.bad`)), 'the page\'s preview follows the typing, and runs nothing in it');
+  await ask(`(() => { const t = ${q('#text')}; const i = t.value.indexOf('large one'); t.setSelectionRange(i, i + 5); })()`);
+  await pressIn("[...d.querySelectorAll('.tools button')].find((b) => b.innerText === 'B')");
+  check(await until(() => ask(`/\\*\\*large\\*\\* one/.test(${q('#text')}.value) && d.querySelectorAll('#preview strong').length === 2`)), 'the B button makes the chosen words bold');
+  check(await until(async () => /Make larger/.test(await blockRows())), 'the new name shows in the list');
+  await ask(`(() => { const g = ${q('#category')}; g.value = 'Crates'; g.dispatchEvent(new Event('change')); })()`);
+  check(await until(async () => /^Crates, Image file, Make larger, /.test(await blockRows())), 'another category moves it');
+  await wait(500);
+  await shoot('properties.png');
+  await key('w', 2);
+  await until(() => win.run("!document.querySelector('.tab')"));
+
+  // An assistant makes a block, over MCP, with the server the extension put in its place.
+  const serverAt = path.join(env.LOCALAPPDATA, 'EDGEfactory', 'server', 'edgefactory-mcp.cjs');
+  const tell = (name, args) => new Promise((ok, no) => {
+    const child = spawn(process.execPath, [serverAt], { env, stdio: ['pipe', 'pipe', 'ignore'] });
+    let text = '';
+    child.stdout.on('data', (d) => { for (const l of (text += d).split('\n').slice(0, -1)) { const m = JSON.parse(l); if (m.id === 2) { child.kill(); (m.result?.isError ? no : ok)(m.result?.isError ? new Error(m.result.content[0].text) : JSON.parse(m.result.content[0].text)); } } });
+    for (const m of [{ id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'smoke', version: '1' } } }, { method: 'notifications/initialized' }, { id: 2, method: 'tools/call', params: { name, arguments: args } }]) child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', ...m })}\n`);
+  });
+  const script = (word) => `export default async ({ inputs }) => ({ names: "${word} " + inputs.about.text });`;
+  const { kind } = await tell('factory_block_create', { title: 'Name ideas', description: 'Names for a prop, from a few words about it.', group: 'Words', inputs: [{ id: 'about', title: 'About', accepts: ['text'] }], outputs: [{ id: 'names', title: 'Names', type: 'text' }], code: script('The First'), page: '# Name ideas\n\nGives a name.' });
+  check(await until(async () => /Words, Name ideas/.test(await blockRows())), 'a block an assistant makes over MCP shows in the list by itself, in its new group');
+  fs.writeFileSync(path.join(work, 'own.factory.json'), JSON.stringify({ format: 1, name: 'own', blocks: [{ id: 'b1', kind: 'text', x: 0, y: 0, settings: { text: 'crate' } }, { id: 'b2', kind, x: 320, y: 0, settings: {} }], wires: [{ from: ends('b1.text'), to: ends('b2.about') }] }));
+  await press(`[...document.querySelectorAll('.sidebar .monaco-list-row')].find((e) => e.querySelector('.label-name')?.innerText === 'own')`);
+  check(await openPage() && await until(async () => (await count('.block.wrong')) === 0 && (await count('.block')) === 2), 'a pipeline with it opens');
+  const heads = await ask("[...d.querySelectorAll('#palette h3, #palette h2, #palette .group')].map((e) => e.innerText).join(', ')");
+  log('note', `the canvas's own list: ${heads.replaceAll('\n', ' ').slice(0, 200)}`);
+  await pressIn(inBar('Run All'));
+  await until(dialog);
+  await shoot('allow.png');
+  await goes('Read the Script');
+  check(await until(() => win.run("/run\\.mjs/.test(document.querySelector('.tab.active')?.innerText ?? '') && /The First/.test(document.querySelector('.editor-instance .view-lines')?.innerText.replaceAll('\u00a0', ' ') ?? '')")), 'Read the Script opens it, and nothing runs');
+  await key('w', 2);
+  await openPage();
+  check((await state('b2')) === 'idle', 'the block has not run');
+  await pressIn(inBar('Run All'));
+  const first2 = await goes('Allow and Run');
+  check(/Name ideas/.test(first2), `a script asks before its first run: ${first2.split('\n')[0]}`);
+  const saysNow = () => ask(`${block('b2', '.made')}?.innerText ?? ''`);
+  check(await until(async () => (await state('b2')) === 'done' && /The First crate/.test(await saysNow())), 'and its words show in the block');
+  await shoot('own.png');
+  await pressIn(block('b2', '.go'));
+  check(await until(async () => /2 of 2/.test(await ask(`${block('b2')}.innerText`))) && !(await dialog()), 'the same script is not asked about again');
+  await tell('factory_block_update', { kind, code: script('The Second') });
+  check(await until(async () => (await state('b2')) === 'stale'), 'a block changed over MCP is out of date');
+  await pressIn(inBar('Run All'));
+  await goes('Allow and Run');
+  check(await until(async () => /The Second crate/.test(await saysNow())), 'and its new script is asked about, then runs');
+  await double(...Object.values(await at(block('b2', '.title'))));
+  await pressIn("[...d.querySelectorAll('#panel button')].find((b) => b.innerText === 'Guide')");
+  check(await openPage('preview') && await until(() => ask(`/Gives a name/.test(${q('#preview')}.innerText)`)), 'Guide in its settings opens its page');
+  }
   // The page of VS Code's own webview logs some of its own; only what names our script counts.
   check(!errors.length, `no errors on the page${errors.length ? `: ${errors.join(' | ')}` : ''}`);
   await Promise.race([win.send('Browser.close'), wait(1000)]);

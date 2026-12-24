@@ -11,6 +11,8 @@ export interface PanelHost {
   set(id: string, key: string, value: unknown): void;
   browse(id: string, key: string): void;
   closed(): void;
+  /** Opens the block kind's page. */
+  guide(kind: string): void;
 }
 
 interface Field {
@@ -25,6 +27,8 @@ interface Field {
 export class Panel {
   readonly element = el("aside", "");
   private block: Block | undefined;
+  /** The kind the fields were drawn from; another one, or a changed one, draws them again. */
+  private kind: BlockKind | undefined;
   private fields: Field[] = [];
   private problems = el("div", "problems");
   private about = el("div", "made-how");
@@ -41,8 +45,8 @@ export class Panel {
 
   /** Shows a block's settings, or what changed in the block shown; none closes the panel. */
   show(block: Block | undefined, problems: readonly Problem[] = [], about: readonly string[] = []): void {
-    const same = !!block && this.block?.id === block.id && this.block.kind === block.kind;
-    if (!same) this.flush();
+    const same = !!block && this.block?.id === block.id && this.kind === blockKind(block.kind);
+    if (!same && blockKind(this.block?.kind ?? "")) this.flush();
     const before = this.block;
     this.block = block;
     this.element.classList.toggle("open", !!block);
@@ -69,12 +73,14 @@ export class Panel {
 
   private build(block: Block, kind: BlockKind | undefined): void {
     this.fields = [];
+    this.kind = kind;
     const close = button("×", "Close the settings (Esc)", () => this.show(undefined), "icon");
     const head = el("header", "", el("h2", "", kind?.title ?? block.kind), close);
     this.problems = el("div", "problems");
     const parts: Node[] = [head, this.problems];
     if (kind) {
       parts.push(el("p", "about", kind.description), el("p", "runner", `${RUNNER_NAMES[kind.runner]}.`));
+      if (kind.guide) parts.push(button("Guide", "Read this block's page", () => this.host.guide(kind.kind)));
       const entries = Object.entries(kind.settings.properties);
       if (!entries.length) parts.push(el("p", "about", "This block has no settings."));
       for (const [key, schema] of entries) parts.push(this.field(block, key, schema));

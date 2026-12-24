@@ -47,10 +47,18 @@ export interface BlockKind {
   works?: boolean;
   /** The setting shown inside the block, for a kind whose result is what the creator typed or chose. */
   shows?: string;
+  /** Made by the person or their assistant (own.ts), not EDGEfactory's. */
+  own?: boolean;
+  /** Changes when what an own block does changes, so results made before are out of date. */
+  version?: string;
+  /** It has a page, its author's guide. */
+  guide?: boolean;
 }
 
 /** The palette's groups, in order. */
-export const GROUPS = ["Inputs", "Images", "3D", "EDGE tools", "Game", "Flow"];
+export const GROUPS = ["Inputs", "Images", "3D", "EDGEfab", "EDGEmat", "Game", "Flow"];
+/** Where a block of the person's own is until it is put in another group. */
+export const MY_BLOCKS = "My Blocks";
 
 const settings = (properties: Record<string, SettingSchema> = {}): SettingsSchema => ({ type: "object", properties });
 
@@ -63,6 +71,17 @@ const imageSize: SettingSchema = {
   enumTitles: ["Square (1024 x 1024)", "Wide (1536 x 1024)", "Tall (1024 x 1536)"], default: "1024x1024",
 };
 
+/** What every block that asks the image service for pictures can be set to. */
+export const PICTURE_SETTINGS: Record<string, SettingSchema> = {
+  size: imageSize,
+  quality: {
+    type: "string", title: "Quality", description: "Higher costs more and takes longer.", enum: ["low", "medium", "high", "xhigh", "max"],
+    enumTitles: ["Low", "Medium", "High", "Extra high", "Maximum"], default: "medium",
+  },
+  count: { type: "integer", title: "Pictures per run", minimum: 1, maximum: 4, default: 1, runOnly: true },
+};
+
+/** EDGEfactory's own kinds, as they ship. */
 export const BLOCK_KINDS: BlockKind[] = [
   {
     kind: "text", title: "Text", group: "Inputs", runner: "local", works: true, shows: "text",
@@ -100,15 +119,7 @@ export const BLOCK_KINDS: BlockKind[] = [
       { id: "references", title: "References", accepts: ["image"], list: true, optional: true },
     ],
     outputs: [{ id: "image", title: "Image", type: "image" }],
-    settings: settings({
-      provider: imageProvider,
-      size: imageSize,
-      quality: {
-        type: "string", title: "Quality", description: "Higher costs more and takes longer.", enum: ["low", "medium", "high", "xhigh", "max"],
-        enumTitles: ["Low", "Medium", "High", "Extra high", "Maximum"], default: "medium",
-      },
-      count: { type: "integer", title: "Pictures per run", minimum: 1, maximum: 4, default: 1, runOnly: true },
-    }),
+    settings: settings({ provider: imageProvider, ...PICTURE_SETTINGS }),
   },
   {
     kind: "edit-image", title: "Edit image", group: "Images", runner: "remote",
@@ -160,7 +171,7 @@ export const BLOCK_KINDS: BlockKind[] = [
     }),
   },
   {
-    kind: "edgefab-make-prop", title: "EDGEfab: Make a prop", group: "EDGE tools", runner: "edge",
+    kind: "edgefab-make-prop", title: "EDGEfab: Make a prop", group: "EDGEfab", runner: "edge",
     description: "Prepares a model for the game: real size, standing on its base, with levels of detail.",
     inputs: [{ id: "model", title: "Model", accepts: ["model"] }],
     outputs: [{ id: "prop", title: "Prop", type: "prop" }],
@@ -170,7 +181,7 @@ export const BLOCK_KINDS: BlockKind[] = [
     }),
   },
   {
-    kind: "edgefab-game-materials", title: "EDGEfab: Game materials", group: "EDGE tools", runner: "edge",
+    kind: "edgefab-game-materials", title: "EDGEfab: Game materials", group: "EDGEfab", runner: "edge",
     description: "Finds the game's own materials for the prop's parts, through EDGEmat.",
     inputs: [{ id: "prop", title: "Prop", accepts: ["prop"] }],
     outputs: [
@@ -180,7 +191,7 @@ export const BLOCK_KINDS: BlockKind[] = [
     settings: settings(),
   },
   {
-    kind: "edgemat-new-material", title: "EDGEmat: New material", group: "EDGE tools", runner: "edge",
+    kind: "edgemat-new-material", title: "EDGEmat: New material", group: "EDGEmat", runner: "edge",
     description: "Makes a new material from words (through an image service) or from a picture (on this PC).",
     inputs: [{ id: "source", title: "Text or image", accepts: ["text", "image"] }],
     outputs: [{ id: "material", title: "Material", type: "material" }],
@@ -233,14 +244,24 @@ export const BLOCK_KINDS: BlockKind[] = [
   },
 ];
 
-const byKind = new Map(BLOCK_KINDS.map((k) => [k.kind, k]));
+let now: readonly BlockKind[] = BLOCK_KINDS;
+let byKind = new Map(now.map((k) => [k.kind, k]));
+
+/** Every kind there is now: EDGEfactory's and the person's own. */
+export const allKinds = (): readonly BlockKind[] => now;
+
+/** Puts another list in place: the shipped kinds as the person renamed them, and their own (own.ts). */
+export function setKinds(kinds: readonly BlockKind[]): void {
+  now = kinds;
+  byKind = new Map(kinds.map((k) => [k.kind, k]));
+}
 
 export function blockKind(kind: string): BlockKind | undefined {
   return byKind.get(kind);
 }
 
 /** The kinds whose title, group or description hold every word of the search; titles that match come first. */
-export function findKinds(search: string, kinds: readonly BlockKind[] = BLOCK_KINDS): BlockKind[] {
+export function findKinds(search: string, kinds: readonly BlockKind[] = now): BlockKind[] {
   const words = search.toLowerCase().split(/\s+/).filter(Boolean);
   const inTitle = (k: BlockKind) => words.every((w) => k.title.toLowerCase().includes(w));
   const hits = kinds.filter((k) => {

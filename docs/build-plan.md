@@ -142,6 +142,18 @@ The hand test passes, `npm test` and the Check workflow pass, docs/testing.md ha
 
 Not checked against OpenAI's docs, taken from EDGEfab's working code: the multipart name `image[]` and the names of the token counts. The hand test's reference step is the first real call with a picture.
 
+## Blocks and groups, as built (EDGEfactory 0.3.0)
+
+Asked for by the owner on 2026-12-24, during F2's hand test: a group for each EDGE tool, groups of one's own filled by dragging, groups turned on and off, blocks made and changed over MCP, and a properties tab with a page for each block. How it is used: [Blocks and groups](blocks.html).
+
+| Part | As built |
+|---|---|
+| Where | `src/core/groups.ts` (the groups), `src/core/own.ts` (a block's definition and its checks), `src/blocks/files.ts` (the folder, used by the extension and the server), `src/catalogue.ts` (watches it in VS Code), `src/properties.ts`, `src/mcp-server.ts` (one file in the extension, not an npm package), `src/mcp.ts` (Connect an Assistant, from EDGEfx's) |
+| Turning groups on and off | A checklist opened from the **...** menu. VS Code cannot put a checkmark, or a name made while it runs, in an extension's own menu item (checked in the source of 1.151) |
+| An own block | A definition as data, and a prompt or a script. Its behaviour's hash is part of a take's key, so a change puts results out of date; a new name does not |
+| A script | A process of its own (`src/run/script.ts`), with no key or token in its environment. **It is not a sandbox**: it has the person's rights, so each exact text is allowed once, in a modal question, and the text that was allowed is what runs. The server only parses it |
+| EDGEfactory's own blocks | Name, description, page and group can be changed on this PC, never what they do |
+
 ## Later phases: what each builds on
 
 | Phase | Builds on | First steps |
@@ -149,7 +161,7 @@ Not checked against OpenAI's docs, taken from EDGEfab's working code: the multip
 | F2 Running | F1's core and catalogue | Built: "F2, as built" above |
 | F3 Images to a model | F2's runner and takes | Edit, Upscale, Image to views (try an image model asked for a sheet first), Image to 3D with Tripo (EDGEfab already calls it: read how, don't duplicate its terms handling), each take's licence record |
 | F4 Into the game | F3's model | `@edgemodders/edgefab-core` and `@edgemodders/edgemat-core` as dependencies (check they are published; if not, a `request` issue to each); EDGEfab's Make a prop and Game materials, EDGEmat's New material, Add to project, the Shadow Box client |
-| F5 Agents | The core with no VS Code imports | `packages/edgefactory-mcp` (as EDGEfx's `packages/edgefx-mcp`), the five tools in the design, Connect an Assistant |
+| F5 Agents | The core with no VS Code imports, and the server of 0.3.0 | `factory_read`, `factory_edit`, `factory_run` and `factory_pick` in `src/mcp-server.ts`. Looking at blocks, making them and Connect an Assistant are done |
 | F6 Tool blocks | The catalogue as data | Block kinds from MCP input schemas; a block description format to propose to EDGEfab and EDGEmat as `request` issues |
 
 ## Notes from the design talk (2026-12-23)

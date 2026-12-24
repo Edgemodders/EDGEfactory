@@ -105,6 +105,7 @@ textarea { resize: vertical; user-select: text; }
 .block .go { font-size: 11px; }
 .made { margin: 4px 10px 10px; font-size: 12px; }
 .made .picture img { display: block; width: 100%; max-height: 300px; object-fit: contain; background: var(--vscode-editor-background); }
+.made .result { margin: 0; }
 .made .line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; min-height: 24px; padding-top: 4px; color: var(--dim); overflow-wrap: anywhere; }
 .made .words { flex: 1 1 100px; min-width: 0; }
 .made .count, .made .since { font-variant-numeric: tabular-nums; }
@@ -115,6 +116,7 @@ textarea { resize: vertical; user-select: text; }
 .takes { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 :where(.take) { padding: 0; }
 .take img { display: block; width: 100%; aspect-ratio: 1; object-fit: contain; pointer-events: none; }
+.take .said { display: block; padding: 6px; text-align: left; font-size: 11px; white-space: pre-wrap; overflow: hidden; max-height: 96px; overflow-wrap: anywhere; }
 .take.on { outline: 2px solid var(--edge-accent); }
 .block.note { --face: color-mix(in srgb, var(--edge-accent) 8%, var(--vscode-editor-background)); }
 .block.note .result { margin-top: 10px; border: none; padding: 0 0 4px; min-height: 32px; }

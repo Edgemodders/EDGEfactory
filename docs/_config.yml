@@ -22,6 +22,8 @@ defaults:
 nav:
   - title: Docs
     url: /
+  - title: Blocks
+    url: /blocks.html
   - title: Design
     url: /design.html
   - title: Build plan

@@ -15,17 +15,17 @@ An AI automation and pipeline builder for Cyberpunk 2077: a concept goes in, a g
 - **A canvas of blocks**: text to image, image to views, image to 3D, EDGEfab and EDGEmat steps, the Shadow Box, wired into a graph you build by hand or an assistant builds from your description.
 - **One of the EDGE tools**: it works beside them, such as EDGEfab for props and EDGEmat for materials, rather than in place of them.
 
-**[Docs](https://edgemodders.github.io/EDGEfactory/)** &middot; [Design](docs/design.md) &middot; [Build plan](docs/build-plan.md) &middot; [Changelog](CHANGELOG.md) &middot; [Tests](docs/testing.md)
+**[Docs](https://edgemodders.github.io/EDGEfactory/)** &middot; [Blocks and groups](docs/blocks.md) &middot; [Design](docs/design.md) &middot; [Build plan](docs/build-plan.md) &middot; [Changelog](CHANGELOG.md) &middot; [Tests](docs/testing.md)
 
 > [!NOTE]
-> **Status: F2, running, built on 2026-12-23 and waiting for its hand test. Nothing is released and there is nothing to install yet.** Pipelines can be laid out, and the first blocks run: words, pictures from this PC, Text to image, Pick and Upscale. The design is in [docs/design.md](docs/design.md), with the phases F1 to F6 ([build plan](docs/build-plan.md)).
+> **Status: F2, running, built on 2026-12-23 and waiting for its hand test. Nothing is released and there is nothing to install yet.** Pipelines can be laid out, and the first blocks run: words, pictures from this PC, Text to image, Pick and Upscale. Blocks can be put in groups of your own, and an assistant can make new ones over MCP (built 2026-12-24, its hand test not run). The design is in [docs/design.md](docs/design.md), with the phases F1 to F6 ([build plan](docs/build-plan.md)).
 
 ## Repo layout
 
 | Folder | What |
 |---|---|
-| `src/` | The VS Code extension (`edgemodders.edgefactory`): the canvas editor and the side bar; `core/` is the pipeline itself, with no VS Code in it; `run/` runs it and keeps the results; `webview/` is the canvas's page |
-| `media/` | What the extension's pages share: `buttons.css`, EDGEfx's buttons, taken as they are; `canvas.css` |
+| `src/` | The VS Code extension (`edgemodders.edgefactory`): the canvas editor and the side bar; `core/` is the pipeline itself, with no VS Code in it; `run/` runs it and keeps the results; `blocks/` keeps a person's own blocks; `webview/` is the pages; `mcp-server.ts` is the server for assistants |
+| `media/` | What the extension's pages share: `buttons.css`, EDGEfx's buttons, taken as they are; `canvas.css`, `properties.css` |
 | `test/` | Unit tests, `npm test` |
 | `docs/` | The docs site, published at https://edgemodders.github.io/EDGEfactory/ |
 | `nexus/` | The Nexus Mods page source and upload settings (no page yet) |

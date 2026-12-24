@@ -39,7 +39,10 @@ export interface Host {
   pipeline(): Pipeline;
   world: World;
   store: Store;
-  workers: Record<string, Worker>;
+  /** What runs a kind; none: it does not run in this version. */
+  worker(kind: string): Worker | undefined;
+  /** Asks before a script the person has not seen runs; false: do not run. */
+  allow(kinds: string[]): Promise<boolean>;
   /** Asks before spending; false: do not run. */
   agree(costs: { title: string; estimate: Estimate }[]): Promise<boolean>;
   /** The key of a service, asked for when there is none; undefined: the person gave none. */
@@ -118,7 +121,7 @@ export class Runner {
         if (this.running.has(id) || this.plan.has(id)) return undefined;
         const kind = blockKind(b.kind)!;
         if (!isPick(b.kind)) {
-          const worker = this.host.workers[b.kind];
+          const worker = this.host.worker(b.kind);
           if (!worker) return "This block does not run in this version yet";
           const refused = worker.refuses?.(this.settings(p, id));
           if (refused) return refused;
@@ -148,23 +151,22 @@ export class Runner {
     // What it may cost, agreed before anything runs.
     const costs = [...next].flatMap((id) => {
       const b = findBlock(p, id)!;
-      const worker = this.host.workers[b.kind];
+      const worker = this.host.worker(b.kind);
       return worker?.estimate ? [{ id, title: titleOf(b), estimate: worker.estimate(this.settings(p, id), this.wiresInto(p, id)) }] : [];
     });
-    if (costs.length) {
-      this.asking = true;
-      try {
-        if (!(await this.host.agree(costs))) return [];
-        for (const service of new Set(costs.map((c) => c.estimate.service))) {
-          const key = await this.host.key(service);
-          if (!key) return [];
-          this.keys.set(service, key);
-        }
-      } finally {
-        this.asking = false;
+    this.asking = true;
+    try {
+      if (!(await this.host.allow([...new Set([...next].map((id) => findBlock(p, id)!.kind))]))) return [];
+      if (costs.length && !(await this.host.agree(costs))) return [];
+      for (const service of new Set(costs.map((c) => c.estimate.service))) {
+        const key = await this.host.key(service);
+        if (!key) return [];
+        this.keys.set(service, key);
       }
-      for (const c of costs) this.agreed.set(c.id, c.estimate);
+    } finally {
+      this.asking = false;
     }
+    for (const c of costs) this.agreed.set(c.id, c.estimate);
     for (const id of next) {
       this.failed.delete(id);
       this.plan.add(id);
@@ -263,7 +265,8 @@ export class Runner {
       (used[w.to.port] ??= []).push(v.text ?? (from.take ? from.identity : v.file ?? ""));
     }
     const work = async () => {
-      const worker = this.host.workers[b.kind];
+      const worker = this.host.worker(b.kind);
+      if (!worker) throw new Error("This block is not in EDGEfactory any more");
       const refused = worker.refuses?.(settings);
       if (refused) throw new Error(refused);
       const agreed = this.agreed.get(id);

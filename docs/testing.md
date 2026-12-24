@@ -12,8 +12,8 @@ Every test of EDGEfactory, with its steps for running again and each run's resul
 |---|---|
 | `npm run typecheck` | The extension's types |
 | `npm run build` | The bundle |
-| `npm test` | Unit tests in `test/` (35 at F2): the pipeline file, every check, the block catalogue, the changes, the canvas's sums; the runner (order, side by side, failures, Pick, Stop, the spend check, out of date), the results folder, Upscale, and OpenAI's calls against a stand-in on this PC |
-| `npm run package`, then `npm run smoke` | About a minute, on this PC only: the packaged extension in a VS Code of its own with the REDnode HUD theme, laying out the owner's example with the mouse and the keyboard, then saving, closing and opening it again, and running a second pipeline against a stand-in for the image service (`tools/smoke/smoke.mjs`). Pictures in `.vscode-test/smoke/` |
+| `npm test` | Unit tests in `test/` (43 at 0.3.0): the pipeline file, every check, the block catalogue, the changes, the canvas's sums; the runner (order, side by side, failures, Pick, Stop, the spend check, out of date), the results folder, Upscale, OpenAI's calls against a stand-in on this PC; the groups, a person's own blocks and their scripts, and the MCP server as an assistant's client talks to it |
+| `npm run package`, then `npm run smoke` | Two parts of under a minute each, on this PC only: the packaged extension in a VS Code of its own with the REDnode HUD theme, laying out the owner's example with the mouse and the keyboard, then saving, closing and opening it again, and running a second pipeline against a stand-in for the image service; then groups, a block's properties, and a block made and changed over MCP (`tools/smoke/smoke.mjs`). Its blocks folder is its own, never this user's. Pictures in `.vscode-test/smoke/` |
 
 ## Hand tests
 
@@ -62,6 +62,28 @@ Every test of EDGEfactory, with its steps for running again and each run's resul
 |---|---|---|
 | 2026-12-23 | Claude, by script (`npm run smoke`), with a stand-in for OpenAI | Steps 2 to 4, 6, 9 and 10 passed, and 8 at 3 times; also Stop and a refused prompt. Not run: a real call to OpenAI, REDcode's key question, references in the editor (step 7) |
 
+### Blocks and groups (EDGEfactory 0.3.0)
+
+**Cost:** nothing at EDGEfactory's services. Steps 6 and 8 use your Claude Code session.
+
+**Before:** press F5 in the EDGEfactory repo (**Run EDGEfactory**) and open a folder you do not mind test files in.
+
+| # | Do | Should see |
+|---|---|---|
+| 1 | On the **Blocks** view, press the folder icon (**New Group...**), type `Crates`, press Enter | **Crates** on top of the list, with "drag blocks here". EDGEfab and EDGEmat each have a group of their own |
+| 2 | Drag **Upscale** onto Crates, then a block from another group | Both are in Crates, and gone from where they were |
+| 3 | In the view's **...** menu press **Show Groups...**, take the checkmark off **Game**, then put it back | Game goes from the list at once, and comes back |
+| 4 | Point at **Upscale** and press its gear. Change the description, type a few lines on the page, choose a word and press **B** | A tab with the name, category, description and page. The preview follows as you type, and it says Saved |
+| 5 | Open a pipeline with an Upscale in it, open that block's settings and press **Guide** | The same tab, with what you wrote |
+| 6 | In the **...** menu press **Connect an Assistant (MCP)...**, then **Connect Claude Code**. Start a new Claude Code session and ask: "Make me an EDGEfactory block that takes a few words about a prop and gives three names for it, with a script, no online service" | It says EDGEfactory is connected. After the session made the block, it is in the Blocks view by itself |
+| 7 | In a pipeline, wire a **Text** into the new block and press **Run All** | A question whether its script may run. **Read the Script** shows it. After **Allow and Run**, three names show in the block |
+| 8 | Ask the same Claude Code session to make it give five names, then press **Run All** | The block says it is out of date. The question comes again, then five names |
+| 9 | **Look:** is the properties tab what you had in mind? | Yes or no |
+
+| Run | By | Result |
+|---|---|---|
+| 2026-12-24 | Claude, by script (`node tools/smoke/smoke.mjs blocks`) | Steps 1 to 5, 7 and 8 passed (Guide on the block made over MCP), with the server called by the script in place of an assistant. Not run: Connect Claude Code and a real assistant (6). In one run, beside the unit tests, VS Code's Collapse All did not answer two presses; three runs alone after it had no failure |
+
 The owner's observations while testing and using it:
 
 | # | Date | Observation | Answer |
@@ -70,3 +92,4 @@ The owner's observations while testing and using it:
 | 2 | 2026-12-23 | After making the crate pipeline, the Pipelines view never showed it | Found: the test window had no folder open, the file went to Documents, and the view listed only an open folder's files. Since 0.1.2 it also lists every pipeline made or opened on this PC, with its folder, and **Remove from the List** in its menu. By script with a file outside the open folder: listed. The owner has not seen it yet |
 | 3 | 2026-12-23 | The docs button on the Pipelines view must open as the other tools' do: the integrated browser first, then the Simple Browser, then the system browser | Built the same day with EDGEmap's `openPage` (`src/browser.ts`), and written into CLAUDE.md as a rule. In the next build (F2's) |
 | 4 | 2026-12-23 | Give the blocks the docs theme's angular edges, as its buttons have, and perhaps a bright yellow title bar on the block selected, as REDnode's windows | Built in 0.2.0, to try: F2's step 11 asks |
+| 5 | 2026-12-24 | A group for each EDGE tool, groups of one's own, groups on and off in the **...** menu; MCP tools that make and change blocks; a gear on a block's row for its properties and page | Built in 0.3.0: "Blocks and groups" above. The request spoke of two kinds of hover icon and described one, the gear; the other is asked about |

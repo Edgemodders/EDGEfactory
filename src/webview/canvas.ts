@@ -1,7 +1,7 @@
 // The canvas's page: graph paper with blocks and wires, the palette on the left, the settings panel on
 // the right. Blocks are elements, wires one SVG layer. A change shows here at once and goes to the
 // extension as data (core/ops.ts), which writes it into the file and sends the file's pipeline back.
-import { BlockKind, GROUPS, InputPort, OutputPort, blockKind, findKinds } from "../core/blocks";
+import { BlockKind, InputPort, OutputPort, blockKind, findKinds, setKinds } from "../core/blocks";
 import { Op, applyOps, connectOps, duplicateOps } from "../core/ops";
 import { Block, End, GRID, Pipeline, Problem, View, Wire, checkPipeline, findBlock, highestId, nextId, outputType, sameWire, snap, titleOf } from "../core/pipeline";
 import { settingValue } from "../core/settings";
@@ -29,6 +29,9 @@ let highest = 0;
 /** What each block has and does, as the extension last said. */
 let runs: Record<string, BlockView> = {};
 let busy = false;
+/** The block list, as the side bar has it; `edition` counts its changes. */
+let groups: Extract<ToPage, { type: "catalogue" }>["groups"] = [];
+let edition = 0;
 const selected = new Set<string>();
 let selectedWire: Wire | undefined;
 /** A pointer drag in progress: how it moves and ends. What the extension sends meanwhile waits. */
@@ -72,6 +75,7 @@ const panel = new Panel({
     vscode.postMessage({ type: "browse", id, key });
   },
   closed: () => paper.focus(),
+  guide: (kind) => vscode.postMessage({ type: "guide", kind }),
 });
 
 // ---- changes
@@ -95,6 +99,12 @@ window.addEventListener("message", (e: MessageEvent<ToPage>) => {
   if (m.type === "load") {
     if (drag) waiting = m;
     else load(m);
+  } else if (m.type === "catalogue") {
+    setKinds(m.kinds);
+    groups = m.groups;
+    edition++;
+    drawPalette();
+    if (!drag) render();
   } else if (m.type === "state") {
     runs = m.blocks;
     busy = m.busy;
@@ -146,7 +156,7 @@ function render(): void {
   for (const b of p?.blocks ?? []) {
     const mine = problems.filter((x) => x.block === b.id).map((x) => x.text);
     const wired = p!.wires.filter((w) => w.from.block === b.id || w.to.block === b.id);
-    const as = JSON.stringify([b.kind, b.settings, mine, wired, blockKind(b.kind)?.outputs.map((o) => outputType(p!, { block: b.id, port: o.id })), runs[b.id]]);
+    const as = JSON.stringify([edition, b.kind, b.settings, mine, wired, blockKind(b.kind)?.outputs.map((o) => outputType(p!, { block: b.id, port: o.id })), runs[b.id]]);
     let d = drawn.get(b.id);
     if (!d) {
       d = { element: el("section", "block"), as: "", pictures: new Map() };
@@ -257,7 +267,7 @@ function runResult(b: Block, kind: BlockKind): HTMLElement {
       const b2 = button("", `${t.about.join("\n")}\n\nClick to send this one on, double-click to open it`, () => choose(t.id), t.id === r.take ? "take on" : "take");
       b2.dataset.take = t.id;
       b2.setAttribute("aria-pressed", String(t.id === r.take));
-      b2.append(t.url ? picture(b.id, t.url, `Result ${t.id.slice(1)}`) : t.id);
+      b2.append(t.url ? picture(b.id, t.url, `Result ${t.id.slice(1)}`) : el("span", "said", t.text ?? t.id));
       grid.append(b2);
     }
     box.append(grid);
@@ -267,6 +277,10 @@ function runResult(b: Block, kind: BlockKind): HTMLElement {
       const frame = el("div", "picture", picture(b.id, url, "The result"));
       frame.title = "Double-click to open it";
       box.append(frame);
+    } else if (at >= 0 && r.takes[at].text) {
+      const words = el("div", "result words", r.takes[at].text!);
+      words.title = r.takes[at].text!;
+      box.append(words);
     }
   }
   const line = el("div", "line");
@@ -487,13 +501,18 @@ const paletteList = el("div", "list");
 palette.append(paletteSearch, paletteList);
 
 function drawPalette(): void {
+  if (!edition) return; // the block list is on its way
   const found = findKinds(paletteSearch.value);
   const rows: Node[] = [];
-  for (const g of GROUPS) {
-    const kinds = found.filter((k) => k.group === g);
-    if (kinds.length) rows.push(el("h3", "", g), ...kinds.map((k) => kindButton(k, "kind")));
+  const row = (k: BlockKind) => kindButton(k, "kind");
+  for (const g of groups) {
+    const kinds = g.kinds.flatMap((id) => found.find((k) => k.kind === id) ?? []);
+    if (kinds.length) rows.push(el("h3", "", g.name), ...kinds.map(row));
   }
-  paletteList.replaceChildren(...(rows.length ? rows : [el("p", "dim", "No block has those words.")]));
+  // What is searched for is found in the groups not shown too.
+  const others = paletteSearch.value.trim() ? found.filter((k) => !groups.some((g) => g.kinds.includes(k.kind))) : [];
+  if (others.length) rows.push(el("h3", "", "In groups not shown"), ...others.map(row));
+  paletteList.replaceChildren(...(rows.length ? rows : [el("p", "dim", paletteSearch.value.trim() ? "No block has those words." : "Every group is hidden. Show Groups..., in the Blocks view's menu, brings them back.")]));
 }
 paletteSearch.addEventListener("input", drawPalette);
 
@@ -563,7 +582,7 @@ function openSearch(at: Point): void {
     current = Math.max(0, Math.min(current, found.length - 1));
     list.replaceChildren(...(found.length ? found.map((k, i) => {
       const b = kindButton(k, i === current ? "kind on" : "kind");
-      b.append(el("small", "", k.group));
+      b.append(el("small", "", groups.find((g) => g.kinds.includes(k.kind))?.name ?? k.group));
       b.addEventListener("click", () => choose(k.kind));
       return b;
     }) : [el("p", "dim", "No block has those words.")]));

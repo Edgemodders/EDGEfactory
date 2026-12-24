@@ -4,6 +4,9 @@ import * as vscode from "vscode";
 import * as crypto from "node:crypto";
 import * as fs from "node:fs";
 import * as path from "node:path";
+import { codeHash } from "./blocks/files";
+import { Catalogue } from "./catalogue";
+import { blockKind } from "./core/blocks";
 import { Op } from "./core/ops";
 import { Pipeline, findBlock, newPipeline } from "./core/pipeline";
 import { Take, Value, World, isPick } from "./core/state";
@@ -11,13 +14,16 @@ import { SERVICES, serviceKey } from "./keys";
 import { BlockView, TakeView } from "./messages";
 import { upscale } from "./run/local";
 import { textToImage } from "./run/openai";
+import { ownWorker } from "./run/own";
 import { pictureOf } from "./run/pictures";
-import { Estimate, Runner, Seen } from "./run/runner";
+import { Estimate, Runner, Seen, Worker } from "./run/runner";
 import { Store, resultsFolder } from "./run/store";
 
 /** A stand-in for the image services, for the tests: on this PC only, and no real key goes to it. */
 const STAND_IN = /^http:\/\/127\.0\.0\.1:\d+$/.exec(process.env.EDGEFACTORY_IMAGES ?? "")?.[0];
-const WORKERS = { upscale, "text-to-image": textToImage(STAND_IN) };
+const PICTURES = textToImage(STAND_IN);
+const WORKERS: Record<string, Worker> = { upscale, "text-to-image": PICTURES };
+const ALLOWED_KEY = "edgefactory.allowedScripts";
 /** The largest picture from outside the results folder shown in its block. */
 const PREVIEW_LIMIT = 16 * 1024 * 1024;
 
@@ -32,12 +38,12 @@ export interface Canvas {
 export class Runs {
   private readonly open = new Map<string, Run>();
 
-  constructor(private readonly context: vscode.ExtensionContext) {}
+  constructor(private readonly context: vscode.ExtensionContext, private readonly blocks: Catalogue) {}
 
   of(document: vscode.TextDocument): Run {
     const key = document.uri.toString();
     let run = this.open.get(key);
-    if (!run) this.open.set(key, (run = new Run(this.context, document.uri, () => this.open.delete(key))));
+    if (!run) this.open.set(key, (run = new Run(this.context, this.blocks, document.uri, () => this.open.delete(key))));
     return run;
   }
 }
@@ -51,7 +57,7 @@ export class Run {
   private readonly world: World;
   private readonly previews = new Map<string, string | undefined>();
 
-  constructor(private readonly context: vscode.ExtensionContext, uri: vscode.Uri, private readonly over: () => void) {
+  constructor(private readonly context: vscode.ExtensionContext, private readonly blocks: Catalogue, uri: vscode.Uri, private readonly over: () => void) {
     const folder = uri.scheme === "file" ? path.dirname(uri.fsPath) : undefined;
     this.store = new Store(folder && resultsFolder(uri.fsPath));
     this.world = {
@@ -72,13 +78,41 @@ export class Run {
       pipeline: () => this.pipeline(),
       world: this.world,
       store: this.store,
-      workers: WORKERS,
+      worker: (kind) => this.worker(kind),
+      allow: (kinds) => this.allow(kinds),
       agree,
       key: async (service) => (STAND_IN ? "stand-in" : serviceKey(this.context, service)),
       newest: async (id) => this.write([{ op: "take", id }]),
       changed: () => this.changed(),
       atOnce: () => vscode.workspace.getConfiguration("edgefactory").get("atOnce", 2),
     });
+  }
+
+  private worker(kind: string): Worker | undefined {
+    const does = this.blocks.behaviour(kind);
+    const k = blockKind(kind);
+    return does && k ? ownWorker(k, does, PICTURES, (hash) => this.allowed().includes(hash)) : WORKERS[kind];
+  }
+
+  private allowed(): string[] {
+    return this.context.globalState.get<string[]>(ALLOWED_KEY, []);
+  }
+
+  /** Asks once for each script, and again when its text changes: a script can do whatever the person can. */
+  private async allow(kinds: string[]): Promise<boolean> {
+    for (const kind of kinds) {
+      const does = this.blocks.behaviour(kind);
+      if (!does || !("code" in does) || this.allowed().includes(codeHash(does.code))) continue;
+      const [run, look] = ["Allow and Run", "Read the Script"];
+      const answer = await vscode.window.showWarningMessage(`Run the script in "${blockKind(kind)?.title ?? kind}"?`, {
+        modal: true,
+        detail: "This block runs a script of its own on this PC, with your rights: it can read and change your files and use the internet. Allow it if you trust who wrote it. You are asked again only if the script changes.",
+      }, run, look);
+      if (answer === look) await vscode.window.showTextDocument(vscode.Uri.file(path.join(this.blocks.files.folder, kind, "run.mjs")), { preview: true });
+      if (answer !== run) return false;
+      await this.context.globalState.update(ALLOWED_KEY, [...this.allowed().slice(-499), codeHash(does.code)]);
+    }
+    return true;
   }
 
   attach(canvas: Canvas): void {
@@ -138,7 +172,9 @@ export class Run {
   private view(s: Seen, address: (file: string) => string): BlockView {
     const takes = s.takes.map((t): TakeView => {
       const image = imageIn(t.outputs);
-      return { id: t.id, ...(image ? { url: address(image.file!) } : {}), about: aboutTake(t) };
+      const first = Object.values(t.outputs)[0];
+      const text = image ? undefined : first?.text ?? (first?.file && path.basename(first.file));
+      return { id: t.id, ...(image ? { url: address(image.file!) } : {}), ...(text ? { text: text.slice(0, 2000) } : {}), about: aboutTake(t) };
     });
     const own = s.takes.length || s.picksFrom ? undefined : imageIn(s.outputs);
     const url = own && this.preview(own.file!);

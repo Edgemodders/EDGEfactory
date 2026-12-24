@@ -1,6 +1,7 @@
 // What the canvas's page and the extension say to each other. The page shows a change at once and sends
 // it; the extension writes it into the document and answers with the whole pipeline. `ack` is the last
 // change of the page's the answer holds, so the page can leave out an answer older than what it shows.
+import { BlockKind } from "./core/blocks";
 import { Op } from "./core/ops";
 import { Pipeline, View } from "./core/pipeline";
 import { Status } from "./core/state";
@@ -9,6 +10,8 @@ export interface TakeView {
   id: string;
   /** Its picture. */
   url?: string;
+  /** Its words, or its file's name, when it is no picture. */
+  text?: string;
   /** How it was made, a line each. */
   about: string[];
 }
@@ -39,11 +42,30 @@ export type ToExtension =
   | { type: "stop"; id?: string }
   /** The take that goes on from a block. */
   | { type: "choose"; id: string; take: string }
+  /** Opens a block kind's page. */
+  | { type: "guide"; kind: string }
   /** Opens a block's picture in a tab. */
   | { type: "picture"; id: string; take?: string };
 
 export type ToPage =
   | { type: "load"; ack: number; pipeline?: Pipeline; error?: string; view?: View; highest?: number }
   | { type: "state"; busy: boolean; blocks: Record<string, BlockView> }
+  /** Every block kind there is, and the groups to list them in. */
+  | { type: "catalogue"; kinds: readonly BlockKind[]; groups: { name: string; kinds: string[] }[] }
   | { type: "refused"; text: string }
   | { type: "add"; kind: string };
+
+/** A block's properties tab (src/properties.ts). */
+export type FromProperties =
+  | { type: "ready" }
+  | { type: "about"; title: string; description: string }
+  | { type: "group"; group: string }
+  | { type: "page"; text: string }
+  /** One of EDGEfactory's blocks: its own name and description again. */
+  | { type: "reset" };
+
+export type ToProperties =
+  | { type: "block"; title: string; description: string; group: string; groups: string[]; page: string; own: boolean; changed: boolean }
+  /** The page drawn; with no html, the editor cannot draw markdown. */
+  | { type: "preview"; of: string; html?: string }
+  | { type: "saved"; error?: string };

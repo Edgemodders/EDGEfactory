@@ -1,7 +1,8 @@
 // The side bar: Pipelines (the pipeline files in the open folders, and those made or opened elsewhere) and Blocks (the block kinds by group).
 import * as vscode from "vscode";
 import * as path from "node:path";
-import { BLOCK_KINDS, BlockKind, GROUPS, RUNNER_NAMES } from "./core/blocks";
+import { Catalogue } from "./catalogue";
+import { BlockKind, RUNNER_NAMES } from "./core/blocks";
 import { FILE_ENDING, newPipeline, serializePipeline, withEnding } from "./core/pipeline";
 import { CANVAS_VIEW_TYPE } from "./editor";
 
@@ -70,43 +71,72 @@ export class PipelinesView implements vscode.TreeDataProvider<vscode.Uri>, vscod
   }
 }
 
-export class BlocksView implements vscode.TreeDataProvider<string | BlockKind> {
-  getChildren(parent?: string | BlockKind): (string | BlockKind)[] {
-    if (!parent) return GROUPS;
-    return typeof parent === "string" ? BLOCK_KINDS.filter((k) => k.group === parent) : [];
+/** A row: a group by its name, or a block. */
+export type Row = string | BlockKind;
+const ROWS = "application/vnd.code.tree.edgefactory.blocks";
+
+export class BlocksView implements vscode.TreeDataProvider<Row>, vscode.TreeDragAndDropController<Row> {
+  readonly dropMimeTypes = [ROWS];
+  readonly dragMimeTypes = [ROWS];
+  readonly onDidChangeTreeData: vscode.Event<void>;
+
+  constructor(private readonly blocks: Catalogue) {
+    this.onDidChangeTreeData = blocks.onDidChange;
+  }
+
+  getChildren(parent?: Row): Row[] {
+    const groups = this.blocks.groups.filter((g) => !g.hidden);
+    if (!parent) return groups.map((g) => g.name);
+    return typeof parent === "string" ? groups.find((g) => g.name === parent)?.kinds ?? [] : [];
   }
 
   /** VS Code asks for it to open a row by itself (Expand All). */
-  getParent(row: string | BlockKind): string | undefined {
-    return typeof row === "string" ? undefined : row.group;
+  getParent(row: Row): string | undefined {
+    return typeof row === "string" ? undefined : this.blocks.groupOf(row);
   }
 
-  getTreeItem(row: string | BlockKind): vscode.TreeItem {
+  getTreeItem(row: Row): vscode.TreeItem {
     if (typeof row === "string") {
-      const group = new vscode.TreeItem(row, vscode.TreeItemCollapsibleState.Expanded);
-      group.id = `group:${row}`;
-      return group;
+      const group = this.blocks.groups.find((g) => g.name === row);
+      const item = new vscode.TreeItem(row, vscode.TreeItemCollapsibleState.Expanded);
+      item.id = `group:${row}`;
+      item.contextValue = group?.own ? "group own" : "group";
+      // Open even when it is empty: VS Code would keep it closed once it is filled.
+      if (group?.own && !group.kinds.length) item.description = "drag blocks here";
+      return item;
     }
     const item = new vscode.TreeItem(row.title);
     item.id = row.kind;
     item.tooltip = `${row.description}\n${RUNNER_NAMES[row.runner]}.\n\nDouble-click to add it to the canvas.`;
-    item.contextValue = "block";
+    item.contextValue = row.own ? "block own" : "block";
     item.command = { command: "edgefactory.blockClicked", title: "Add to the Canvas", arguments: [row] };
     return item;
+  }
+
+  handleDrag(rows: readonly Row[], data: vscode.DataTransfer): void {
+    const kinds = rows.flatMap((r) => (typeof r === "string" ? [] : [r.kind]));
+    if (kinds.length) data.set(ROWS, new vscode.DataTransferItem(kinds));
+  }
+
+  /** On a group, or on a block in it. */
+  handleDrop(on: Row | undefined, data: vscode.DataTransfer): void {
+    const kinds: unknown = data.get(ROWS)?.value;
+    if (!on || !Array.isArray(kinds)) return;
+    this.blocks.put(kinds.filter((k): k is string => typeof k === "string"), typeof on === "string" ? on : this.blocks.groupOf(on));
   }
 }
 
 /** Opens every group; from the last to the first, so the list ends at its top. VS Code has only Collapse All of its own. */
-export async function expandAll(view: vscode.TreeView<string | BlockKind>): Promise<void> {
-  for (const group of [...GROUPS].reverse()) await view.reveal(group, { expand: true, select: false, focus: false });
+export async function expandAll(view: vscode.TreeView<Row>, blocks: Catalogue): Promise<void> {
+  for (const group of blocks.groups.filter((g) => !g.hidden && g.kinds.length).reverse()) await view.reveal(group.name, { expand: true, select: false, focus: false });
 }
 
 /** VS Code tells a view's single clicks only: two on the same row within half a second are a double-click. */
 export function doubleClick(act: (kind: BlockKind) => void): (kind: BlockKind) => void {
-  let last: { kind: BlockKind; at: number } | undefined;
+  let last: { kind: string; at: number } | undefined;
   return (kind) => {
-    const twice = last?.kind === kind && Date.now() - last.at < 500;
-    last = twice ? undefined : { kind, at: Date.now() };
+    const twice = last?.kind === kind.kind && Date.now() - last.at < 500;
+    last = twice ? undefined : { kind: kind.kind, at: Date.now() };
     if (twice) act(kind);
   };
 }

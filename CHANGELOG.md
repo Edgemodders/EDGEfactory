@@ -28,4 +28,7 @@ How to keep it (the Edgemodders convention):
 - **Text to image** through OpenAI, with your own key: REDcode's Keys when REDcode is installed. Before a paid call it says how many calls and about what they cost, and waits for a yes.
 - **Upscale** makes a picture 2 to 4 times larger on this PC.
 - Blocks and buttons have the EDGE look: cut corners, and a yellow title bar on the block selected.
+- Groups in the block list: one for each EDGE tool, and your own with **New Group...**. Drag blocks into them from any group, and show or hide groups with **Show Groups...**.
+- The gear on a block's row opens its properties: name, category, description, and a page in markdown with a preview, a guide to the block.
+- **Connect an Assistant (MCP)...**: an assistant can make new blocks from your description and change them later. A block's script asks for your yes before it first runs, and again when it changes.
 - **Open the Docs** opens in a tab of the editor's own browser.

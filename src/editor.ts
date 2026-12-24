@@ -4,6 +4,7 @@
 import * as vscode from "vscode";
 import * as crypto from "node:crypto";
 import * as path from "node:path";
+import { Catalogue } from "./catalogue";
 import { blockKind } from "./core/blocks";
 import { Op, applyOps } from "./core/ops";
 import { FILE_ENDING, View, findBlock, parsePipeline, serializePipeline } from "./core/pipeline";
@@ -21,8 +22,11 @@ export class CanvasProvider implements vscode.CustomTextEditorProvider {
   private last: CanvasSession | undefined;
   private readonly runs: Runs;
 
-  constructor(private readonly context: vscode.ExtensionContext, private readonly opened: (file: vscode.Uri) => void) {
-    this.runs = new Runs(context);
+  constructor(private readonly context: vscode.ExtensionContext, private readonly blocks: Catalogue, private readonly opened: (file: vscode.Uri) => void) {
+    this.runs = new Runs(context, blocks);
+    context.subscriptions.push(blocks.onDidChange(() => {
+      for (const s of this.sessions) s.blocksChanged();
+    }));
   }
 
   resolveCustomTextEditor(document: vscode.TextDocument, panel: vscode.WebviewPanel): void {
@@ -30,7 +34,7 @@ export class CanvasProvider implements vscode.CustomTextEditorProvider {
     const folders = [vscode.Uri.joinPath(root, "dist", "webview"), vscode.Uri.joinPath(root, "media")];
     if (document.uri.scheme === "file") folders.push(vscode.Uri.file(resultsFolder(document.uri.fsPath)));
     panel.webview.options = { enableScripts: true, localResourceRoots: folders };
-    const session = new CanvasSession(this.context, document, panel, this.runs.of(document));
+    const session = new CanvasSession(this.context, document, panel, this.runs.of(document), this.blocks);
     this.sessions.add(session);
     this.last = session;
     this.opened(document.uri);
@@ -70,7 +74,7 @@ class CanvasSession implements Canvas {
   /** Changes are made one after another: each needs the document the one before it left. */
   private tail: Promise<void> = Promise.resolve();
 
-  constructor(private readonly context: vscode.ExtensionContext, readonly document: vscode.TextDocument, readonly panel: vscode.WebviewPanel, private readonly run: Run) {
+  constructor(private readonly context: vscode.ExtensionContext, readonly document: vscode.TextDocument, readonly panel: vscode.WebviewPanel, private readonly run: Run, private readonly blocks: Catalogue) {
     run.attach(this);
   }
 
@@ -86,6 +90,17 @@ class CanvasSession implements Canvas {
   changed(): void {
     this.load();
     this.run.runner.pipelineChanged();
+  }
+
+  /** The block list changed: the page shows it, and results made by an older block are out of date. */
+  blocksChanged(): void {
+    this.showBlocks();
+    this.showState();
+  }
+
+  private showBlocks(): void {
+    const groups = this.blocks.groups.filter((g) => !g.hidden).map((g) => ({ name: g.name, kinds: g.kinds.map((k) => k.kind) }));
+    this.post({ type: "catalogue", kinds: this.blocks.files.kinds, groups });
   }
 
   showState(): void {
@@ -115,6 +130,7 @@ class CanvasSession implements Canvas {
         // A page made again (its tab was hidden) counts its changes from one.
         this.queue(() => {
           this.ack = 0;
+          this.showBlocks();
           this.load(this.context.workspaceState.get<Record<string, View>>(VIEWS_KEY, {})[this.document.uri.toString()]);
           this.showState();
         });
@@ -152,6 +168,9 @@ class CanvasSession implements Canvas {
         return;
       case "choose":
         void this.run.choose(m.id, m.take).catch((err: Error) => this.post({ type: "refused", text: err.message }));
+        return;
+      case "guide":
+        void vscode.commands.executeCommand("edgefactory.blockProperties", blockKind(m.kind));
         return;
       case "picture": {
         const file = this.run.fileOf(m.id, m.take);
