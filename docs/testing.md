@@ -61,6 +61,7 @@ Every test of EDGEfactory, with its steps for running again and each run's resul
 | Run | By | Result |
 |---|---|---|
 | 2026-12-23 | Claude, by script (`npm run smoke`), with a stand-in for OpenAI | Steps 2 to 4, 6, 9 and 10 passed, and 8 at 3 times; also Stop and a refused prompt. Not run: a real call to OpenAI, REDcode's key question, references in the editor (step 7) |
+| 2026-12-24 | The owner, from 0.2.0 to 0.5.1 as builds came during the run | **Passed**, all 11 steps, with real calls to OpenAI. Step 2's "nothing run yet" note was found cryptic: observation 6 |
 
 ### Blocks and groups (EDGEfactory 0.3.0)
 

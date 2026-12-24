@@ -4,7 +4,7 @@
 
 <p align="center">
   <a href="https://edgemodders.github.io/EDGEfactory/"><img src="docs/assets/brand/badges/docs.svg" alt="docs: read the docs"></a>
-  <img src="docs/assets/brand/badges/status.svg" alt="status: F2 running, in test">
+  <img src="docs/assets/brand/badges/status.svg" alt="status: F2 done, more in test">
   <img src="docs/assets/brand/badges/game.svg" alt="game: Cyberpunk 2077">
   <img src="docs/assets/brand/badges/vscode.svg" alt="runs in: VS Code">
   <a href="LICENSE"><img src="docs/assets/brand/badges/license.svg" alt="license: MIT"></a>
@@ -18,7 +18,7 @@ An AI automation and pipeline builder for Cyberpunk 2077: a concept goes in, a g
 **[Docs](https://edgemodders.github.io/EDGEfactory/)** &middot; [Blocks and groups](docs/blocks.md) &middot; [Design](docs/design.md) &middot; [Build plan](docs/build-plan.md) &middot; [Changelog](CHANGELOG.md) &middot; [Tests](docs/testing.md)
 
 > [!NOTE]
-> **Status: F2, running, built on 2026-12-23 and waiting for its hand test. Nothing is released and there is nothing to install yet.** Pipelines can be laid out, and the first blocks run: words, pictures from this PC, Text to image, Pick and Upscale. Blocks can be put in groups of your own, and an assistant can make new ones over MCP (built 2026-12-24, its hand test not run). An error shows on its block, and the run goes on from there once it is put right (built 2026-12-24, its hand test not run). The design is in [docs/design.md](docs/design.md), with the phases F1 to F6 ([build plan](docs/build-plan.md)).
+> **Status: F2, running, done on 2026-12-24: its hand test passed. Nothing is released and there is nothing to install yet.** Pipelines can be laid out, and the first blocks run: words, pictures from this PC, Text to image, Pick and Upscale. Blocks can be put in groups of your own, and an assistant can make new ones over MCP (built 2026-12-24, its hand test not run). An error shows on its block, and the run goes on from there once it is put right (built 2026-12-24, its hand test not run). The design is in [docs/design.md](docs/design.md), with the phases F1 to F6 ([build plan](docs/build-plan.md)).
 
 ## Repo layout
 
