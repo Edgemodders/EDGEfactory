@@ -36,4 +36,5 @@ How to keep it (the Edgemodders convention):
 - Groups in the block list: one for each EDGE tool, and your own with **New Group...**. Drag blocks into them from any group, and show or hide groups with **Show Groups...**.
 - The gear on a block's row opens its properties: name, category, description, and a page in markdown with a preview, a guide to the block.
 - **Connect an Assistant (MCP)...**: an assistant can make new blocks from your description and change them later. A block's script asks for your yes before it first runs, and again when it changes.
+- EDGEfactory's icon in the activity bar is a factory with a tall stack, in the EDGE tools' corner braces.
 - **Open the Docs** opens in a tab of the editor's own browser.
