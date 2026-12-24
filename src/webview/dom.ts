@@ -19,3 +19,31 @@ export function svg<K extends keyof SVGElementTagNameMap>(tag: K, attributes: Re
   for (const [k, v] of Object.entries(attributes)) e.setAttribute(k, v);
   return e;
 }
+
+/** What markdown can make; the rest of a page's HTML is left out, its words kept. Pages come from assistants too. */
+const TAGS = new Set("H1 H2 H3 H4 H5 H6 P BR HR UL OL LI STRONG B EM I S DEL CODE PRE BLOCKQUOTE TABLE THEAD TBODY TR TH TD A SPAN DIV".split(" "));
+const DROPPED = new Set("SCRIPT STYLE TEMPLATE IFRAME OBJECT EMBED SVG MATH NOSCRIPT TITLE".split(" "));
+function clean(from: Node, to: Node): void {
+  for (const n of from.childNodes) {
+    if (n.nodeType === Node.TEXT_NODE) to.appendChild(document.createTextNode(n.textContent ?? ""));
+    if (!(n instanceof Element) || DROPPED.has(n.tagName.toUpperCase())) continue;
+    let made: Node = to;
+    if (TAGS.has(n.tagName)) {
+      const e = document.createElement(n.tagName);
+      const href = n.getAttribute("href") ?? "";
+      if (e instanceof HTMLAnchorElement && /^https?:\/\//i.test(href)) {
+        e.href = href;
+        e.title = href;
+      }
+      made = to.appendChild(e);
+    }
+    clean(n, made);
+  }
+}
+
+/** A block's page, drawn by VS Code's markdown renderer, as elements markdown can make and nothing else. */
+export function cleanHtml(html: string): DocumentFragment {
+  const into = document.createDocumentFragment();
+  clean(new DOMParser().parseFromString(html, "text/html").body, into);
+  return into;
+}

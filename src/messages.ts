@@ -55,6 +55,9 @@ export type ToExtension =
   | { type: "choose"; id: string; take: string }
   /** Opens a block kind's page. */
   | { type: "guide"; kind: string }
+  /** A block kind's page, drawn, to read beside the drawer; and a link in it. */
+  | { type: "page"; kind: string }
+  | { type: "link"; url: string }
   | { type: "drawer"; drawer: Drawer }
   /** Opens a block's picture in a tab. */
   | { type: "picture"; id: string; take?: string };
@@ -67,6 +70,8 @@ export type ToPage =
   /** Every block kind there is, and the groups to list them in. */
   | { type: "catalogue"; kinds: readonly BlockKind[]; groups: { name: string; kinds: string[] }[] }
   | { type: "drawer"; drawer: Drawer }
+  /** The page asked for; with no html, the editor cannot draw markdown. */
+  | { type: "page"; kind: string; text: string; html?: string }
   | { type: "refused"; text: string }
   | { type: "add"; kind: string };
 

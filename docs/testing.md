@@ -108,7 +108,7 @@ Every test of EDGEfactory, with its steps for running again and each run's resul
 |---|---|---|
 | 2026-12-24 | Claude, by script (`node tools/smoke/smoke.mjs blocks`), with a stand-in for OpenAI | Steps 1, 4, 5 and 6 passed, 2 with **Show Block**, 3 with the ✕, 7 with **Resume** on the block. Not run: a real call with two pictures |
 
-### The drawer of blocks (EDGEfactory 0.5.0)
+### The drawer of blocks (EDGEfactory 0.7.0)
 
 **Cost:** nothing.
 
@@ -122,11 +122,13 @@ Every test of EDGEfactory, with its steps for running again and each run's resul
 | 4 | Collapse All, then type `up` in **Find a block** | Upscale shows, though its group was closed |
 | 5 | Empty the search, open **Images** and drag **Upscale** onto the paper | The block is where you let go |
 | 6 | Slide the drawer away, close the pipeline's tab and open it again | The drawer is still away, and Images still the only group open |
-| 7 | **Look:** is the drawer good enough to keep as the way to add blocks? | Yes or no |
+| 7 | Click **Upscale** in the drawer, then click it again | Its page slides out to the right of the drawer, over the paper, with **Edit the Page...** (**Write the Page...** when it has none). The second click takes it away |
+| 8 | Click it once more, then press Esc | It slides away |
+| 9 | **Look:** is the drawer, with the pages, good enough to keep as the way to add blocks? | Yes or no |
 
 | Run | By | Result |
 |---|---|---|
-| 2026-12-24 | Claude, by script (`npm run smoke`) | Steps 1, 2, 3, 5 and 6 passed (5 with every group open). Not run: the search with groups closed (4) |
+| 2026-12-24 | Claude, by script (`npm run smoke`) | Steps 1, 2, 3, 5 and 6 passed (5 with every group open), and 7 and 8 in 0.7.0, with a page in markdown drawn safely. Not run: the search with groups closed (4) |
 
 ### Properties view, books and the fit view (EDGEfactory 0.6.0)
 

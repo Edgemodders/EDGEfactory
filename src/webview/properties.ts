@@ -3,7 +3,7 @@
 // Properties view (body.side) the same but the page, which opens in its tab.
 
 import { FromProperties, ToProperties } from "../messages";
-import { button, el } from "./dom";
+import { button, cleanHtml, el } from "./dom";
 
 declare function acquireVsCodeApi(): { postMessage(m: FromProperties): void };
 const vscode = acquireVsCodeApi();
@@ -91,27 +91,6 @@ text.addEventListener("keydown", (e) => {
   wrap(mark, mark === "*" ? "italic" : "bold");
 });
 
-/** What markdown can make; the rest of a page's HTML is left out, its words kept. Pages come from assistants too. */
-const TAGS = new Set("H1 H2 H3 H4 H5 H6 P BR HR UL OL LI STRONG B EM I S DEL CODE PRE BLOCKQUOTE TABLE THEAD TBODY TR TH TD A SPAN DIV".split(" "));
-const DROPPED = new Set("SCRIPT STYLE TEMPLATE IFRAME OBJECT EMBED SVG MATH NOSCRIPT TITLE".split(" "));
-function clean(from: Node, to: Node): void {
-  for (const n of from.childNodes) {
-    if (n.nodeType === Node.TEXT_NODE) to.appendChild(document.createTextNode(n.textContent ?? ""));
-    if (!(n instanceof Element) || DROPPED.has(n.tagName.toUpperCase())) continue;
-    let made: Node = to;
-    if (TAGS.has(n.tagName)) {
-      const e = document.createElement(n.tagName);
-      const href = n.getAttribute("href") ?? "";
-      if (e instanceof HTMLAnchorElement && /^https?:\/\//i.test(href)) {
-        e.href = href;
-        e.title = href;
-      }
-      made = to.appendChild(e);
-    }
-    clean(n, made);
-  }
-}
-
 window.addEventListener("message", (e: MessageEvent<ToProperties>) => {
   const m = e.data;
   if (m.type === "none") {
@@ -139,7 +118,7 @@ window.addEventListener("message", (e: MessageEvent<ToProperties>) => {
     if (m.of !== text.value && document.activeElement === text) return; // a later one follows
     const into = document.createDocumentFragment();
     if (m.html === undefined) into.append(el("pre", "", m.of));
-    else clean(new DOMParser().parseFromString(m.html, "text/html").body, into);
+    else into.append(cleanHtml(m.html));
     preview.replaceChildren(into);
     if (!m.of.trim()) preview.replaceChildren(el("p", "hint", "Nothing is written yet. What you write shows here."));
   } else {

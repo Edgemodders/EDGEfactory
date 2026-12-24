@@ -174,6 +174,7 @@ Asked for by the owner on 2026-12-24, to try, in place of dropping the canvas's 
 | Part | As built |
 |---|---|
 | The toolbar | `#rail` at the canvas's left edge, always there: a button for each drawer. A later drawer is a button more, one out at a time |
+| A block's page | Since 0.7.0 a click on a block in the drawer slides its page out beside it (`#page`), drawn by VS Code's markdown renderer and cleaned by `cleanHtml` in `src/webview/dom.ts`, the properties tab's own cleaner. A link in it opens through `openPage` |
 | What is kept | Whether it is out and the groups closed, on this PC for every canvas (`Drawer` in `src/messages.ts`). A canvas already open keeps its own until it is opened again |
 
 ## Properties view and books, as built (EDGEfactory 0.6.0)

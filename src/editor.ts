@@ -2,6 +2,7 @@
 // from the page (src/webview/canvas.ts) goes through it, so undo, redo, save and the dirty mark are VS
 // Code's own. The pattern is EDGEspace's level editor.
 import * as vscode from "vscode";
+import { openPage } from "./browser";
 import * as crypto from "node:crypto";
 import * as path from "node:path";
 import { Catalogue } from "./catalogue";
@@ -188,6 +189,12 @@ class CanvasSession implements Canvas {
       case "guide":
         void vscode.commands.executeCommand("edgefactory.blockProperties", blockKind(m.kind));
         return;
+      case "page":
+        void this.page(m.kind);
+        return;
+      case "link":
+        if (/^https?:\/\//i.test(m.url)) void openPage(m.url);
+        return;
       case "drawer":
         void this.context.globalState.update(DRAWER_KEY, m.drawer);
         return;
@@ -226,6 +233,12 @@ class CanvasSession implements Canvas {
     if (tries <= 1) throw new Error("VS Code did not take the change to the file");
     await new Promise((r) => setTimeout(r, 100));
     return this.edit(ops, tries - 1);
+  }
+
+  private async page(kind: string): Promise<void> {
+    const text = this.blocks.files.page(kind);
+    const html = text.trim() ? await Promise.resolve(vscode.commands.executeCommand<string>("markdown.api.render", text)).catch(() => undefined) : "";
+    this.post({ type: "page", kind, text, ...(html !== undefined ? { html } : {}) });
   }
 
   private async browse(id: string, key: string): Promise<void> {

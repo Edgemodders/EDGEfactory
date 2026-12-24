@@ -236,6 +236,12 @@ try {
   check((await openGroups()) === '' && (await ask(`${q('#palette [data-kind]')}.getBoundingClientRect().height`)) === 0, 'Collapse All closes the groups in the drawer');
   await pressIn("[...d.querySelectorAll('#palette .group')].find((g) => g.innerText === 'Images')");
   check((await openGroups()) === 'Images', 'a click on a group opens it');
+  const pageOpen = () => ask(`${q('#page')}.classList.contains('open') && ${q('#page')}.getBoundingClientRect().left >= ${q('#palette')}.getBoundingClientRect().right - 1`);
+  await pressIn(q('#palette [data-kind="upscale"]'));
+  check(await until(async () => (await pageOpen()) && /^Upscale/.test(await ask(`${q('#page')}.innerText`)) && /no page yet/.test(await ask(`${q('#page')}.innerText`))), "a click on a block in the drawer slides its page out beside it");
+  await shoot('page.png');
+  await pressIn(q('#palette [data-kind="upscale"]'));
+  check(await until(async () => !(await ask(`${q('#page')}.classList.contains('open')`))), 'a second click takes it away');
   await shoot('drawer.png');
   await pressIn(q('#rail button'));
   check(await until(async () => (await drawerX()) <= 52), 'the Blocks button slides the drawer away');
@@ -266,6 +272,7 @@ try {
   }
   const dropped = await ask("[...d.querySelectorAll('.block .title')].map((e) => e.innerText)");
   check(dropped.length === 9, `nine blocks dropped from the list: ${dropped.join(', ')}`);
+  check(!(await ask(`${q('#page')}.classList.contains('open')`)), 'and no page opened by a drag');
   if (dropped.length !== 9) log('pointer', JSON.stringify(await ask('d.defaultView.pointerLog')));
   const wire = async (a, b) => { const to = await at(b); await drag(await at(a), to); return to; };
   const text = port('b1', 'out', 'text');
@@ -575,6 +582,11 @@ try {
   await press(`[...document.querySelectorAll('.sidebar .monaco-list-row')].find((e) => e.querySelector('.label-name')?.innerText === 'own')`);
   check(await openPage() && await until(async () => (await count('.block.wrong')) === 0 && (await count('.block')) === 2), 'a pipeline with it opens');
   const heads = await ask("[...d.querySelectorAll('#palette .group')].map((e) => e.innerText).join(', ')");
+  await pressIn(q('#palette [data-kind="upscale"]'));
+  check(await until(() => ask(`${q('#page')}.classList.contains('open') && ${q('#page strong')}?.innerText === 'small' && !!${q('#page table')} && !${q('#page script')} && !${q('#page img')} && !d.defaultView.bad`)), 'the page of a block with one shows it drawn, safely, beside the drawer');
+  await shoot('page-drawn.png');
+  await key('Escape');
+  check(await until(async () => !(await ask(`${q('#page')}.classList.contains('open')`))), 'Esc takes it away');
   log('note', `the canvas's own list: ${heads.replaceAll('\n', ' ').slice(0, 200)}`);
   await pressIn(inBar('Run All'));
   await until(dialog);

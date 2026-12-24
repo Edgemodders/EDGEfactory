@@ -8,7 +8,7 @@ The **Blocks** view in the side bar, and the drawer on the canvas, show the same
 
 ## The drawer on the canvas
 
-**Blocks**, on the toolbar at the canvas's left edge, slides the drawer out and in. Drag a block from it onto the paper, or double-click it. Click a group to close or open it; the two buttons at the top, **Expand All** and **Collapse All**, do them all. **Find a block** looks in the closed groups and the hidden ones too. The drawer stays as you left it, in every canvas.
+**Blocks**, on the toolbar at the canvas's left edge, slides the drawer out and in. Drag a block from it onto the paper, or double-click it. A click on a block slides its page out beside the drawer, over the paper, with **Edit the Page...**; a second click or Esc takes it away. Click a group to close or open it; the two buttons at the top, **Expand All** and **Collapse All**, do them all. **Find a block** looks in the closed groups and the hidden ones too. The drawer stays as you left it, in every canvas.
 
 ## Groups
 

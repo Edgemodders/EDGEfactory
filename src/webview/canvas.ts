@@ -8,7 +8,7 @@ import { settingValue } from "../core/settings";
 import { Progress, isPick, makesTakes } from "../core/state";
 import { typeName, typeNames } from "../core/types";
 import { BlockView, Drawer, ToExtension, ToPage } from "../messages";
-import { button, el, svg } from "./dom";
+import { button, cleanHtml, el, svg } from "./dom";
 import { BLOCK_WIDTH, Box, Point, between, fitView, portPoint, toPaper, touches, wirePath, zoomAt } from "./geometry";
 import { Panel } from "./panel";
 
@@ -117,6 +117,8 @@ window.addEventListener("message", (e: MessageEvent<ToPage>) => {
     groups = m.groups;
     edition++;
     drawPalette();
+    if (pageKind && !blockKind(pageKind)) showPage(undefined);
+    else if (pageKind) showPage(pageKind);
     if (!drag) render();
   } else if (m.type === "state") {
     runs = m.blocks;
@@ -129,7 +131,8 @@ window.addEventListener("message", (e: MessageEvent<ToPage>) => {
     showDrawer();
     void palette.offsetWidth;
     document.body.classList.remove("still");
-  } else if (m.type === "refused") say(m.text);
+  } else if (m.type === "page") drawPage(m);
+  else if (m.type === "refused") say(m.text);
   else if (m.type === "reveal") reveal(m.id);
   else if (m.type === "add") {
     flush();
@@ -649,7 +652,11 @@ function drawPalette(): void {
   const searching = !!paletteSearch.value.trim();
   expandButton.disabled = collapseButton.disabled = searching;
   const rows: Node[] = [];
-  const row = (k: BlockKind) => kindButton(k, "kind");
+  const row = (k: BlockKind) => {
+    const r = kindButton(k, "kind");
+    r.classList.toggle("on", k.kind === pageKind);
+    return r;
+  };
   for (const g of groups) {
     const kinds = g.kinds.flatMap((id) => found.find((k) => k.kind === id) ?? []);
     if (!kinds.length) continue;
@@ -680,6 +687,7 @@ function showDrawer(): void {
   palette.classList.toggle("open", drawer.open);
   blocksButton.classList.toggle("on", drawer.open);
   blocksButton.setAttribute("aria-expanded", String(drawer.open));
+  if (!drawer.open && pageKind) showPage(undefined);
 }
 
 function setDrawer(change: Partial<Drawer>, draw = true): void {
@@ -689,11 +697,46 @@ function setDrawer(change: Partial<Drawer>, draw = true): void {
   if (draw) drawPalette();
 }
 
+// A block's page, beside the drawer, over the paper: a click on a block in the drawer opens it.
+const pageView = el("aside");
+pageView.id = "page";
+pageView.setAttribute("aria-label", "The block's page");
+let pageKind: string | undefined;
+/** A click that ended a drag is not one to open a page. */
+let paletteDragged = false;
+
+function showPage(kind: string | undefined): void {
+  pageKind = kind;
+  pageView.classList.toggle("open", !!kind);
+  for (const r of paletteList.querySelectorAll<HTMLElement>("[data-kind]")) r.classList.toggle("on", r.dataset.kind === kind);
+  if (kind) vscode.postMessage({ type: "page", kind });
+}
+
+function drawPage(m: Extract<ToPage, { type: "page" }>): void {
+  if (m.kind !== pageKind) return;
+  const k = blockKind(m.kind);
+  const close = button("×", "Close the page (Esc)", () => showPage(undefined), "icon");
+  const body = el("article");
+  if (!m.text.trim()) body.append(el("p", "dim", "This block has no page yet."));
+  else if (m.html === undefined) body.append(el("pre", "", m.text));
+  else body.append(cleanHtml(m.html));
+  const edit = button(m.text.trim() ? "Edit the Page..." : "Write the Page...", "Its page, a short guide in markdown, in a tab", () => vscode.postMessage({ type: "guide", kind: m.kind }));
+  pageView.replaceChildren(el("header", "", el("h2", "", k?.title ?? m.kind), close), el("p", "about", k?.description ?? ""), body, el("footer", "", edit));
+}
+
+pageView.addEventListener("click", (e) => {
+  const a = (e.target as Element).closest("a");
+  if (!a) return;
+  e.preventDefault();
+  vscode.postMessage({ type: "link", url: a.href });
+});
+
 paletteList.addEventListener("pointerdown", (e) => {
   const from = (e.target as Element).closest<HTMLElement>("[data-kind]");
   if (!from || e.button !== 0) return;
   const start = { x: e.clientX, y: e.clientY };
   let ghost: HTMLElement | undefined;
+  paletteDragged = false;
   begin(from, e, {
     move(m) {
       if (!ghost && Math.hypot(m.clientX - start.x, m.clientY - start.y) < 5) return;
@@ -702,6 +745,7 @@ paletteList.addEventListener("pointerdown", (e) => {
     },
     end(m) {
       ghost?.remove();
+      paletteDragged = !!ghost;
       if (!ghost || !m) return;
       if (document.elementFromPoint(m.clientX, m.clientY)?.closest("#paper")) {
         addBlock(from.dataset.kind!, toPaper(view, inPaper(m)));
@@ -714,10 +758,13 @@ paletteList.addEventListener("dblclick", (e) => {
   const k = (e.target as Element).closest<HTMLElement>("[data-kind]");
   if (k) addBlock(k.dataset.kind!);
 });
-// Enter on a row: a click no pointer made.
+// Enter on a row (a click no pointer made) adds it; a click shows its page, a second one takes it away.
 paletteList.addEventListener("click", (e) => {
   const k = (e.target as Element).closest<HTMLElement>("[data-kind]");
-  if (k && e.detail === 0) addBlock(k.dataset.kind!);
+  if (!k) return;
+  if (e.detail === 0) addBlock(k.dataset.kind!);
+  else if (e.detail === 1 && !paletteDragged) showPage(k.dataset.kind === pageKind ? undefined : k.dataset.kind);
+  paletteDragged = false;
 });
 
 let search: HTMLElement | undefined;
@@ -1027,6 +1074,7 @@ window.addEventListener("keydown", (e) => {
     if (drag) finish(undefined);
     else if (document.activeElement?.matches(".edit")) paper.focus();
     else if (!problemList.hidden) problemList.hidden = true;
+    else if (pageKind) showPage(undefined);
     else if (panel.open) {
       flush();
       panel.show(undefined);
@@ -1140,7 +1188,7 @@ document.addEventListener("click", (e) => {
   setTimeout(() => b.classList.remove("hit"), 100);
 });
 
-document.body.append(paper, palette, rail, panel.element, bar, problemList, topLine, note, broken);
+document.body.append(paper, pageView, palette, rail, panel.element, bar, problemList, topLine, note, broken);
 drawView();
 paper.focus();
 vscode.postMessage({ type: "ready" });

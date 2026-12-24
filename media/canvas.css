@@ -150,6 +150,24 @@ textarea { resize: vertical; user-select: text; }
 #palette .group:disabled { opacity: 1; }
 #palette .group svg { flex: none; }
 #palette .group[aria-expanded="true"] svg { transform: rotate(90deg); }
+/* A block's page, sliding out from the drawer over the paper. */
+#page { position: absolute; left: 260px; top: 0; bottom: 0; width: 360px; max-width: calc(100% - 280px); display: flex; flex-direction: column; overflow-y: auto; padding: 0 16px 16px; background: var(--vscode-sideBar-background, var(--surface)); border-right: 1px solid var(--line); box-shadow: 4px 0 12px rgb(0 0 0 / 35%); transform: translateX(-100%); visibility: hidden; transition: transform .14s ease-out, visibility .14s; user-select: text; }
+#page.open { transform: none; visibility: visible; }
+@media (prefers-reduced-motion: reduce) { #page { transition: none; } }
+#page header { display: flex; justify-content: space-between; align-items: center; padding: 10px 0 4px; }
+#page h2 { margin: 0; font-size: 15px; font-weight: 600; }
+#page header .icon { font-size: 18px; }
+#page .about { margin: 0 0 8px; color: var(--dim); }
+#page article { flex: 1; line-height: 1.55; overflow-wrap: anywhere; border-top: 1px solid var(--line); }
+#page article h1, #page article h2, #page article h3 { margin: 14px 0 6px; line-height: 1.25; }
+#page article h1 { font-size: 18px; } #page article h2 { font-size: 15px; } #page article h3 { font-size: 13px; }
+#page article a { color: var(--vscode-textLink-foreground); }
+#page article code { font-family: var(--vscode-editor-font-family); background: var(--vscode-textCodeBlock-background); padding: 1px 4px; }
+#page article pre { padding: 10px; overflow-x: auto; background: var(--vscode-textCodeBlock-background); } #page article pre code { padding: 0; background: none; }
+#page article table { border-collapse: collapse; } #page article th, #page article td { border: 1px solid var(--line); padding: 4px 8px; text-align: left; }
+#page article blockquote { margin: 8px 0; padding-left: 12px; border-left: 2px solid var(--edge-accent); color: var(--dim); }
+#page footer { padding-top: 12px; }
+#palette .kind.on { border-color: var(--edge-accent); color: var(--edge-accent); }
 .list { overflow-y: auto; min-height: 0; padding-bottom: 10px; }
 .list h3 { margin: 12px 2px 4px; font-size: 11px; font-weight: 600; color: var(--dim); }
 .list p { margin: 10px 4px; }
@@ -195,6 +213,8 @@ textarea { resize: vertical; user-select: text; }
 #bar { position: absolute; left: 64px; bottom: 12px; max-width: calc(100% - 76px); transition: left .14s ease-out; display: flex; flex-wrap: wrap; gap: 4px; align-items: center; padding: 4px; background: var(--surface); border: 1px solid var(--line); }
 #palette.open ~ #bar, #palette.open ~ #problems { left: 272px; }
 #palette.open ~ #bar { max-width: calc(100% - 284px); }
+#page.open ~ #bar, #page.open ~ #problems { left: 632px; }
+#page.open ~ #bar { max-width: calc(100% - 644px); }
 #bar.wrong { border-color: var(--wrong); }
 .progress { padding: 0 6px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 #progress { position: absolute; left: 0; right: 0; top: 0; z-index: 7; height: 3px; overflow: hidden; pointer-events: none; background: color-mix(in srgb, var(--vscode-foreground) 12%, transparent); }
