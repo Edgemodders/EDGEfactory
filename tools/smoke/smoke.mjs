@@ -165,7 +165,11 @@ try {
   await wait(300);
   await shoot('sidebar.png');
   const blockRows = () => win.run(`[...${pane}.querySelectorAll('.monaco-list-row .label-name')].map((e) => e.innerText).join(', ')`);
-  await press(`${pane}.querySelector('.action-label[aria-label^="Collapse All"]')`);
+  // Just after VS Code starts, its own button may miss a press: a second one is told, not hidden.
+  const collapse = `${pane}.querySelector('.action-label[aria-label^="Collapse All"]')`;
+  await press(collapse);
+  await wait(800);
+  if (/Text/.test(await blockRows())) { log('note', 'the first press on Collapse All did nothing; pressed again'); await press(collapse); }
   check(await until(async () => (await blockRows()) === 'Inputs, Images, 3D, EDGE tools, Game, Flow'), `Collapse All leaves the groups: ${await blockRows()}`);
   await press(`${pane}.querySelector('.action-label[aria-label^="Expand All"]')`);
   check(await until(async () => /^Inputs, Text, .*Image to 3D/.test(await blockRows())), 'Expand All opens every group');
@@ -185,6 +189,8 @@ try {
   for (let i = 0; i < 3; i++) await click(...Object.values(await at("[...d.querySelectorAll('#bar button')].find((b) => b.title === 'Zoom out')")));
   const kinds = ['text', 'text-to-image', 'image-to-views', 'image-to-3d', 'edgefab-make-prop', 'edgefab-game-materials', 'add-to-project', 'shadow-box', 'project'];
   const paper = await at(q('#paper'), 0, 0);
+  // A drop was lost in a few runs and the cause is not known: what the page's pointer did is kept, and told when it happens.
+  await ask(`(() => { const w = d.defaultView; w.pointerLog = []; for (const t of ['pointerdown', 'pointerup', 'pointercancel', 'lostpointercapture', 'blur', 'focus']) w.addEventListener(t, (e) => { if (e.target === w || e.pointerId) w.pointerLog.push(t + ' ' + Math.round(e.clientX) + ',' + Math.round(e.clientY)); }, true); return true; })()`);
   const spots = [[330, 120], [520, 120], [710, 120], [900, 120], [330, 340], [520, 340], [710, 340], [900, 340], [520, 520]];
   for (const [i, k] of kinds.entries()) {
     const to = { x: paper.x + spots[i][0], y: paper.y + spots[i][1] };
@@ -193,6 +199,7 @@ try {
   }
   const dropped = await ask("[...d.querySelectorAll('.block .title')].map((e) => e.innerText)");
   check(dropped.length === 9, `nine blocks dropped from the list: ${dropped.join(', ')}`);
+  if (dropped.length !== 9) log('pointer', JSON.stringify(await ask('d.defaultView.pointerLog')));
   const wire = async (a, b) => { const to = await at(b); await drag(await at(a), to); return to; };
   const text = port('b1', 'out', 'text');
   const refused = await wire(text, port('b4', 'in', 'image'));
@@ -310,6 +317,20 @@ try {
   check(await until(() => ask(`!${q('#broken')}.hidden && /not valid JSON/.test(${q('#broken')}.innerText)`)), 'a file that is not JSON says so on the canvas');
   fs.writeFileSync(file, text1);
   check(await until(() => ask(`${q('#broken')}.hidden && d.querySelectorAll('.block').length === 10`)), 'and the canvas comes back when it is put right');
+  // A pipeline saved outside the open folder is listed too, with its folder.
+  const outside = path.join(T, 'outside');
+  fs.mkdirSync(outside);
+  const pipes = await boxOf("[...document.querySelectorAll('.sidebar .pane-header')][0]");
+  await mouse('mouseMoved', pipes.x, pipes.y);
+  await wait(300);
+  await press("[...document.querySelectorAll('.sidebar .pane')][0].querySelector('.action-label[aria-label^=\"New Pipeline\"]')");
+  await until(() => win.run("!!document.activeElement?.closest('.quick-input-widget')"));
+  await win.run('document.activeElement.select()');
+  await win.send('Input.insertText', { text: path.join(outside, 'far.factory.json') });
+  await wait(500);
+  await key('Enter');
+  check(await until(() => win.run(`${names}.includes('far') && ${names}.includes('crate')`)), 'a pipeline made outside the open folder is in the Pipelines view too');
+  await shoot('outside.png');
   // The page of VS Code's own webview logs some of its own; only what names our script counts.
   check(!errors.length, `no errors on the page${errors.length ? `: ${errors.join(' | ')}` : ''}`);
   await Promise.race([win.send('Browser.close'), wait(1000)]);

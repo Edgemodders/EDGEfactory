@@ -7,8 +7,8 @@ import { DOCS_URL } from "./links";
 import { BlocksView, PipelinesView, createPipeline, doubleClick, expandAll } from "./views";
 
 export function activate(context: vscode.ExtensionContext): void {
-  const canvas = new CanvasProvider(context);
-  const pipelines = new PipelinesView();
+  const pipelines = new PipelinesView(context);
+  const canvas = new CanvasProvider(context, (file) => void pipelines.remember(file));
   const blocks = vscode.window.createTreeView("edgefactory.blocks", { treeDataProvider: new BlocksView(), showCollapseAll: true });
   const command = (id: string, run: (...args: any[]) => unknown) => vscode.commands.registerCommand(id, run);
   /** The file a command is for: the row it was pressed on, or the tab in front. */
@@ -26,6 +26,7 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.window.registerTreeDataProvider("edgefactory.pipelines", pipelines),
     blocks,
     command("edgefactory.newPipeline", createPipeline),
+    command("edgefactory.forgetPipeline", (uri?: vscode.Uri) => uri && pipelines.forget(uri)),
     command("edgefactory.addBlock", (kind?: BlockKind) => kind && canvas.addBlock(kind.kind)),
     command("edgefactory.blockClicked", doubleClick((kind) => canvas.addBlock(kind.kind))),
     command("edgefactory.expandBlocks", () => expandAll(blocks)),

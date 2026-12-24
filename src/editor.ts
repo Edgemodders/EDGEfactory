@@ -18,7 +18,7 @@ export class CanvasProvider implements vscode.CustomTextEditorProvider {
   /** The canvas last in front: where the side bar's blocks go. */
   private last: CanvasSession | undefined;
 
-  constructor(private readonly context: vscode.ExtensionContext) {}
+  constructor(private readonly context: vscode.ExtensionContext, private readonly opened: (file: vscode.Uri) => void) {}
 
   resolveCustomTextEditor(document: vscode.TextDocument, panel: vscode.WebviewPanel): void {
     const root = this.context.extensionUri;
@@ -27,6 +27,7 @@ export class CanvasProvider implements vscode.CustomTextEditorProvider {
     const session = new CanvasSession(this.context, document, panel);
     this.sessions.add(session);
     this.last = session;
+    this.opened(document.uri);
     const subs = [
       panel.webview.onDidReceiveMessage((m: ToExtension) => session.onMessage(m)),
       vscode.workspace.onDidChangeTextDocument((e) => {

@@ -2,7 +2,7 @@
   "name": "edgefactory",
   "displayName": "EDGEfactory",
   "description": "An AI automation and pipeline builder for Cyberpunk 2077: turn a concept into a game-ready asset, step by step. In early development.",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "publisher": "edgemodders",
   "preview": true,
   "pricing": "Free",
@@ -69,7 +69,7 @@
       {
         "view": "edgefactory.pipelines",
         "when": "workspaceFolderCount == 0",
-        "contents": "Open a folder to list its pipelines here.\n[Open Folder](command:vscode.openFolder)\n[New Pipeline...](command:edgefactory.newPipeline)"
+        "contents": "No pipelines yet. Make one anywhere, or open a folder to list the ones in it.\n[New Pipeline...](command:edgefactory.newPipeline)\n[Open Folder](command:vscode.openFolder)"
       }
     ],
     "commands": [
@@ -109,6 +109,11 @@
         "icon": "$(type-hierarchy-sub)"
       },
       {
+        "command": "edgefactory.forgetPipeline",
+        "title": "Remove from the List",
+        "category": "EDGEfactory"
+      },
+      {
         "command": "edgefactory.openDocs",
         "title": "Open the Docs",
         "category": "EDGEfactory",
@@ -141,8 +146,13 @@
         },
         {
           "command": "edgefactory.openAsText",
-          "when": "view == edgefactory.pipelines && viewItem == pipeline",
+          "when": "view == edgefactory.pipelines && viewItem =~ /^pipeline/",
           "group": "1_open"
+        },
+        {
+          "command": "edgefactory.forgetPipeline",
+          "when": "view == edgefactory.pipelines && viewItem == 'pipeline outside'",
+          "group": "2_list"
         }
       ],
       "editor/title": [
@@ -164,6 +174,10 @@
         },
         {
           "command": "edgefactory.blockClicked",
+          "when": "false"
+        },
+        {
+          "command": "edgefactory.forgetPipeline",
           "when": "false"
         },
         {
