@@ -664,6 +664,7 @@ try {
   await pressIn(block('b1', '.resume'));
   await goes('Make It');
   check(await until(async () => (await count('.working')) === 1 && (await ask(`!${q('#progress')}.hidden && ${q('#progress')}.classList.contains('going') && /Running: 0 of 2 done, 0%/.test(${q('#bar')}.innerText)`)), 40, 50), 'Resume on the block goes on; the block and the canvas show they work');
+  check(await ask(`d.defaultView.getComputedStyle(${q('.working')}, '::after').animationName === 'working' && d.defaultView.getComputedStyle(${q('#progress')}, '::after').animationName === 'working'`), 'and both lines move, with the animations of Windows off too');
   await shoot('working.png');
   check(await until(async () => (await state('b3')) === 'done' && (await ask(`${q('#progress')}.hidden && ${inBar('Resume')}.hidden`))), 'to the end, and then the bar is quiet');
   const sent = service.calls.at(-1).body;
@@ -706,6 +707,26 @@ try {
   await drag(await at(q('#palette [data-kind="image-file"]')), left);
   await drop(left);
   await until(async () => (await count('.block')) === 2);
+  // A click in an Image file block asks for its file; a double-click on its picture opens that, and asks for nothing.
+  fs.writeFileSync(path.join(work, 'mine.png'), picture(64, 5));
+  const asks = () => win.run("(() => { const w = document.querySelector('.quick-input-widget'); return !!w && w.style.display !== 'none' && /Image file/.test(w.innerText); })()");
+  await pressIn("[...d.querySelectorAll('.result.choose')].find((e) => /Click to choose a file/.test(e.innerText))");
+  check(await until(asks), 'a click in an empty Image file block asks for its file');
+  await wait(400);
+  await key('a', 2);
+  await win.send('Input.insertText', { text: path.join(work, 'mine.png') });
+  await wait(500);
+  await key('Enter');
+  check(await until(() => ask(`${q('.picture.choose img')}?.naturalWidth === 64`)), 'and shows the one chosen');
+  await double(...Object.values(await at(q('.picture.choose'))));
+  check(await until(() => win.run("/mine\\.png/.test(document.querySelector('.tab.active')?.innerText ?? '')")) && !(await wait(600)) && !(await asks()), 'a double-click on the picture opens it and asks for nothing');
+  await key('w', 2);
+  await openPage();
+  await until(() => ask(`${q('.picture.choose img')}?.naturalWidth === 64`));
+  await pressIn(q('.picture.choose'));
+  check(await until(asks), 'a click on the picture asks for another');
+  await key('Escape');
+  await until(async () => !(await asks()));
   const pipeId = await ask("[...d.querySelectorAll('.block')].find((b) => b.querySelector('.title')?.innerText === 'inner').dataset.id");
   const fileId = await ask("[...d.querySelectorAll('.block')].find((b) => b.querySelector('.title')?.innerText === 'Image file').dataset.id");
   const into = await at(q(`[data-id="${pipeId}"] [data-side="in"][data-port="b2.references"] i`));

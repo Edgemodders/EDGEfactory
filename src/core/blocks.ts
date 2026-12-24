@@ -48,7 +48,7 @@ export interface BlockKind {
   works?: boolean;
   /** The setting shown inside the block, for a kind whose result is what the creator typed or chose. */
   shows?: string;
-  /** What it shows can be typed in the block itself, on the canvas. */
+  /** What it shows can be typed in the block itself, on the canvas, or its file or folder chosen with a click there. */
   inline?: boolean;
   /** Made by the person or their assistant (own.ts), not EDGEfactory's. */
   own?: boolean;
@@ -101,21 +101,21 @@ export const BLOCK_KINDS: BlockKind[] = [
     settings: settings({ text: { type: "string", title: "Text", format: "multiline", default: "" } }),
   },
   {
-    kind: "image-file", title: "Image file", group: "Inputs", runner: "local", works: true, shows: "file",
+    kind: "image-file", title: "Image file", group: "Inputs", runner: "local", works: true, shows: "file", inline: true,
     description: "A picture from this PC.",
     inputs: [],
     outputs: [{ id: "image", title: "Image", type: "image" }],
     settings: settings({ file: { type: "string", title: "File", format: "file", extensions: ["png", "jpg", "jpeg"], default: "" } }),
   },
   {
-    kind: "model-file", title: "Model file", group: "Inputs", runner: "local", works: true, shows: "file",
+    kind: "model-file", title: "Model file", group: "Inputs", runner: "local", works: true, shows: "file", inline: true,
     description: "A 3D model from this PC, as a GLB.",
     inputs: [],
     outputs: [{ id: "model", title: "Model", type: "model" }],
     settings: settings({ file: { type: "string", title: "File", format: "file", extensions: ["glb"], default: "" } }),
   },
   {
-    kind: "project", title: "Project", group: "Inputs", runner: "local", works: true, shows: "folder",
+    kind: "project", title: "Project", group: "Inputs", runner: "local", works: true, shows: "folder", inline: true,
     description: "The WolvenKit project a game object is built into.",
     inputs: [],
     outputs: [{ id: "project", title: "Project", type: "project" }],

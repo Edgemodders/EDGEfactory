@@ -69,12 +69,13 @@ const broken = el("div");
 broken.id = "broken";
 broken.hidden = true;
 
+const browse = (id: string, key: string) => {
+  flush();
+  vscode.postMessage({ type: "browse", id, key });
+};
 const panel = new Panel({
   set: (id, key, value) => change([{ op: "set", id, key, value }]),
-  browse: (id, key) => {
-    flush();
-    vscode.postMessage({ type: "browse", id, key });
-  },
+  browse,
   closed: () => paper.focus(),
   guide: (kind) => vscode.postMessage({ type: "guide", kind }),
   sources: (id, port) => (pipeline?.wires ?? []).filter((w) => w.to.block === id && w.to.port === port).map((w) => {
@@ -433,19 +434,28 @@ function drawRunning(): void {
 function resultOf(b: Block, kind: BlockKind | undefined): HTMLElement {
   if (!kind) return el("div", "result dim", "Unknown block");
   if (!kind.shows) return runResult(b, kind);
-  if (kind.inline) return editorOf(b, kind);
-  const value = String(settingValue(kind.settings, b.settings, kind.shows) ?? "");
   const format = kind.settings.properties[kind.shows].format;
-  if (!value.trim()) return el("div", "result dim", format === "file" ? "No file chosen" : format === "folder" ? "No folder chosen" : "Nothing written yet");
+  const path = format === "file" || format === "folder";
+  if (kind.inline && !path) return editorOf(b, kind);
+  const value = String(settingValue(kind.settings, b.settings, kind.shows) ?? "");
+  // A click in it chooses the file or folder (dragBlocks), unless the block's properties say not to.
+  const choosing = (e: HTMLElement, words: string) => {
+    if (!kind.inline || !path) return e;
+    e.classList.add("choose");
+    e.title = words;
+    return e;
+  };
+  if (!value.trim()) return choosing(el("div", "result dim", !path ? "Nothing written yet" : kind.inline ? `Click to choose a ${format}` : `No ${format} chosen`), `Click to choose a ${format}`);
   const r = el("div", "result words", format === "multiline" ? value : value.split(/[\\/]/).filter(Boolean).pop() ?? value);
-  if (format !== "multiline") r.title = value;
+  if (path) r.title = value;
+  choosing(r, `${value}\nClick to choose another ${format}`);
   const missing = format !== "multiline" && runs[b.id]?.missing;
   if (missing) r.append(el("div", "gone", missing));
   const url = runs[b.id]?.url;
   if (!url) return r;
   const frame = el("div", "picture", picture(b.id, url, value));
   frame.title = "Double-click to open it";
-  return el("div", "made", frame, el("div", "line", r.textContent ?? ""));
+  return choosing(el("div", "made", choosing(frame, `Click to choose another ${format}, double-click to open it`), el("div", "line", r.textContent ?? "")), `${value}\nClick to choose another ${format}`);
 }
 
 const line = (d: string) => svg("path", { d, stroke: "currentColor", "stroke-width": "1.2", fill: "none" });
@@ -941,8 +951,9 @@ paper.addEventListener("dblclick", (e) => {
   if (!pipeline || !target) return;
   const block = target.closest<HTMLElement>(".block") ?? undefined;
   const shown = target.closest<HTMLElement>(".picture, .take");
+  clearTimeout(chooseTimer);
   if (block && shown) return vscode.postMessage({ type: "picture", id: block.dataset.id!, ...(shown.dataset.take ? { take: shown.dataset.take } : {}) });
-  if (target.closest("#search, button, .port, [data-wire], .edit")) return;
+  if (target.closest("#search, button, .port, [data-wire], .edit, .choose")) return;
   const kind = block && findBlock(pipeline, block.dataset.id!)?.kind;
   if (kind?.startsWith(PIPELINE_PREFIX)) vscode.postMessage({ type: "openPipeline", kind });
   else if (block) openPanel(block.dataset.id!);
@@ -986,8 +997,18 @@ function dragBand(e: PointerEvent): void {
   });
 }
 
+/** A click that may be the first of a double-click, which opens the picture: the file is asked for a moment later. */
+let chooseTimer: ReturnType<typeof setTimeout> | undefined;
+function choose(id: string, target: Element): void {
+  const key = blockKind(findBlock(pipeline!, id)?.kind ?? "")?.shows;
+  if (!key) return;
+  clearTimeout(chooseTimer);
+  chooseTimer = setTimeout(() => browse(id, key), target.closest(".picture") ? 350 : 0);
+}
+
 function dragBlocks(e: PointerEvent, id: string): void {
   const was = selected.has(id);
+  const chooser = !e.shiftKey && (e.target as Element).closest(".choose");
   if (e.shiftKey) {
     select(was ? [...selected].filter((x) => x !== id) : [...selected, id]);
     if (was) return;
@@ -1010,6 +1031,7 @@ function dragBlocks(e: PointerEvent, id: string): void {
       if (moves.length) change([{ op: "move", moves }]);
       else if (at) render();
       else if (was && !e.shiftKey) select([id]); // a click on one of several leaves that one
+      if (m && !at && chooser) choose(id, chooser);
     },
   });
 }

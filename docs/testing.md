@@ -104,10 +104,14 @@ Every test of EDGEfactory, with its steps for running again and each run's resul
 | 8 | Run **Upscale** a second time, then point at the arrows under its picture | **Previous Result** and **Next Result** |
 | 9 | Point at **Text** in the Blocks view, press its gear, and take the checkmark off **Type in the block on the canvas** | A click on the text in the block now opens its settings. Put the checkmark back |
 | 10 | **Look:** is it plain what went wrong, and where, when a pipeline stops? | Yes or no |
+| 11 | From 0.8.1: click in an **Image file** block with no file, and choose a picture. Then click the picture in the block | The file dialog each time, with no settings panel |
+| 12 | From 0.8.1: double-click the picture in the block | It opens in a tab, and no dialog comes |
 
 | Run | By | Result |
 |---|---|---|
 | 2026-12-24 | Claude, by script (`node tools/smoke/smoke.mjs blocks`), with a stand-in for OpenAI | Steps 1, 4, 5 and 6 passed, 2 with **Show Block**, 3 with the ✕, 7 with **Resume** on the block. Not run: a real call with two pictures |
+| 2026-12-24 | The owner, in 0.4.0 to 0.8.0 | Steps 1 to 6 and 8 to 10 passed. **7 is open:** the lines on the canvas and the block stood still. Cause: Windows' animation effects are off on that PC, and the page then drew a still line. Since 0.8.1 they move there too, as VS Code's own loading line does |
+| 2026-12-24 | Claude, by script (0.8.1), on the same PC with the animations off | Both lines have their moving animation (7); 11 and 12 passed |
 
 ### The drawer of blocks (EDGEfactory 0.7.0)
 
@@ -184,3 +188,4 @@ The owner's observations while testing and using it:
 | 7 | 2026-12-24 | New groups and dragging between groups were not found in 0.3.0: looked for in the canvas's own block list, they were in the Blocks view | The owner found them. With a Blocks view that can be searched, filtered and dragged from onto the canvas, the canvas needs no list of its own: Dragging onto the canvas must stay, and VS Code gives a plain drag from a side bar tree to a page only with Shift held. The owner's choice, to try: keep the canvas's list as a drawer. Built in 0.5.0 |
 | 8 | 2026-12-24 | While testing 0.5.0: a red title bar on a selected block with an error; a pipeline opened again at the fit zoom; a book on the Blocks view for its wiki page (a reminder: the page does not exist yet); a Properties view for the block chosen in the Blocks view, without the page; the Pipelines view's book to that view's own page, the main docs from a book on the side bar's own header in EDGEkit, and a book on the canvas tab for the canvas's page | Built in 0.6.0: "Properties view, books and the fit view" above. The wiki has no EDGEfactory pages before a first release, so the books open the docs site until then (`src/docsPages.ts`) |
 | 9 | 2026-12-24 | Pipelines as blocks: drag a pipeline onto the canvas as one block with its loose inputs and outputs as ports, a double-click opens it, a Pipelines button and drawer on the canvas's toolbar, and New Group... on the Pipelines view, reflected in the drawer | Planned with the owner the same day: the block, the drawer and the groups first (0.8.0, "Pipelines as blocks" above), then running, with an inner Pick's choices shown on the block |
+| 10 | 2026-12-24 | A click in the Image file block should bring the file dialog at once, as a setting, in place of opening its settings first | Built in 0.8.1 for Image file, Model file and Project, on unless the block's properties turn it off: "Errors, progress and references", steps 11 and 12 |

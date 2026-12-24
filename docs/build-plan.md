@@ -164,6 +164,7 @@ Asked for by the owner on 2026-12-24, from step 2 of F2's hand test.
 | When it goes | By its ✕, by **Clear Errors**, when it runs again, or by itself once what the block is given or lacks changes. Errors are not kept in the file, and go when the canvas is closed |
 | Resume | The runner keeps what a run left undone. **Resume** runs that, or only the part from one block on; a done block does not run again. **Stop** for the whole run forgets it |
 | A done block run again that fails | Its older result stays and goes on to the blocks after it; clearing the error makes it done again |
+| The working lines | They move with Windows' animation effects off too, as VS Code's own loading line does (0.8.1, from the owner's test) |
 | Progress | Done blocks of those the run is over; a Text or an Image file is not counted |
 | Reference order | The order of the wires in the pipeline file (`order` in `src/core/ops.ts`), which is the order of the pictures in the request. OpenAI's prompting guide says to call them Image 1, Image 2; that the service counts them in the order sent is not stated there, and step 7 of the hand test looks |
 

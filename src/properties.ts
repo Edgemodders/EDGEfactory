@@ -8,6 +8,9 @@ import { Catalogue } from "./catalogue";
 import { BLOCK_KINDS, BlockKind, blockKind } from "./core/blocks";
 import { FromProperties, ToProperties } from "./messages";
 
+/** What the checkbox for a block used on the canvas itself says, by what it takes. */
+const INLINE_WORDS = { multiline: "Type in the block on the canvas", file: "Click in the block on the canvas to choose the file", folder: "Click in the block on the canvas to choose the folder" };
+
 const open = new Map<string, Properties>();
 
 export function showProperties(context: vscode.ExtensionContext, blocks: Catalogue, kind: BlockKind): void {
@@ -48,7 +51,7 @@ class Sheet {
     this.post({
       type: "block", kind: k.kind, title: this.about?.title ?? k.title, description: this.about?.description ?? k.description, group: this.blocks.groupOf(k), groups: this.blocks.groups.map((g) => g.name),
       page: this.withPage ? this.page ?? this.blocks.files.page(k.kind) : "", own: !!k.own, changed: !!shipped && (shipped.title !== k.title || shipped.description !== k.description),
-      ...(shipped?.inline ? { inline: this.about?.inline ?? k.inline } : {}),
+      ...(shipped?.inline ? { inline: this.about?.inline ?? k.inline, inlineWords: INLINE_WORDS[shipped.settings.properties[shipped.shows!].format ?? "multiline"] } : {}),
     });
   }
 

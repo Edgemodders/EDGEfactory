@@ -98,7 +98,7 @@ export type FromProperties =
 export type ToProperties =
   /** No block is chosen. */
   | { type: "none" }
-  | { type: "block"; kind: string; title: string; description: string; group: string; groups: string[]; page: string; own: boolean; changed: boolean; inline?: boolean }
+  | { type: "block"; kind: string; title: string; description: string; group: string; groups: string[]; page: string; own: boolean; changed: boolean; inline?: boolean; inlineWords?: string }
   /** The page drawn; with no html, the editor cannot draw markdown. */
   | { type: "preview"; of: string; html?: string }
   | { type: "saved"; error?: string };

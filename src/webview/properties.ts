@@ -27,7 +27,7 @@ description.maxLength = 400;
 const inline = el("input");
 inline.type = "checkbox";
 inline.id = "inline";
-const inlineLabel = el("label", "", "Type in the block on the canvas");
+const inlineLabel = el("label");
 inlineLabel.htmlFor = inline.id;
 const inlineRow = el("div", "check", inline, inlineLabel);
 inlineRow.hidden = true;
@@ -114,6 +114,7 @@ window.addEventListener("message", (e: MessageEvent<ToProperties>) => {
     reset.hidden = !m.changed;
     inlineRow.hidden = m.inline === undefined;
     inline.checked = !!m.inline;
+    inlineLabel.textContent = m.inlineWords ?? "";
   } else if (m.type === "preview") {
     if (m.of !== text.value && document.activeElement === text) return; // a later one follows
     const into = document.createDocumentFragment();
