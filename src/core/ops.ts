@@ -4,7 +4,7 @@
 import { blockKind } from "./blocks";
 import { pickInside } from "./pipes";
 import { settingOf, valueProblem } from "./settings";
-import { Block, End, Pipeline, Wire, findBlock, nextId, sameEnd, sameWire, snap, titleOf, wireProblem } from "./pipeline";
+import { Block, End, FORMAT, Pipeline, Wire, findBlock, nextId, parsePipeline, sameEnd, sameWire, snap, titleOf, wireProblem } from "./pipeline";
 
 export type Op =
   | { op: "add"; kind: string; x: number; y: number; id?: string; settings?: Record<string, unknown> }
@@ -109,19 +109,33 @@ export function connectOps(p: Pipeline, from: End, to: End): { ops: Op[]; replac
   return { ops: [{ op: "disconnect", from: old.from, to: old.to }, connect], replaces: old };
 }
 
-/** The changes that copy blocks, the wires between them included, and the copies' ids. */
-export function duplicateOps(p: Pipeline, ids: readonly string[], after = 0, by = 32): { ops: Op[]; ids: string[] } {
+/** Blocks taken out of a pipeline to be put in again, there or in another: what they are set to, and the wires between them. Their results stay behind. */
+export interface Clip {
+  blocks: Pick<Block, "id" | "kind" | "x" | "y" | "settings">[];
+  wires: Wire[];
+}
+
+export function clipOf(p: Pipeline, ids: readonly string[]): Clip {
+  const has = new Set(ids);
+  return {
+    blocks: p.blocks.filter((b) => has.has(b.id)).map(({ id, kind, x, y, settings }) => ({ id, kind, x, y, settings: structuredClone(settings) })),
+    wires: p.wires.filter((w) => has.has(w.from.block) && has.has(w.to.block)).map((w) => ({ from: { ...w.from }, to: { ...w.to } })),
+  };
+}
+
+/** The changes that put blocks in, moved by so much, and their new ids. A kind this EDGEfactory does not know is left out. */
+export function pasteOps(p: Pipeline, clip: Clip, by: { x: number; y: number }, after = 0): { ops: Op[]; ids: string[] } {
   let last = after;
   const copies = new Map<string, string>();
   const ops: Op[] = [];
-  for (const b of p.blocks.filter((x) => ids.includes(x.id) && blockKind(x.kind))) {
+  for (const b of clip.blocks.filter((x) => blockKind(x.kind))) {
     const id = nextId(p, last);
     last = Number(id.slice(1));
     copies.set(b.id, id);
-    ops.push({ op: "add", id, kind: b.kind, x: b.x + by, y: b.y + by, settings: structuredClone(b.settings) });
+    ops.push({ op: "add", id, kind: b.kind, x: b.x + by.x, y: b.y + by.y, settings: structuredClone(b.settings) });
   }
   let made = applyOps(p, ops);
-  for (const w of p.wires) {
+  for (const w of clip.wires) {
     const [from, to] = [copies.get(w.from.block), copies.get(w.to.block)];
     if (!from || !to) continue;
     const wire = { from: { block: from, port: w.from.port }, to: { block: to, port: w.to.port } };
@@ -131,4 +145,28 @@ export function duplicateOps(p: Pipeline, ids: readonly string[], after = 0, by 
     ops.push(op);
   }
   return { ops, ids: [...copies.values()] };
+}
+
+/** The changes that copy blocks beside themselves, and the copies' ids. */
+export const duplicateOps = (p: Pipeline, ids: readonly string[], after = 0, by = 32) => pasteOps(p, clipOf(p, ids), { x: by, y: by }, after);
+
+const CLIP = "blocks";
+/** Blocks as text for the clipboard; `folder` is their pipeline's, which the files they name are beside. */
+export const clipText = (clip: Clip, folder: string): string => JSON.stringify({ format: FORMAT, edgefactory: CLIP, folder, ...clip }, null, 2);
+
+/** The blocks in a clipboard's text, for a pipeline in `folder`: from another folder, their files are named in full. */
+export function readClip(text: string, folder: string): Clip | undefined {
+  if (!/"edgefactory"/.test(text)) return undefined;
+  const { pipeline: p } = parsePipeline(text);
+  if (p?.edgefactory !== CLIP || !p.blocks.length) return undefined;
+  const from = typeof p.folder === "string" ? p.folder : "";
+  const clip = clipOf(p, p.blocks.map((b) => b.id));
+  if (!from || from === folder) return clip;
+  for (const b of clip.blocks) {
+    for (const [k, s] of Object.entries(blockKind(b.kind)?.settings.properties ?? {})) {
+      const v = b.settings[k];
+      if ((s.format === "file" || s.format === "folder") && typeof v === "string" && v.trim() && !/^([a-z]:)?[\\/]/i.test(v)) b.settings[k] = `${from}/${v}`;
+    }
+  }
+  return clip;
 }

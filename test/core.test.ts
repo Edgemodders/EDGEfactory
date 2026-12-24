@@ -4,7 +4,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { BLOCK_KINDS, GROUPS, blockKind, findKinds } from "../src/core/blocks";
 import { Pipeline, checkPipeline, newPipeline, nextId, outputType, parsePipeline, serializePipeline, wireProblem, withEnding } from "../src/core/pipeline";
-import { Op, applyOps, connectOps, duplicateOps } from "../src/core/ops";
+import { Op, applyOps, clipOf, clipText, connectOps, duplicateOps, pasteOps, readClip } from "../src/core/ops";
 import { schemaProblems } from "../src/core/settings";
 import { PORT_TYPES } from "../src/core/types";
 import { fitView, toPaper, touches, zoomAt } from "../src/webview/geometry";
@@ -185,4 +185,18 @@ test("zooming keeps the place under the pointer, and Fit shows every block", () 
 test("blockKind finds a kind by its name only", () => {
   assert.equal(blockKind("text")?.title, "Text");
   assert.equal(blockKind("toString"), undefined);
+});
+
+test("blocks copied as text go into another pipeline with their wires, and their files are named in full from another folder", () => {
+  const p = applyOps(example(), [add("b10", "image-file"), { op: "set", id: "b10", key: "file", value: "in/a.png" }, wire("b10", "image", "b2", "references")]);
+  const text = clipText(clipOf(p, ["b2", "b10"]), "C:/one");
+  assert.deepEqual(readClip(text, "C:/one"), clipOf(p, ["b2", "b10"]));
+  const clip = readClip(text, "D:/two")!;
+  assert.equal(clip.blocks.find((b) => b.kind === "image-file")!.settings.file, "C:/one/in/a.png");
+  const { ops, ids } = pasteOps(newPipeline("other"), clip, { x: 16, y: 32 }, 4);
+  const made = applyOps(newPipeline("other"), ops);
+  assert.deepEqual(ids, ["b5", "b6"]);
+  assert.deepEqual(made.blocks.map((b) => [b.id, b.kind, b.x, b.y]), [["b5", "text-to-image", 336, 32], ["b6", "image-file", 16, 32]]);
+  assert.deepEqual(made.wires, [{ from: { block: "b6", port: "image" }, to: { block: "b5", port: "references" } }]);
+  for (const other of ["", "some words", '{"edgefactory": 1}', serializePipeline(p)]) assert.equal(readClip(other, "C:/one"), undefined);
 });

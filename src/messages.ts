@@ -70,12 +70,14 @@ export type ToExtension =
   | { type: "link"; url: string }
   /** A pipeline block's pipeline, in its own tab. */
   | { type: "openPipeline"; kind: string }
+  /** The blocks selected, as the clipboard has them, to make a pipeline of. */
+  | { type: "makePipeline"; clip: string }
   | { type: "drawer"; drawer: Drawer }
   /** Opens a block's picture in a tab. */
   | { type: "picture"; id: string; take?: string; port?: string; inside?: string };
 
 export type ToPage =
-  | { type: "load"; ack: number; pipeline?: Pipeline; error?: string; highest?: number }
+  | { type: "load"; ack: number; pipeline?: Pipeline; error?: string; highest?: number; folder?: string }
   | { type: "state"; progress?: Progress; blocks: Record<string, BlockView> }
   /** Goes to a block, such as one with an error. */
   | { type: "reveal"; id: string }
@@ -85,7 +87,9 @@ export type ToPage =
   /** The page asked for; with no html, the editor cannot draw markdown. */
   | { type: "page"; kind: string; text: string; html?: string }
   | { type: "refused"; text: string }
-  | { type: "add"; kind: string };
+  | { type: "add"; kind: string }
+  /** Make Pipeline was chosen: the page answers with the blocks selected. */
+  | { type: "makePipeline" };
 
 /** A block's properties, in a tab or in the side bar's view (src/properties.ts). Each change names the block it is for. */
 export type FromProperties =

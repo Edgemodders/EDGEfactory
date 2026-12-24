@@ -1,0 +1,51 @@
+// The Desk: EDGEfactory's own place for pipelines being worked on outside any project, %LOCALAPPDATA%\\EDGEfactory\\desk,
+// as the other EDGE tools' Desks. Each is a pipeline file like any other, with its results beside it. No VS Code.
+import * as fs from "node:fs";
+import * as os from "node:os";
+import * as path from "node:path";
+import { FILE_ENDING, serializePipeline, newPipeline } from "./core/pipeline";
+import { Clip, applyOps, pasteOps, readClip } from "./core/ops";
+import { pipesOut } from "./core/pipes";
+import { pathsOf } from "./paths";
+
+/** Its name as a group in the Pipelines view and the drawer. */
+export const DESK = "Desk";
+
+export const deskFolder = (): string => path.join(process.env.LOCALAPPDATA ?? path.join(os.homedir(), "AppData", "Local"), "EDGEfactory", "desk");
+export const deskFile = (name: string): string => path.join(deskFolder(), `${name.trim()}${FILE_ENDING}`);
+export const onDesk = (file: string): boolean => path.dirname(file).toLowerCase() === deskFolder().toLowerCase();
+
+/** The pipelines on the Desk, by their files. */
+export function deskFiles(): string[] {
+  try {
+    return fs.readdirSync(deskFolder()).filter((f) => f.endsWith(FILE_ENDING)).map((f) => path.join(deskFolder(), f));
+  } catch {
+    return []; // nothing was put on it yet
+  }
+}
+
+/** Why a pipeline on the Desk cannot have this name: it names its file. */
+export function deskNameProblem(name: string): string | undefined {
+  const n = name.trim();
+  if (!n) return "Give the pipeline a name";
+  if (n.length > 80) return "Use 80 letters or fewer";
+  if (/[<>:"/\\|?*\u0000-\u001f]/.test(n)) return 'A name cannot have < > : " / \\ | ? or *';
+  if (/^\.|\.$/.test(n) || /^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i.test(n)) return `Windows does not take "${n}" as a file's name`;
+  if (fs.existsSync(deskFile(n))) return `There is a pipeline "${n}" on the Desk already`;
+  return undefined;
+}
+
+/** Puts blocks on the Desk as a pipeline of their own, from the clipboard's text for them (core/ops.ts); gives its file. */
+export function putOnDesk(name: string, text: string): string {
+  const no = deskNameProblem(name);
+  if (no) throw new Error(no);
+  const file = deskFile(name);
+  const clip: Clip | undefined = readClip(text, path.dirname(file).split(path.sep).join("/"));
+  if (!clip) throw new Error("There are no blocks to make a pipeline of");
+  const by = { x: -Math.min(...clip.blocks.map((b) => b.x)), y: -Math.min(...clip.blocks.map((b) => b.y)) };
+  const empty = newPipeline(name.trim());
+  const p = applyOps(empty, pasteOps(empty, clip, by).ops);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, serializePipeline(pipesOut(p, pathsOf(file))), { flag: "wx" });
+  return file;
+}

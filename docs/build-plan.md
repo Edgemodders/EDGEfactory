@@ -203,6 +203,8 @@ Asked for by the owner on 2026-12-24; the plan, agreed the same day: the block, 
 | Running (0.9.0) | `flatten` in `pipes.ts` lays the blocks of each pipeline block out in the outer pipeline, at any depth, with ids after its own (`b5-b2`), and the runner runs that: one order, one cost question, one progress. Files named in the inner pipeline are read from its own folder (`withFullPaths`) |
 | Results and choices | A folder `b5-b2` in the outer pipeline's results. A take chosen inside is kept on the pipeline block in the outer file, `"inside": { "b3": { "take", "key" } }`, never in the inner file |
 | What the block shows | `pipeView` in `src/running.ts`: one status for the blocks in it, what comes out of its ports, and its Picks |
+| Cut, copy and paste (0.10.0) | VS Code's own menu and keys reach the page as `cut`, `copy` and `paste` events. The blocks go as text, a small pipeline with a mark and its folder (`clipText`, `readClip` in `src/core/ops.ts`); from another folder their files are named in full |
+| Make Pipeline and the Desk (0.10.0) | `src/desk.ts`: `%LOCALAPPDATA%\EDGEfactory\desk`, as the other EDGE tools' Desks. The page sends the blocks as the clipboard has them, and they are pasted into a new pipeline there. The menu entry is a `webview/context` item, shown while a block is selected |
 | Not in it | Older results of a block inside cannot be gone through on the pipeline block; the newest goes on |
 
 ## Later phases: what each builds on

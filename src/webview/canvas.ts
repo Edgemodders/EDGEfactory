@@ -2,7 +2,7 @@
 // the right. Blocks are elements, wires one SVG layer. A change shows here at once and goes to the
 // extension as data (core/ops.ts), which writes it into the file and sends the file's pipeline back.
 import { BlockKind, InputPort, OutputPort, PIPELINE_PREFIX, blockKind, findKinds, pipelineKinds, setKinds, setPipelineKinds } from "../core/blocks";
-import { Op, applyOps, connectOps, duplicateOps } from "../core/ops";
+import { Op, applyOps, clipOf, clipText, connectOps, duplicateOps, pasteOps, readClip } from "../core/ops";
 import { Block, End, GRID, Pipeline, Problem, View, Wire, checkPipeline, findBlock, highestId, nextId, outputType, sameWire, snap, titleOf } from "../core/pipeline";
 import { settingValue } from "../core/settings";
 import { Progress, isPick, makesTakes } from "../core/state";
@@ -25,6 +25,8 @@ let viewSet = false;
 let seq = 0;
 /** The highest block number seen, so an id is not used again after its block is gone. */
 let highest = 0;
+/** The folder the pipeline is in, which the files it names are beside. */
+let folder = "";
 /** What each block has and does, as the extension last said. */
 let runs: Record<string, BlockView> = {};
 let progress: Progress | undefined;
@@ -136,7 +138,8 @@ window.addEventListener("message", (e: MessageEvent<ToPage>) => {
     showDrawer();
     void palette.offsetWidth;
     document.body.classList.remove("still");
-  } else if (m.type === "page") drawPage(m);
+  } else if (m.type === "makePipeline") makePipeline();
+  else if (m.type === "page") drawPage(m);
   else if (m.type === "refused") say(m.text);
   else if (m.type === "reveal") reveal(m.id);
   else if (m.type === "add") {
@@ -152,6 +155,7 @@ function load(m: Extract<ToPage, { type: "load" }>): void {
     broken.replaceChildren(el("h2", "", "This pipeline cannot be shown"), el("p", "", m.error), button("Open as Text", "Put it right in the text editor", () => vscode.postMessage({ type: "openText" })));
   }
   pipeline = m.pipeline;
+  folder = m.folder ?? "";
   // A block that had results keeps its number, so a new one never shows them.
   if (pipeline) highest = Math.max(highest, highestId(pipeline), m.highest ?? 0);
   render();
@@ -1173,6 +1177,67 @@ function duplicateSelected(): void {
   highest = Math.max(highest, highestId(pipeline));
   select(ids);
 }
+
+// ---- cut, copy and paste, from VS Code's menu on a right-click or its keys: both reach the page as these events
+
+/** Where a right-click was, and where the pointer is over the paper: what is pasted goes there. */
+let menuAt: Point | undefined;
+let pointerAt: Point | undefined;
+paper.addEventListener("pointermove", (e) => (pointerAt = inPaper(e)));
+paper.addEventListener("pointerleave", () => (pointerAt = undefined));
+window.addEventListener("pointerdown", () => (menuAt = undefined), true);
+window.addEventListener("keydown", () => (menuAt = undefined), true);
+window.addEventListener("contextmenu", (e) => {
+  const on = e.target as Element;
+  if (on.closest("input, textarea, #page")) return; // words, where the menu does its own part
+  if (!on.closest("#paper")) return e.preventDefault(); // nothing there to cut or paste
+  menuAt = inPaper(e);
+  const id = on.closest<HTMLElement>(".block")?.dataset.id;
+  if (id && !selected.has(id)) select([id]);
+  // Read by VS Code after this: Make Pipeline is in the menu while a block is selected.
+  paper.dataset.vscodeContext = JSON.stringify({ edgefactoryBlocks: selected.size > 0 });
+}, true);
+
+/** Make Pipeline: the blocks selected go to the extension, which asks for a name. */
+function makePipeline(): void {
+  if (!pipeline || !selected.size) return say("Select the blocks to make a pipeline of first.");
+  endNudge();
+  flush();
+  vscode.postMessage({ type: "makePipeline", clip: clipText(clipOf(pipeline, [...selected]), folder) });
+}
+
+/** Words are being typed or are selected: the browser's own cut, copy and paste. */
+const wordsHere = () => !!document.activeElement?.matches("input, textarea, select") || !!getSelection()?.toString();
+// Without these the browser finds nothing to copy, and the menu does nothing.
+for (const type of ["beforecut", "beforecopy", "beforepaste"]) document.addEventListener(type, (e) => {
+  if (!wordsHere()) e.preventDefault();
+});
+for (const type of ["cut", "copy"] as const) document.addEventListener(type, (e) => {
+  if (wordsHere() || !pipeline) return;
+  e.preventDefault();
+  if (!selected.size) return say(`Select a block to ${type} first.`);
+  endNudge();
+  flush();
+  e.clipboardData?.setData("text/plain", clipText(clipOf(pipeline, [...selected]), folder));
+  if (type === "cut") removeSelected();
+});
+document.addEventListener("paste", (e) => {
+  if (wordsHere() || !pipeline) return;
+  e.preventDefault();
+  const clip = readClip(e.clipboardData?.getData("text/plain") ?? "", folder);
+  if (!clip) return say("There are no blocks in the clipboard.");
+  const a = clearArea();
+  const at = toPaper(view, menuAt ?? pointerAt ?? { x: a.x + a.w / 2 - (BLOCK_WIDTH / 2) * view.zoom, y: a.y + a.h / 3 });
+  const [left, top] = [Math.min(...clip.blocks.map((b) => b.x)), Math.min(...clip.blocks.map((b) => b.y))];
+  let by = { x: snap(at.x) - left, y: snap(at.y) - top };
+  // A second paste in the same place does not hide the first.
+  while (clip.blocks.some((c) => pipeline!.blocks.some((b) => b.x === snap(c.x + by.x) && b.y === snap(c.y + by.y)))) by = { x: by.x + GRID * 2, y: by.y + GRID * 2 };
+  const { ops, ids } = pasteOps(pipeline, clip, by, highest);
+  if (!ops.length) return say("This EDGEfactory does not know the blocks in the clipboard.");
+  if (!change(ops)) return;
+  highest = Math.max(highest, highestId(pipeline));
+  select(ids);
+});
 
 // Before VS Code's own listener, which passes keys on to the editor: what is handled here stops here.
 window.addEventListener("keydown", (e) => {

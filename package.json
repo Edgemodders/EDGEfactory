@@ -2,7 +2,7 @@
   "name": "edgefactory",
   "displayName": "EDGEfactory",
   "description": "An AI automation and pipeline builder for Cyberpunk 2077: turn a concept into a game-ready asset, step by step. In early development.",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "publisher": "edgemodders",
   "preview": true,
   "pricing": "Free",
@@ -83,6 +83,16 @@
         "title": "New Pipeline...",
         "category": "EDGEfactory",
         "icon": "$(add)"
+      },
+      {
+        "command": "edgefactory.makePipeline",
+        "title": "Make Pipeline...",
+        "category": "EDGEfactory"
+      },
+      {
+        "command": "edgefactory.deletePipeline",
+        "title": "Delete Pipeline...",
+        "category": "EDGEfactory"
       },
       {
         "command": "edgefactory.newPipelineGroup",
@@ -314,7 +324,7 @@
         },
         {
           "command": "edgefactory.openAsText",
-          "when": "view == edgefactory.pipelines && viewItem =~ /^pipeline/",
+          "when": "view == edgefactory.pipelines && viewItem =~ /^pipeline( |$)/",
           "group": "1_open"
         },
         {
@@ -335,6 +345,11 @@
         {
           "command": "edgefactory.removePipelineGroup",
           "when": "view == edgefactory.pipelines && viewItem == pipelineGroup",
+          "group": "9_delete"
+        },
+        {
+          "command": "edgefactory.deletePipeline",
+          "when": "view == edgefactory.pipelines && viewItem == 'pipeline desk'",
           "group": "9_delete"
         }
       ],
@@ -431,6 +446,14 @@
         {
           "command": "edgefactory.newPipelineGroup",
           "when": "false"
+        },
+        {
+          "command": "edgefactory.makePipeline",
+          "when": "activeCustomEditorId == edgefactory.canvas"
+        },
+        {
+          "command": "edgefactory.deletePipeline",
+          "when": "false"
         }
       ],
       "viewContainer/title": [
@@ -438,6 +461,13 @@
           "command": "edgefactory.openDocs",
           "when": "viewContainer == workbench.view.extension.edgefactory",
           "group": "navigation"
+        }
+      ],
+      "webview/context": [
+        {
+          "command": "edgefactory.makePipeline",
+          "when": "webviewId == 'edgefactory.canvas' && edgefactoryBlocks",
+          "group": "6_pipeline"
         }
       ]
     },

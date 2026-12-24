@@ -27,6 +27,12 @@ The view lists every pipeline in the folders open in the editor, and each one ma
 
 The groups are yours, on this PC. They change nothing in the files, and the Pipelines drawer on the canvas shows the same ones.
 
+## The Desk
+
+The Desk is your own place for pipelines outside any project, on this PC: `%LOCALAPPDATA%\EDGEfactory\desk`. **Make Pipeline...**, in the canvas's right-click menu, puts a pipeline of the blocks selected there. A pipeline block among them stays one block, naming the same file. The new pipeline takes the wires between the blocks, not their results, and the files it names in the folder it came from are named in full.
+
+The Desk is the first group in the Pipelines view while something is on it. Right-click a pipeline there and choose **Delete Pipeline...** to move it, with its results, to the Recycle Bin.
+
 ## Results
 
 What a pipeline makes is kept beside it, in the folder `<name>.factory`, with a folder for each block and a note of how each result was made. Nothing there is deleted or written over. Move the two together.

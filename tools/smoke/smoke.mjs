@@ -145,7 +145,7 @@ try {
     for (let i = 1; i <= 6; i++) await mouse('mouseMoved', a.x + ((b.x - a.x) * i) / 6, a.y + ((b.y - a.y) * i) / 6, { ...more, buttons: 1 });
   };
   const drop = async (b, more = {}) => { await mouse('mouseReleased', b.x, b.y, more); await wait(150); };
-  const CODES = { Enter: 13, Escape: 27, Delete: 46, ArrowRight: 39, ArrowDown: 40, z: 90, y: 89, s: 83, d: 68, a: 65, w: 87 };
+  const CODES = { Enter: 13, Escape: 27, Delete: 46, ArrowRight: 39, ArrowDown: 40, z: 90, y: 89, s: 83, d: 68, a: 65, w: 87, c: 67, x: 88, v: 86 };
   const key = async (name, mods = 0, to = win) => {
     for (const type of ['rawKeyDown', 'keyUp']) await to.send('Input.dispatchKeyEvent', { type, key: name, code: name.length === 1 ? `Key${name.toUpperCase()}` : name, windowsVirtualKeyCode: CODES[name], modifiers: mods });
     await wait(120);
@@ -806,6 +806,45 @@ try {
   check(await until(async () => (await state(pipeId)) === 'done'), 'to the end');
   await double(...Object.values(await at(block(pipeId, '.picture'))));
   check(await until(() => win.run("/t\\d-image\\.png/.test(document.querySelector('.tab.active')?.innerText ?? '')")), 'a double-click on what came out opens it');
+
+  // Cut, copy and paste: VS Code's own menu on a right-click, and its keys. (It uses the clipboard of the desktop it runs on.)
+  await key('w', 2);
+  await openPage();
+  await until(async () => (await count('.block')) === 2);
+  const inMenu = (words) => `[document, ...[...document.querySelectorAll('.shadow-root-host')].map((h) => h.shadowRoot)].flatMap((r) => [...(r?.querySelectorAll('.monaco-menu .action-label') ?? [])]).find((e) => e.innerText.trim() === '${words}')`;
+  const fromMenu = async (at, words) => { await mouse('mouseMoved', at.x, at.y); for (const t of ['mousePressed', 'mouseReleased']) await mouse(t, at.x, at.y, { button: 'right' }); await until(() => boxOf(inMenu(words))); await wait(400); return press(inMenu(words)); }; // a menu takes no press while it opens
+  const titles = () => ask("[...d.querySelectorAll('.block .title')].map((e) => e.innerText).sort().join(', ')");
+  await fromMenu(await at(block(fileId, '.title')), 'Copy');
+  await wait(300);
+  const there = await at(q('#paper'), 0.88, 0.12);
+  await fromMenu(there, 'Paste');
+  check(await until(async () => (await titles()) === 'Image file, Image file, inner'), `Copy on a block and Paste on the paper, from the right-click menu: ${await titles()}`);
+  const pasted = await at(q('.block.selected header'), 0, 0);
+  check(Math.abs(pasted.x - there.x) < 20 && Math.abs(pasted.y - there.y) < 20 && (await ask(`${q('.block.selected .picture img')}?.naturalWidth`)) === 64, 'the copy is where the menu was, with its picture');
+  await shoot('pasted.png');
+  await key('z', 2);
+  check(await until(async () => (await count('.block')) === 2), 'Ctrl+Z takes it back');
+  await click(...Object.values(await at(block(fileId, '.title'))));
+  await click(...Object.values(await at(block(pipeId, '.title'))), { modifiers: 8 });
+  await key('x', 2);
+  check(await until(async () => (await count('.block')) === 0), 'Ctrl+X cuts the blocks selected');
+  await key('v', 2);
+  check(await until(async () => (await titles()) === 'Image file, inner' && (await count('.wire:not(.loose)')) === 1), 'and Ctrl+V puts them back in, with the wire between them');
+  // Both are selected: a pipeline of them, on the Desk.
+  const chosen = await fromMenu(await at("[...d.querySelectorAll('.block.selected .title')].find((t) => t.innerText === 'Image file')"), 'Make Pipeline...');
+  check(chosen && await until(() => win.run("(() => { const w = document.querySelector('.quick-input-widget'); return !!w && w.style.display !== 'none' && /Make Pipeline/.test(w.innerText); })()")), 'Make Pipeline... is in the menu, and asks for a name');
+  await shoot('make-pipeline.png');
+  if (!(await win.run("!!document.activeElement?.closest('.quick-input-widget')"))) { log('note', 'the name box did not have the focus'); await press("document.querySelector('.quick-input-widget input[type=text], .quick-input-widget input')"); }
+  await win.send('Input.insertText', { text: 'Kit' });
+  await wait(300);
+  await key('Enter');
+  check(await until(async () => /^Desk, Kit, Kits, inner, outer/.test(await pipeRows())), `Make Pipeline... asks for a name and puts it on the Desk, in the Pipelines view: ${await pipeRows()}`);
+  const kit = JSON.parse(fs.readFileSync(path.join(env.LOCALAPPDATA, 'EDGEfactory', 'desk', 'Kit.factory.json'), 'utf8'));
+  const same = (a, b) => a.toLowerCase() === b.toLowerCase(); // the drive's letter
+  const [picked, used] = ['image-file', 'pipeline'].map((k) => kit.blocks.find((b) => b.kind === k)?.settings.file);
+  check(kit.name === 'Kit' && kit.wires.length === 1 && same(path.resolve(picked), path.join(work, 'mine.png')) && same(path.resolve(env.LOCALAPPDATA, 'EDGEfactory', 'desk', used), innerFile) && (await count('.block')) === 2, 'with the wire, its picture and the pipeline in it named from there, and the blocks here as they were');
+  check(await until(async () => (await drawerGroups()) === 'Desk, Kits'), `and the drawer has it: ${await drawerGroups()}`);
+  await shoot('desk.png');
   }
   // The page of VS Code's own webview logs some of its own; only what names our script counts.
   check(!errors.length, `no errors on the page${errors.length ? `: ${errors.join(' | ')}` : ''}`);

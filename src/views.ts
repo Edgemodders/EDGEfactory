@@ -4,7 +4,9 @@ import * as path from "node:path";
 import { Catalogue } from "./catalogue";
 import { BlockKind, RUNNER_NAMES } from "./core/blocks";
 import { FILE_ENDING, newPipeline, serializePipeline, withEnding } from "./core/pipeline";
+import { DESK, deskFiles, deskFolder, onDesk } from "./desk";
 import { CANVAS_VIEW_TYPE } from "./editor";
+import { resultsFolder } from "./run/store";
 
 const PIPELINES = `**/*${FILE_ENDING}`;
 const KNOWN_KEY = "edgefactory.pipelines";
@@ -39,30 +41,52 @@ export class PipelinesView implements vscode.TreeDataProvider<PipelineRow>, vsco
     for (const s of this.subs) s.dispose();
   }
 
+  /** The Desk first while something is on it, then the person's groups, then the pipelines in none. */
   async getChildren(parent?: PipelineRow): Promise<PipelineRow[]> {
     if (parent instanceof vscode.Uri) return [];
     const all = await this.list();
     const l = this.layout();
-    const groupOf = (u: vscode.Uri) => (l.groups.includes(l.placed[u.toString()]) ? l.placed[u.toString()] : undefined);
+    const groupOf = (u: vscode.Uri) => (l.groups.includes(l.placed[u.toString()]) ? l.placed[u.toString()] : onDesk(u.fsPath) ? DESK : undefined);
     if (parent !== undefined) return all.filter((u) => groupOf(u) === parent);
-    return [...l.groups, ...all.filter((u) => !groupOf(u))];
+    return [...(all.some((u) => groupOf(u) === DESK) ? [DESK] : []), ...l.groups, ...all.filter((u) => !groupOf(u))];
+  }
+
+  refresh(): void {
+    this.changed.fire();
+  }
+
+  /** Takes a pipeline off the Desk for good, with what it made: into the Recycle Bin. */
+  async deleteFromDesk(uri: vscode.Uri): Promise<void> {
+    if (!onDesk(uri.fsPath)) return;
+    const yes = "Delete Pipeline";
+    const detail = "It goes to the Recycle Bin, with the results it made. A pipeline that has it as a block shows that it is not there.";
+    if ((await vscode.window.showWarningMessage(`Delete "${nameOf(uri)}" from the Desk?`, { modal: true, detail }, yes)) !== yes) return;
+    await vscode.workspace.fs.delete(uri, { useTrash: true });
+    const results = vscode.Uri.file(resultsFolder(uri.fsPath));
+    if (await exists(results)) await vscode.workspace.fs.delete(results, { recursive: true, useTrash: true });
+    this.changed.fire();
   }
 
   /** The groups and the pipelines in each, for a canvas's drawer: the person's, then those in none. */
   async groupsOf(): Promise<{ name: string; own: boolean; files: vscode.Uri[] }[]> {
     const l = this.layout();
-    const rest = (await this.getChildren()).filter((r): r is vscode.Uri => r instanceof vscode.Uri);
+    const rows = await this.getChildren();
+    const rest = rows.filter((r): r is vscode.Uri => r instanceof vscode.Uri);
+    const desk = rows.includes(DESK) && !l.groups.includes(DESK) ? [{ name: DESK, own: false, files: (await this.getChildren(DESK)) as vscode.Uri[] }] : [];
     const own = await Promise.all(l.groups.map(async (g) => ({ name: g, own: true, files: (await this.getChildren(g)) as vscode.Uri[] })));
-    return [...own, ...(rest.length || !l.groups.length ? [{ name: l.groups.length ? "In no group" : "Pipelines", own: false, files: rest }] : [])];
+    const others = l.groups.length + desk.length;
+    return [...desk, ...own, ...(rest.length || !others ? [{ name: others ? "In no group" : "Pipelines", own: false, files: rest }] : [])];
   }
 
   /** Every pipeline: those in the open folders, and those made or opened elsewhere that are still there. */
   async list(): Promise<vscode.Uri[]> {
     const found = await vscode.workspace.findFiles(PIPELINES, "**/node_modules/**");
     const here = new Set(found.map((f) => f.toString()));
+    const desk = deskFiles().map((f) => vscode.Uri.file(f));
+    for (const f of desk) here.add(f.toString());
     const others = this.known().filter((f) => !here.has(f.toString()));
     const there = await Promise.all(others.map(exists));
-    return [...found, ...others.filter((_, i) => there[i])].sort((a, b) => nameOf(a).localeCompare(nameOf(b), undefined, { numeric: true }) || a.path.localeCompare(b.path));
+    return [...found.filter((f) => !onDesk(f.fsPath)), ...desk, ...others.filter((_, i) => there[i])].sort((a, b) => nameOf(a).localeCompare(nameOf(b), undefined, { numeric: true }) || a.path.localeCompare(b.path));
   }
 
   /** The pipelines made or opened on this PC, so that one saved outside the open folder is not lost from sight. */
@@ -72,7 +96,7 @@ export class PipelinesView implements vscode.TreeDataProvider<PipelineRow>, vsco
 
   /** Keeps a pipeline in the list, the newest 50. */
   async remember(uri: vscode.Uri): Promise<void> {
-    if (uri.scheme !== "file") return;
+    if (uri.scheme !== "file" || onDesk(uri.fsPath)) return;
     const all = this.context.globalState.get<string[]>(KNOWN_KEY, []);
     if (all.includes(uri.toString())) return;
     await this.context.globalState.update(KNOWN_KEY, [...all.slice(-49), uri.toString()]);
@@ -119,7 +143,7 @@ export class PipelinesView implements vscode.TreeDataProvider<PipelineRow>, vsco
         const n = v.trim();
         if (!n) return "Give the group a name";
         if (n.length > 40) return "Use 40 letters or fewer";
-        if (["in no group", "pipelines"].includes(n.toLowerCase()) || taken.some((g) => g.toLowerCase() === n.toLowerCase() && g !== from)) return `There is a group "${n}" already`;
+        if (["in no group", "pipelines", "desk"].includes(n.toLowerCase()) || taken.some((g) => g.toLowerCase() === n.toLowerCase() && g !== from)) return `There is a group "${n}" already`;
         return undefined;
       },
     });
@@ -136,7 +160,7 @@ export class PipelinesView implements vscode.TreeDataProvider<PipelineRow>, vsco
     const files: unknown = data.get(PIPELINE_ROWS)?.value;
     if (!Array.isArray(files)) return;
     const l = this.layout();
-    const group = typeof on === "string" ? on : on && l.groups.includes(l.placed[on.toString()]) ? l.placed[on.toString()] : undefined;
+    const group = typeof on === "string" ? (l.groups.includes(on) ? on : undefined) : on && l.groups.includes(l.placed[on.toString()]) ? l.placed[on.toString()] : undefined;
     await this.arrange((x) => {
       const placed = { ...x.placed };
       for (const f of files.filter((f): f is string => typeof f === "string")) {
@@ -151,6 +175,12 @@ export class PipelinesView implements vscode.TreeDataProvider<PipelineRow>, vsco
     if (typeof row === "string") {
       const item = new vscode.TreeItem(row, vscode.TreeItemCollapsibleState.Expanded);
       item.id = `group:${row}`;
+      if (row === DESK) {
+        item.contextValue = "pipelineDesk";
+        item.iconPath = new vscode.ThemeIcon("inbox");
+        item.tooltip = `Pipelines of your own, outside any project: ${deskFolder()}`;
+        return item;
+      }
       item.contextValue = "pipelineGroup";
       item.iconPath = new vscode.ThemeIcon("folder");
       if (!Object.values(this.layout().placed).includes(row)) item.description = "drag pipelines here";
@@ -158,12 +188,13 @@ export class PipelinesView implements vscode.TreeDataProvider<PipelineRow>, vsco
     }
     const uri = row;
     const item = new vscode.TreeItem(nameOf(uri));
-    const inside = !!vscode.workspace.getWorkspaceFolder(uri);
+    const desk = onDesk(uri.fsPath);
+    const inside = !desk && !!vscode.workspace.getWorkspaceFolder(uri);
     const folder = inside ? path.posix.dirname(vscode.workspace.asRelativePath(uri)) : path.dirname(uri.fsPath);
-    item.description = folder === "." ? "" : folder;
+    item.description = desk || folder === "." ? "" : folder;
     item.tooltip = uri.fsPath;
     item.iconPath = new vscode.ThemeIcon("type-hierarchy-sub");
-    item.contextValue = inside ? "pipeline" : "pipeline outside";
+    item.contextValue = desk ? "pipeline desk" : inside ? "pipeline" : "pipeline outside";
     item.command = { command: "vscode.openWith", title: "Open", arguments: [uri, CANVAS_VIEW_TYPE] };
     return item;
   }

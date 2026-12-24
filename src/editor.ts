@@ -8,6 +8,7 @@ import * as path from "node:path";
 import { Catalogue } from "./catalogue";
 import { PIPELINE_PREFIX, blockKind } from "./core/blocks";
 import { fileOfKind } from "./core/pipes";
+import { deskNameProblem, putOnDesk } from "./desk";
 import { Pipes } from "./pipes";
 import { Op, applyOps } from "./core/ops";
 import { FILE_ENDING, View, findBlock, parsePipeline, serializePipeline } from "./core/pipeline";
@@ -61,6 +62,11 @@ export class CanvasProvider implements vscode.CustomTextEditorProvider {
       if (this.last === session) this.last = [...this.sessions].pop();
     });
     panel.webview.html = pageHtml(panel.webview, root);
+  }
+
+  /** Make Pipeline, from the canvas's right-click menu. */
+  makePipeline(): void {
+    ([...this.sessions].find((s) => s.panel.active) ?? this.last)?.post({ type: "makePipeline" });
   }
 
   /** Adds a block in the middle of the canvas in front; says so when there is none. */
@@ -139,7 +145,7 @@ class CanvasSession implements Canvas {
   }
 
   load(): void {
-    this.post({ type: "load", ack: this.ack, ...this.read(), highest: this.run.store.highestBlock() });
+    this.post({ type: "load", ack: this.ack, ...this.read(), highest: this.run.store.highestBlock(), ...(this.document.uri.scheme === "file" ? { folder: path.dirname(this.document.uri.fsPath).split(path.sep).join("/") } : {}) });
   }
 
   private queue(work: () => PromiseLike<unknown> | void): void {
@@ -206,6 +212,9 @@ class CanvasSession implements Canvas {
       case "page":
         void this.page(m.kind);
         return;
+      case "makePipeline":
+        void this.makePipeline(m.clip).catch((err: Error) => vscode.window.showErrorMessage(`The pipeline was not made: ${err.message}`));
+        return;
       case "openPipeline":
         void vscode.commands.executeCommand("vscode.openWith", vscode.Uri.file(fileOfKind(m.kind)), CANVAS_VIEW_TYPE);
         return;
@@ -254,6 +263,20 @@ class CanvasSession implements Canvas {
     if (tries <= 1) throw new Error("VS Code did not take the change to the file");
     await new Promise((r) => setTimeout(r, 100));
     return this.edit(ops, tries - 1);
+  }
+
+  /** Asks for a name and puts the blocks on the Desk as a pipeline of their own; the ones here stay as they are. */
+  private async makePipeline(clip: string): Promise<void> {
+    const name = await vscode.window.showInputBox({
+      title: "Make Pipeline", prompt: "The name of the new pipeline. It goes on the Desk, in the Pipelines view",
+      ignoreFocusOut: true, // the menu it is chosen from gives the focus back to the canvas a moment later
+      validateInput: (v) => (v.trim() ? deskNameProblem(v) : undefined),
+    });
+    if (!name?.trim()) return;
+    const file = vscode.Uri.file(putOnDesk(name, clip));
+    await vscode.commands.executeCommand("edgefactory.refreshPipelines");
+    const open = "Open";
+    if ((await vscode.window.showInformationMessage(`"${name.trim()}" is on the Desk.`, open)) === open) await vscode.commands.executeCommand("vscode.openWith", file, CANVAS_VIEW_TYPE);
   }
 
   private async page(kind: string): Promise<void> {

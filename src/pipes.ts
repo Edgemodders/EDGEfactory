@@ -6,28 +6,12 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { BlockKind, blockKind, pipelineKinds, setPipelineKinds } from "./core/blocks";
 import { FILE_ENDING, Pipeline, parsePipeline } from "./core/pipeline";
-import { PIPELINE_KIND, Paths, brokenPipelineKind, fileOfKind, loopKind, pipelineKind, pipelineKindOf, pipesIn, pipesOut, sameFile, withFullPaths } from "./core/pipes";
+import { PIPELINE_KIND, brokenPipelineKind, fileOfKind, loopKind, pipelineKind, pipelineKindOf, pipesIn, pipesOut, sameFile, withFullPaths } from "./core/pipes";
 import { Groups } from "./messages";
+import { canon, pathsOf } from "./paths";
 import { PipelinesView } from "./views";
 
 const key = (file: string) => file.replace(/\\/g, "/").toLowerCase();
-
-/** One spelling for each file, as the disk has it, so that a pipeline named twice is one block kind. */
-export function canon(file: string): string {
-  try {
-    return fs.realpathSync.native(file);
-  } catch {
-    return path.resolve(file);
-  }
-}
-
-export function pathsOf(file: string): Paths {
-  const dir = path.dirname(file);
-  return {
-    full: (rel) => canon(path.resolve(dir, rel.replace(/[\\/]/g, path.sep))),
-    relative: (full) => path.relative(dir, full).split(path.sep).join("/"),
-  };
-}
 
 interface Read {
   pipeline?: Pipeline;
