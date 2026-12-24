@@ -37,7 +37,14 @@ export interface BlockView {
 export interface Drawer {
   open: boolean;
   closed: string[];
+  /** Which drawer is out: the blocks, or the pipelines that can be blocks. */
+  shows?: "blocks" | "pipelines";
+  /** The pipelines drawer's groups closed. */
+  closedPipelines?: string[];
 }
+
+/** A list of the drawer: its groups, each with the kinds in it, in order. */
+export type Groups = { name: string; kinds: string[] }[];
 
 export type ToExtension =
   | { type: "ready" }
@@ -58,6 +65,8 @@ export type ToExtension =
   /** A block kind's page, drawn, to read beside the drawer; and a link in it. */
   | { type: "page"; kind: string }
   | { type: "link"; url: string }
+  /** A pipeline block's pipeline, in its own tab. */
+  | { type: "openPipeline"; kind: string }
   | { type: "drawer"; drawer: Drawer }
   /** Opens a block's picture in a tab. */
   | { type: "picture"; id: string; take?: string };
@@ -68,7 +77,7 @@ export type ToPage =
   /** Goes to a block, such as one with an error. */
   | { type: "reveal"; id: string }
   /** Every block kind there is, and the groups to list them in. */
-  | { type: "catalogue"; kinds: readonly BlockKind[]; groups: { name: string; kinds: string[] }[] }
+  | { type: "catalogue"; kinds: readonly BlockKind[]; groups: Groups; pipes: { kinds: readonly BlockKind[]; groups: Groups } }
   | { type: "drawer"; drawer: Drawer }
   /** The page asked for; with no html, the editor cannot draw markdown. */
   | { type: "page"; kind: string; text: string; html?: string }

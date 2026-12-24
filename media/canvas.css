@@ -100,6 +100,8 @@ textarea { resize: vertical; user-select: text; }
 .gear { display: flex; color: var(--dim); }
 .ports { display: flex; justify-content: space-between; }
 .ports > div { min-width: 0; flex: 0 1 auto; }
+.ports.stacked { flex-direction: column; }
+.ports.stacked > .out { align-self: flex-end; text-align: right; }
 .port { position: relative; height: 24px; line-height: 24px; padding: 0 14px; cursor: crosshair; white-space: nowrap; overflow: visible; font-size: 12px; }
 .out .port { text-align: right; }
 .port.optional { color: var(--dim); }
@@ -137,7 +139,7 @@ textarea { resize: vertical; user-select: text; }
 
 /* ---- the toolbar at the left edge, its drawer of blocks, and the search on the paper */
 #rail { position: absolute; left: 0; top: 0; bottom: 0; width: 52px; display: flex; flex-direction: column; gap: 6px; padding: 10px 4px; background: var(--vscode-sideBar-background, var(--surface)); border-right: 1px solid var(--line); }
-:where(#rail button) { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 0 4px; font-size: 11px; }
+:where(#rail button) { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 0 4px; font-size: 10px; letter-spacing: -.2px; }
 #palette { position: absolute; left: 52px; top: 0; bottom: 0; width: 208px; transform: translateX(-100%); visibility: hidden; transition: transform .14s ease-out, visibility .14s; display: flex; flex-direction: column; gap: 6px; padding: 10px 8px 0; background: var(--vscode-sideBar-background, var(--surface)); border-right: 1px solid var(--line); }
 #palette.open { transform: none; visibility: visible; }
 @media (prefers-reduced-motion: reduce) { #palette { transition: none; } }

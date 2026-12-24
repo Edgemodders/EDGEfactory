@@ -8,10 +8,21 @@ import { CANVAS_VIEW_TYPE } from "./editor";
 
 const PIPELINES = `**/*${FILE_ENDING}`;
 const KNOWN_KEY = "edgefactory.pipelines";
+/** The person's groups of pipelines, on this PC: their names in order, and the group of each pipeline put in one. */
+const GROUPS_KEY = "edgefactory.pipelineGroups";
+interface PipelineLayout {
+  groups: string[];
+  placed: Record<string, string>;
+}
+/** A row of the Pipelines view: a group by its name, or a pipeline. */
+export type PipelineRow = string | vscode.Uri;
+const PIPELINE_ROWS = "application/vnd.code.tree.edgefactory.pipelines";
 
 const nameOf = (uri: vscode.Uri) => path.basename(uri.path).slice(0, -FILE_ENDING.length) || path.basename(uri.path);
 
-export class PipelinesView implements vscode.TreeDataProvider<vscode.Uri>, vscode.Disposable {
+export class PipelinesView implements vscode.TreeDataProvider<PipelineRow>, vscode.TreeDragAndDropController<PipelineRow>, vscode.Disposable {
+  readonly dropMimeTypes = [PIPELINE_ROWS, "text/uri-list"];
+  readonly dragMimeTypes = [PIPELINE_ROWS];
   private readonly changed = new vscode.EventEmitter<void>();
   readonly onDidChangeTreeData = this.changed.event;
   private readonly subs: vscode.Disposable[];
@@ -28,8 +39,25 @@ export class PipelinesView implements vscode.TreeDataProvider<vscode.Uri>, vscod
     for (const s of this.subs) s.dispose();
   }
 
-  async getChildren(parent?: vscode.Uri): Promise<vscode.Uri[]> {
-    if (parent) return [];
+  async getChildren(parent?: PipelineRow): Promise<PipelineRow[]> {
+    if (parent instanceof vscode.Uri) return [];
+    const all = await this.list();
+    const l = this.layout();
+    const groupOf = (u: vscode.Uri) => (l.groups.includes(l.placed[u.toString()]) ? l.placed[u.toString()] : undefined);
+    if (parent !== undefined) return all.filter((u) => groupOf(u) === parent);
+    return [...l.groups, ...all.filter((u) => !groupOf(u))];
+  }
+
+  /** The groups and the pipelines in each, for a canvas's drawer: the person's, then those in none. */
+  async groupsOf(): Promise<{ name: string; own: boolean; files: vscode.Uri[] }[]> {
+    const l = this.layout();
+    const rest = (await this.getChildren()).filter((r): r is vscode.Uri => r instanceof vscode.Uri);
+    const own = await Promise.all(l.groups.map(async (g) => ({ name: g, own: true, files: (await this.getChildren(g)) as vscode.Uri[] })));
+    return [...own, ...(rest.length || !l.groups.length ? [{ name: l.groups.length ? "In no group" : "Pipelines", own: false, files: rest }] : [])];
+  }
+
+  /** Every pipeline: those in the open folders, and those made or opened elsewhere that are still there. */
+  async list(): Promise<vscode.Uri[]> {
     const found = await vscode.workspace.findFiles(PIPELINES, "**/node_modules/**");
     const here = new Set(found.map((f) => f.toString()));
     const others = this.known().filter((f) => !here.has(f.toString()));
@@ -58,7 +86,77 @@ export class PipelinesView implements vscode.TreeDataProvider<vscode.Uri>, vscod
     this.changed.fire();
   }
 
-  getTreeItem(uri: vscode.Uri): vscode.TreeItem {
+  private layout(): PipelineLayout {
+    return this.context.globalState.get<PipelineLayout>(GROUPS_KEY, { groups: [], placed: {} });
+  }
+
+  private async arrange(change: (l: PipelineLayout) => PipelineLayout): Promise<void> {
+    await this.context.globalState.update(GROUPS_KEY, change(this.layout()));
+    this.changed.fire();
+  }
+
+  /** New Group...: a group of pipelines of the person's own, to drag pipelines into. */
+  async newGroup(): Promise<void> {
+    const name = await this.askName("New Group", "Make a group in the Pipelines view, then drag pipelines into it");
+    if (name) await this.arrange((l) => ({ ...l, groups: [...l.groups, name] }));
+  }
+
+  async renameGroup(group: string): Promise<void> {
+    const name = await this.askName("Rename Group", `The new name of "${group}"`, group);
+    if (name && name !== group) await this.arrange((l) => ({ groups: l.groups.map((g) => (g === group ? name : g)), placed: Object.fromEntries(Object.entries(l.placed).map(([u, g]) => [u, g === group ? name : g])) }));
+  }
+
+  /** The group goes; its pipelines stay, in no group. */
+  async removeGroup(group: string): Promise<void> {
+    await this.arrange((l) => ({ groups: l.groups.filter((g) => g !== group), placed: Object.fromEntries(Object.entries(l.placed).filter(([, g]) => g !== group)) }));
+  }
+
+  private async askName(title: string, prompt: string, from?: string): Promise<string | undefined> {
+    const taken = this.layout().groups;
+    const name = await vscode.window.showInputBox({
+      title, prompt, value: from,
+      validateInput: (v) => {
+        const n = v.trim();
+        if (!n) return "Give the group a name";
+        if (n.length > 40) return "Use 40 letters or fewer";
+        if (["in no group", "pipelines"].includes(n.toLowerCase()) || taken.some((g) => g.toLowerCase() === n.toLowerCase() && g !== from)) return `There is a group "${n}" already`;
+        return undefined;
+      },
+    });
+    return name?.trim() || undefined;
+  }
+
+  handleDrag(rows: readonly PipelineRow[], data: vscode.DataTransfer): void {
+    const files = rows.flatMap((r) => (r instanceof vscode.Uri ? [r.toString()] : []));
+    if (files.length) data.set(PIPELINE_ROWS, new vscode.DataTransferItem(files));
+  }
+
+  /** On a group, or a pipeline in it: into that group. Elsewhere: in no group. */
+  async handleDrop(on: PipelineRow | undefined, data: vscode.DataTransfer): Promise<void> {
+    const files: unknown = data.get(PIPELINE_ROWS)?.value;
+    if (!Array.isArray(files)) return;
+    const l = this.layout();
+    const group = typeof on === "string" ? on : on && l.groups.includes(l.placed[on.toString()]) ? l.placed[on.toString()] : undefined;
+    await this.arrange((x) => {
+      const placed = { ...x.placed };
+      for (const f of files.filter((f): f is string => typeof f === "string")) {
+        if (group) placed[f] = group;
+        else delete placed[f];
+      }
+      return { ...x, placed };
+    });
+  }
+
+  getTreeItem(row: PipelineRow): vscode.TreeItem {
+    if (typeof row === "string") {
+      const item = new vscode.TreeItem(row, vscode.TreeItemCollapsibleState.Expanded);
+      item.id = `group:${row}`;
+      item.contextValue = "pipelineGroup";
+      item.iconPath = new vscode.ThemeIcon("folder");
+      if (!Object.values(this.layout().placed).includes(row)) item.description = "drag pipelines here";
+      return item;
+    }
+    const uri = row;
     const item = new vscode.TreeItem(nameOf(uri));
     const inside = !!vscode.workspace.getWorkspaceFolder(uri);
     const folder = inside ? path.posix.dirname(vscode.workspace.asRelativePath(uri)) : path.dirname(uri.fsPath);

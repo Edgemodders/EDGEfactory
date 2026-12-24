@@ -1,13 +1,13 @@
 // The canvas's page: graph paper with blocks and wires, the drawer of blocks on the left, the settings panel on
 // the right. Blocks are elements, wires one SVG layer. A change shows here at once and goes to the
 // extension as data (core/ops.ts), which writes it into the file and sends the file's pipeline back.
-import { BlockKind, InputPort, OutputPort, blockKind, findKinds, setKinds } from "../core/blocks";
+import { BlockKind, InputPort, OutputPort, PIPELINE_PREFIX, blockKind, findKinds, pipelineKinds, setKinds, setPipelineKinds } from "../core/blocks";
 import { Op, applyOps, connectOps, duplicateOps } from "../core/ops";
 import { Block, End, GRID, Pipeline, Problem, View, Wire, checkPipeline, findBlock, highestId, nextId, outputType, sameWire, snap, titleOf } from "../core/pipeline";
 import { settingValue } from "../core/settings";
 import { Progress, isPick, makesTakes } from "../core/state";
 import { typeName, typeNames } from "../core/types";
-import { BlockView, Drawer, ToExtension, ToPage } from "../messages";
+import { BlockView, Drawer, Groups, ToExtension, ToPage } from "../messages";
 import { button, cleanHtml, el, svg } from "./dom";
 import { BLOCK_WIDTH, Box, Point, between, fitView, portPoint, toPaper, touches, wirePath, zoomAt } from "./geometry";
 import { Panel } from "./panel";
@@ -29,7 +29,9 @@ let highest = 0;
 let runs: Record<string, BlockView> = {};
 let progress: Progress | undefined;
 /** The block list, as the side bar has it; `edition` counts its changes. */
-let groups: Extract<ToPage, { type: "catalogue" }>["groups"] = [];
+let groups: Groups = [];
+/** The pipelines that can be blocks here, by group. */
+let pipeGroups: Groups = [];
 let edition = 0;
 const selected = new Set<string>();
 let selectedWire: Wire | undefined;
@@ -114,7 +116,9 @@ window.addEventListener("message", (e: MessageEvent<ToPage>) => {
     else load(m);
   } else if (m.type === "catalogue") {
     setKinds(m.kinds);
+    setPipelineKinds(m.pipes.kinds);
     groups = m.groups;
+    pipeGroups = m.pipes.groups;
     edition++;
     drawPalette();
     if (pageKind && !blockKind(pageKind)) showPage(undefined);
@@ -270,6 +274,8 @@ function fillBlock(element: HTMLElement, b: Block, wrong: string[], wired: Wire[
     return c;
   };
   if (inputs.length || outputs.length) ports.append(column("in"), column("out"));
+  // A pipeline's ports have long names: each has a row of its own, the outputs below the inputs.
+  ports.classList.toggle("stacked", stacked(b));
   const parts: HTMLElement[] = [bar, ports, resultOf(b, kind)];
   if (run?.status === "running") parts.push(el("div", "working"));
   if (failure) {
@@ -458,6 +464,13 @@ function foldIcon(plus: boolean): SVGSVGElement {
   return s;
 }
 
+/** Three blocks wired one after another: a pipeline. */
+function pipesIcon(): SVGSVGElement {
+  const s = svg("svg", { viewBox: "0 0 16 16", width: "18", height: "18" });
+  s.append(line("M1.5 2.5h4v4h-4zM10.5 2.5h4v4h-4zM6 9.5h4v4h-4zM5.5 4.5h5M12.5 6.5v5h-2.5M3.5 6.5v5h2.5"));
+  return s;
+}
+
 function chevron(): SVGSVGElement {
   const s = svg("svg", { viewBox: "0 0 16 16", width: "12", height: "12" });
   s.append(line("M5.5 3l5 5-5 5"));
@@ -476,8 +489,10 @@ function endPoint(e: End, side: "in" | "out", at?: ReadonlyMap<string, Point>): 
   if (!b) return undefined;
   const { inputs, outputs } = portsOf(b);
   const index = (side === "in" ? inputs : outputs).findIndex((x) => x.id === e.port);
-  return index < 0 ? undefined : portPoint(at?.get(b.id) ?? b, side, index);
+  return index < 0 ? undefined : portPoint(at?.get(b.id) ?? b, side, index + (side === "out" && stacked(b) ? inputs.length : 0));
 }
+
+const stacked = (b: Block) => blockKind(b.kind)?.runner === "pipeline";
 
 function drawWires(at?: ReadonlyMap<string, Point>): void {
   const out: SVGElement[] = [];
@@ -615,29 +630,39 @@ function kindButton(k: BlockKind, cls: string): HTMLButtonElement {
   return b;
 }
 
-// The toolbar at the left edge has a button for each drawer; so far there is one, the blocks.
+// The toolbar at the left edge has a button for each drawer: the blocks, and the pipelines that can be blocks. One is out at a time.
 let drawer: Drawer = { open: false, closed: [] };
+const pipesShown = () => drawer.shows === "pipelines";
 const rail = el("div");
 rail.id = "rail";
 rail.setAttribute("role", "toolbar");
 rail.setAttribute("aria-label", "Drawers");
-const blocksButton = button("", "Show or hide the drawer of blocks", () => setDrawer({ open: !drawer.open }));
-blocksButton.append(blocksIcon(), el("span", "", "Blocks"));
-blocksButton.setAttribute("aria-controls", "palette");
-rail.append(blocksButton);
+const drawerButton = (shows: "blocks" | "pipelines", words: string, icon: SVGSVGElement) => {
+  const b = button("", `Show or hide the drawer of ${words.toLowerCase()}`, () => {
+    const now = (drawer.shows ?? "blocks") === shows;
+    setDrawer(drawer.open && now ? { open: false } : { open: true, shows });
+  });
+  b.append(icon, el("span", "", words));
+  b.setAttribute("aria-controls", "palette");
+  return b;
+};
+const blocksButton = drawerButton("blocks", "Blocks", blocksIcon());
+const pipesButton = drawerButton("pipelines", "Pipelines", pipesIcon());
+rail.append(blocksButton, pipesButton);
 
 const palette = el("nav");
 palette.id = "palette";
 palette.setAttribute("aria-label", "Blocks");
 const foldButton = (name: string, open: boolean) => {
-  const b = button("", name, () => setDrawer({ closed: open ? [] : groups.map((g) => g.name) }), "icon");
+  const b = button("", name, () => setDrawer(pipesShown() ? { closedPipelines: open ? [] : pipeGroups.map((g) => g.name) } : { closed: open ? [] : groups.map((g) => g.name) }), "icon");
   b.setAttribute("aria-label", name);
   b.append(foldIcon(open));
   return b;
 };
 const expandButton = foldButton("Expand All", true);
 const collapseButton = foldButton("Collapse All", false);
-const paletteHead = el("header", "", el("h2", "", "Blocks"), expandButton, collapseButton);
+const paletteTitle = el("h2", "", "Blocks");
+const paletteHead = el("header", "", paletteTitle, expandButton, collapseButton);
 const paletteSearch = el("input");
 paletteSearch.type = "search";
 paletteSearch.placeholder = "Find a block";
@@ -647,7 +672,17 @@ palette.append(paletteHead, paletteSearch, paletteList);
 
 function drawPalette(): void {
   if (!edition) return; // the block list is on its way
-  const found = findKinds(paletteSearch.value);
+  const pipes = pipesShown();
+  const lists = pipes ? pipeGroups : groups;
+  const closed = (pipes ? drawer.closedPipelines : drawer.closed) ?? [];
+  const what = pipes ? "pipeline" : "block";
+  paletteTitle.textContent = pipes ? "Pipelines" : "Blocks";
+  palette.setAttribute("aria-label", paletteTitle.textContent);
+  if (paletteSearch.placeholder !== `Find a ${what}`) {
+    paletteSearch.placeholder = `Find a ${what}`;
+    paletteSearch.setAttribute("aria-label", paletteSearch.placeholder);
+  }
+  const found = findKinds(paletteSearch.value, pipes ? pipelineKinds() : undefined);
   // What is found shows, in a closed group too.
   const searching = !!paletteSearch.value.trim();
   expandButton.disabled = collapseButton.disabled = searching;
@@ -657,7 +692,7 @@ function drawPalette(): void {
     r.classList.toggle("on", k.kind === pageKind);
     return r;
   };
-  for (const g of groups) {
+  for (const g of lists) {
     const kinds = g.kinds.flatMap((id) => found.find((k) => k.kind === id) ?? []);
     if (!kinds.length) continue;
     const inside = el("div", "", ...kinds.map(row));
@@ -669,29 +704,38 @@ function drawPalette(): void {
     const head = button("", "", () => {
       const open = inside.hidden;
       fold(open);
-      setDrawer({ closed: open ? drawer.closed.filter((n) => n !== g.name) : [...drawer.closed, g.name] }, false);
+      const now = open ? closed.filter((n) => n !== g.name) : [...closed, g.name];
+      setDrawer(pipes ? { closedPipelines: now } : { closed: now }, false);
     }, "group");
     head.append(chevron(), el("span", "", g.name));
     head.disabled = searching;
-    fold(searching || !drawer.closed.includes(g.name));
+    fold(searching || !closed.includes(g.name));
     rows.push(el("h3", "", head), inside);
   }
   // What is searched for is found in the groups not shown too.
-  const others = searching ? found.filter((k) => !groups.some((g) => g.kinds.includes(k.kind))) : [];
+  const others = searching && !pipes ? found.filter((k) => !groups.some((g) => g.kinds.includes(k.kind))) : [];
   if (others.length) rows.push(el("h3", "", "In groups not shown"), ...others.map(row));
-  paletteList.replaceChildren(...(rows.length ? rows : [el("p", "dim", searching ? "No block has those words." : "Every group is hidden. Show Groups..., in the Blocks view's menu, brings them back.")]));
+  const none = searching ? `No ${what} has those words.` : pipes ? "No other pipeline yet. Make one with New Pipeline... in the Pipelines view, then drag it here onto the paper." : "Every group is hidden. Show Groups..., in the Blocks view's menu, brings them back.";
+  paletteList.replaceChildren(...(rows.length ? rows : [el("p", "dim", none)]));
 }
 paletteSearch.addEventListener("input", drawPalette);
 
 function showDrawer(): void {
   palette.classList.toggle("open", drawer.open);
-  blocksButton.classList.toggle("on", drawer.open);
-  blocksButton.setAttribute("aria-expanded", String(drawer.open));
+  for (const [b, on] of [[blocksButton, drawer.open && !pipesShown()], [pipesButton, drawer.open && pipesShown()]] as const) {
+    b.classList.toggle("on", on);
+    b.setAttribute("aria-expanded", String(on));
+  }
   if (!drawer.open && pageKind) showPage(undefined);
 }
 
 function setDrawer(change: Partial<Drawer>, draw = true): void {
+  const other = change.shows !== undefined && change.shows !== (drawer.shows ?? "blocks");
   drawer = { ...drawer, ...change };
+  if (other) {
+    paletteSearch.value = "";
+    if (pageKind) showPage(undefined);
+  }
   vscode.postMessage({ type: "drawer", drawer });
   showDrawer();
   if (draw) drawPalette();
@@ -709,7 +753,20 @@ function showPage(kind: string | undefined): void {
   pageKind = kind;
   pageView.classList.toggle("open", !!kind);
   for (const r of paletteList.querySelectorAll<HTMLElement>("[data-kind]")) r.classList.toggle("on", r.dataset.kind === kind);
-  if (kind) vscode.postMessage({ type: "page", kind });
+  if (kind?.startsWith(PIPELINE_PREFIX)) drawPipePage(kind);
+  else if (kind) vscode.postMessage({ type: "page", kind });
+}
+
+/** A pipeline's page: where it is, and the ports its block has. */
+function drawPipePage(kind: string): void {
+  const k = blockKind(kind);
+  if (!k) return showPage(undefined);
+  const close = button("×", "Close the page (Esc)", () => showPage(undefined), "icon");
+  const ports = (title: string, list: readonly { title: string }[]) =>
+    [el("h3", "", title), list.length ? el("ul", "", ...list.map((p) => el("li", "", p.title))) : el("p", "dim", "None: every one is wired inside.")];
+  const open = button("Open the Pipeline", "Open it in its own tab", () => vscode.postMessage({ type: "openPipeline", kind }));
+  pageView.replaceChildren(el("header", "", el("h2", "", k.title), close), el("p", "about", k.description),
+    el("article", "", el("p", "", "Drag it onto the paper: it is one block there, with the loose ends of its blocks as ports."), ...ports("Inputs", k.inputs), ...ports("Outputs", k.outputs)), el("footer", "", open));
 }
 
 function drawPage(m: Extract<ToPage, { type: "page" }>): void {
@@ -886,7 +943,9 @@ paper.addEventListener("dblclick", (e) => {
   const shown = target.closest<HTMLElement>(".picture, .take");
   if (block && shown) return vscode.postMessage({ type: "picture", id: block.dataset.id!, ...(shown.dataset.take ? { take: shown.dataset.take } : {}) });
   if (target.closest("#search, button, .port, [data-wire], .edit")) return;
-  if (block) openPanel(block.dataset.id!);
+  const kind = block && findBlock(pipeline, block.dataset.id!)?.kind;
+  if (kind?.startsWith(PIPELINE_PREFIX)) vscode.postMessage({ type: "openPipeline", kind });
+  else if (block) openPanel(block.dataset.id!);
   else openSearch(inPaper(e));
 });
 

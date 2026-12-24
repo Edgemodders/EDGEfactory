@@ -6,7 +6,9 @@ import { openPage } from "./browser";
 import * as crypto from "node:crypto";
 import * as path from "node:path";
 import { Catalogue } from "./catalogue";
-import { blockKind } from "./core/blocks";
+import { PIPELINE_PREFIX, blockKind } from "./core/blocks";
+import { fileOfKind } from "./core/pipes";
+import { Pipes } from "./pipes";
 import { Op, applyOps } from "./core/ops";
 import { FILE_ENDING, View, findBlock, parsePipeline, serializePipeline } from "./core/pipeline";
 import { settingOf } from "./core/settings";
@@ -23,10 +25,12 @@ export class CanvasProvider implements vscode.CustomTextEditorProvider {
   private last: CanvasSession | undefined;
   private readonly runs: Runs;
 
-  constructor(private readonly context: vscode.ExtensionContext, private readonly blocks: Catalogue, private readonly opened: (file: vscode.Uri) => void) {
+  constructor(private readonly context: vscode.ExtensionContext, private readonly blocks: Catalogue, private readonly pipes: Pipes, private readonly opened: (file: vscode.Uri) => void) {
     this.runs = new Runs(context, blocks);
     context.subscriptions.push(blocks.onDidChange(() => {
       for (const s of this.sessions) s.blocksChanged();
+    }), pipes.onDidChange(() => {
+      for (const s of this.sessions) s.pipesChanged();
     }));
   }
 
@@ -35,7 +39,7 @@ export class CanvasProvider implements vscode.CustomTextEditorProvider {
     const folders = [vscode.Uri.joinPath(root, "dist", "webview"), vscode.Uri.joinPath(root, "media")];
     if (document.uri.scheme === "file") folders.push(vscode.Uri.file(resultsFolder(document.uri.fsPath)));
     panel.webview.options = { enableScripts: true, localResourceRoots: folders };
-    const session = new CanvasSession(this.context, document, panel, this.runs.of(document), this.blocks);
+    const session = new CanvasSession(this.context, document, panel, this.runs.of(document), this.blocks, this.pipes);
     this.sessions.add(session);
     this.last = session;
     this.opened(document.uri);
@@ -75,7 +79,7 @@ class CanvasSession implements Canvas {
   /** Changes are made one after another: each needs the document the one before it left. */
   private tail: Promise<void> = Promise.resolve();
 
-  constructor(private readonly context: vscode.ExtensionContext, readonly document: vscode.TextDocument, readonly panel: vscode.WebviewPanel, private readonly run: Run, private readonly blocks: Catalogue) {
+  constructor(private readonly context: vscode.ExtensionContext, readonly document: vscode.TextDocument, readonly panel: vscode.WebviewPanel, private readonly run: Run, private readonly blocks: Catalogue, private readonly pipes: Pipes) {
     run.attach(this);
   }
 
@@ -99,9 +103,17 @@ class CanvasSession implements Canvas {
     this.showState();
   }
 
+  /** The pipelines changed on disk: what this one holds may have other ports now. */
+  pipesChanged(): void {
+    this.showBlocks();
+    this.load();
+    this.showState();
+  }
+
   private showBlocks(): void {
     const groups = this.blocks.groups.filter((g) => !g.hidden).map((g) => ({ name: g.name, kinds: g.kinds.map((k) => k.kind) }));
-    this.post({ type: "catalogue", kinds: this.blocks.files.kinds, groups });
+    // The pipelines the page knows go with the blocks, in one message, so it never has a block without its ports.
+    void this.pipes.drawer(this.document.uri.fsPath).then((pipes) => this.post({ type: "catalogue", kinds: this.blocks.files.kinds, groups, pipes }));
   }
 
   showState(): void {
@@ -121,7 +133,8 @@ class CanvasSession implements Canvas {
   }
 
   private read() {
-    return parsePipeline(this.document.getText(), path.basename(this.document.uri.path).replace(FILE_ENDING, ""));
+    const { pipeline, error } = parsePipeline(this.document.getText(), path.basename(this.document.uri.path).replace(FILE_ENDING, ""));
+    return { pipeline: pipeline && this.pipes.inDocument(pipeline, this.document.uri.fsPath), error };
   }
 
   load(): void {
@@ -192,6 +205,9 @@ class CanvasSession implements Canvas {
       case "page":
         void this.page(m.kind);
         return;
+      case "openPipeline":
+        void vscode.commands.executeCommand("vscode.openWith", vscode.Uri.file(fileOfKind(m.kind)), CANVAS_VIEW_TYPE);
+        return;
       case "link":
         if (/^https?:\/\//i.test(m.url)) void openPage(m.url);
         return;
@@ -223,7 +239,11 @@ class CanvasSession implements Canvas {
   private async edit(ops: Op[], tries = 3): Promise<boolean> {
     const { pipeline, error } = this.read();
     if (!pipeline) throw new Error(error);
-    const text = serializePipeline(applyOps(pipeline, ops));
+    for (const op of ops) {
+      const no = op.op === "add" && op.kind.startsWith(PIPELINE_PREFIX) ? this.pipes.refuses(op.kind, this.document.uri.fsPath) : undefined;
+      if (no) throw new Error(no);
+    }
+    const text = serializePipeline(this.pipes.outDocument(applyOps(pipeline, ops), this.document.uri.fsPath));
     if (text === this.document.getText().replace(/\r\n/g, "\n")) return false;
     const edit = new vscode.WorkspaceEdit();
     const edits = [vscode.TextEdit.replace(new vscode.Range(0, 0, this.document.lineCount, 0), text)];

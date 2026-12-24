@@ -51,3 +51,17 @@ A block of your own does one of two things:
 A change to what a block does puts its results out of date in the pipelines that use it. A pipeline holds a block's name, not the block: on another PC it needs the same block there.
 
 Your blocks are in `%LOCALAPPDATA%\EDGEfactory\blocks`, a folder each. **Delete Block...** in a block's menu moves it to the Recycle Bin.
+
+## Pipelines as blocks
+
+A pipeline can be one block in another. **Pipelines**, on the toolbar at the canvas's left edge, slides out the drawer of pipelines, in the Pipelines view's groups; drag one onto the paper. The pipeline open on the canvas is not in it, and neither is any pipeline that holds it: a pipeline cannot hold itself.
+
+| What | How |
+|---|---|
+| Its ports | Every input in it with no wire into it, and every output with no wire out of it, named after its block, such as "Text to image: References". Two blocks of one name are told apart by their ids |
+| A change to it | Saved, it gives the block its new ports in every pipeline that holds it |
+| Open it | Double-click the block, or click the pipeline in the drawer and press **Open the Pipeline** |
+| In the file | `"kind": "pipeline"`, with the file it uses in `settings.file`, relative to the pipeline that holds it |
+| Running | Not yet: the next build runs it as part of the pipeline that holds it |
+
+**New Group...** on the Pipelines view makes a group of pipelines; drag pipelines into it, and right-click it to rename or remove it. The groups are yours, on this PC.

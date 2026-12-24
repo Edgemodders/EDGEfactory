@@ -4,11 +4,12 @@
 // blocks are moved, removed and brought back, and the file is saved, closed and opened again. Then a second
 // pipeline is run, with a stand-in for the image service (no key, no cost, nothing leaves this PC). The
 // second part, `blocks`, makes a group, drags a block into it, hides one, writes a block's page, and has an
-// assistant make a block over MCP, which is then allowed and run. Never the installed VS Code, and never this
+// assistant make a block over MCP, which is then allowed and run. The third, `pipes`, drops a pipeline onto another as a
+// block, changes it, and puts pipelines in a group. Never the installed VS Code, and never this
 // user's own blocks. From EDGEfx's tools/smoke/smoke.mjs.
 //
 //   npm run package && npm run smoke              both parts
-//   node tools/smoke/smoke.mjs blocks             one of them (canvas, blocks), each under a minute
+//   node tools/smoke/smoke.mjs blocks             one of them (canvas, blocks, pipes), each about a minute
 //
 // Environment: EFT_CODE (a Code.exe that is not the one in use; default the newest build in .vscode-test/
 // here or in the EDGEdeck repo beside this one). Everything it writes is in .vscode-test/smoke
@@ -31,7 +32,7 @@ const vsix = path.join(repo, `${pkg.name}-${pkg.version}.vsix`);
 if (!fs.existsSync(vsix)) throw new Error(`${path.basename(vsix)} is missing: run npm run package first.`);
 
 const PART = process.argv[2];
-if (!['canvas', 'blocks'].includes(PART)) throw new Error('Which part: canvas or blocks? npm run smoke runs both.');
+if (!['canvas', 'blocks', 'pipes'].includes(PART)) throw new Error('Which part: canvas, blocks or pipes? npm run smoke runs them all.');
 const T = path.join(repo, '.vscode-test', 'smoke', PART);
 fs.rmSync(T, { recursive: true, force: true });
 const work = path.join(T, 'work');
@@ -676,6 +677,80 @@ try {
   await pressIn(block('b2', '.clear'));
   check(await until(async () => (await count('.block.failed')) === 0 && (await ask(`${inBar('Clear Errors')}.hidden && ${inBar('Resume')}.hidden`))) && (await state('b2')) === 'done', 'its ✕ takes the error away; its older result holds');
   service.refuse = '';
+  }
+  if (PART === 'pipes') {
+  // A pipeline as a block: the Pipelines drawer, its ports, and the file it is written as.
+  const innerFile = path.join(work, 'inner.factory.json');
+  const innerOf = (extra = []) => JSON.stringify({ format: 1, name: 'inner', blocks: [['b1', 'text', 0, 0, { text: 'a crate' }], ['b2', 'text-to-image', 320, 0, {}], ['b3', 'upscale', 640, 0, {}], ...extra].map(([id, kind, x, y, settings]) => ({ id, kind, x, y, settings })), wires: [['b1.text', 'b2.prompt'], ['b2.image', 'b3.image']].map(([a, b]) => ({ from: ends(a), to: ends(b) })) });
+  fs.writeFileSync(innerFile, innerOf());
+  const outerFile = path.join(work, 'outer.factory.json');
+  fs.writeFileSync(outerFile, JSON.stringify({ format: 1, name: 'outer', blocks: [], wires: [] }));
+  const pipesPane = "[...document.querySelectorAll('.sidebar .pane')].find((p) => /^pipelines$/i.test(p.querySelector('.pane-header .title')?.innerText ?? ''))";
+  const pipeRow = (name) => `[...${pipesPane}.querySelectorAll('.monaco-list-row')].find((e) => e.querySelector('.label-name')?.innerText === '${name}')`;
+  const hover = async (find) => { const p = await until(() => boxOf(find)); if (p) await mouse('mouseMoved', p.x, p.y); await wait(300); };
+  check(await until(() => boxOf(pipeRow('outer'))) && await press(pipeRow('outer')) && await openPage() && await until(() => ask("d.querySelectorAll('#rail button').length === 2 && d.querySelectorAll('#palette .group').length > 0")), 'a canvas has a Pipelines button below Blocks');
+  await wait(300);
+  await pressIn("[...d.querySelectorAll('#rail button')].find((b) => b.innerText === 'Pipelines')");
+  const drawerKinds = () => ask("[...d.querySelectorAll('#palette [data-kind]')].map((k) => k.innerText).join(', ')");
+  check(await until(async () => /\binner\b/.test(await drawerKinds()) && !/\bouter\b/.test(await drawerKinds()) && (await ask(`${q('#palette h2')}.innerText`)) === 'Pipelines'), `the Pipelines drawer has the other pipelines, not this one: ${await drawerKinds()}`);
+  const innerRow = "[...d.querySelectorAll('#palette [data-kind]')].find((k) => k.innerText === 'inner')";
+  const onPaper = await at(q('#paper'), 0.6, 0.4);
+  await drag(await at(innerRow), onPaper);
+  await drop(onPaper);
+  const portsOf = (side) => ask(`[...d.querySelectorAll('.block [data-side="${side}"]')].map((p) => p.innerText.trim()).join(', ')`);
+  check(await until(async () => (await count('.block')) === 1 && (await portsOf('in')) === 'Text to image: References' && (await portsOf('out')) === 'Upscale: Image'), `dropped, it is one block with the pipeline's loose ends as ports: ${await portsOf('in')} / ${await portsOf('out')}`);
+  // A wire into one of its ports, from a block of the Blocks drawer.
+  await pressIn("[...d.querySelectorAll('#rail button')].find((b) => b.innerText === 'Blocks')");
+  await until(() => ask(`!!${q('#palette [data-kind="image-file"]')}`));
+  const left = await at(q('#paper'), 0.25, 0.4);
+  await drag(await at(q('#palette [data-kind="image-file"]')), left);
+  await drop(left);
+  await until(async () => (await count('.block')) === 2);
+  const pipeId = await ask("[...d.querySelectorAll('.block')].find((b) => b.querySelector('.title')?.innerText === 'inner').dataset.id");
+  const fileId = await ask("[...d.querySelectorAll('.block')].find((b) => b.querySelector('.title')?.innerText === 'Image file').dataset.id");
+  const into = await at(q(`[data-id="${pipeId}"] [data-side="in"][data-port="b2.references"] i`));
+  await drag(await at(q(`[data-id="${fileId}"] [data-side="out"][data-port="image"] i`)), into);
+  await drop(into);
+  const wireEnd = () => ask(`(() => { const p = d.querySelector('.wire:not(.loose)'); const port = d.querySelector('[data-id="${pipeId}"] [data-side="in"][data-port="b2.references"] i').getBoundingClientRect(); if (!p) return null; const e = p.getPointAtLength(p.getTotalLength()); const m = p.getScreenCTM(); const x = e.x * m.a + m.e, y = e.y * m.d + m.f; return Math.abs(x - (port.x + port.width / 2)) < 6 && Math.abs(y - (port.y + port.height / 2)) < 6; })()`);
+  check(await until(async () => (await count('.wire:not(.loose)')) === 1 && (await wireEnd())), "a wire goes into one of its ports, and ends on that port's row");
+  await pressIn("[...d.querySelectorAll('#rail button')].find((b) => b.innerText === 'Pipelines')");
+  await shoot('pipeline-block.png');
+  await key('s', 2);
+  await until(async () => !(await dirty()));
+  const outer = JSON.parse(fs.readFileSync(outerFile, 'utf8'));
+  const held = outer.blocks.find((b) => b.kind === 'pipeline');
+  check(held?.settings.file === 'inner.factory.json' && outer.wires[0]?.to.port === 'b2.references', `the file names the pipeline, relative to it: ${JSON.stringify(held?.settings)}`);
+  fs.writeFileSync(innerFile, innerOf([['b4', 'upscale', 640, 300, {}]]));
+  const pipeOuts = () => ask(`[...d.querySelectorAll('[data-id="${pipeId}"] [data-side="out"]')].map((p) => p.innerText.trim()).join(', ')`);
+  check(await until(async () => (await pipeOuts()) === 'Upscale (b3): Image, Upscale (b4): Image' && (await wireEnd()), 40), `a change to the pipeline gives the block its new ports, and its wire stays on its port: ${await pipeOuts()}`);
+  await double(...Object.values(await at(q(`[data-id="${pipeId}"] .title`))));
+  check(await until(() => win.run("/^inner/.test(document.querySelector('.tab.active')?.innerText ?? '')")), 'a double-click on it opens the pipeline');
+  await key('w', 2);
+  // Groups of pipelines in the Pipelines view, and in the drawer.
+  await hover(`${pipesPane}.querySelector('.pane-header')`);
+  await press(`${pipesPane}.querySelector('.pane-header .action-label[aria-label*="New Group"]')`);
+  await until(() => win.run("!!document.activeElement?.closest('.quick-input-widget')"));
+  await win.send('Input.insertText', { text: 'Kits' });
+  await wait(300);
+  await key('Enter');
+  const pipeRows = () => win.run(`[...${pipesPane}.querySelectorAll('.monaco-list-row .label-name')].map((e) => e.innerText).join(', ')`);
+  check(await until(async () => /^Kits, /.test(await pipeRows())), `New Group... on the Pipelines view makes a group: ${await pipeRows()}`);
+  const inKits = () => win.run(`${pipeRow('inner')}?.getAttribute('aria-level') === '2' && ${pipeRow('outer')}?.getAttribute('aria-level') === '1'`);
+  check(!(await inKits()), 'before the drag, every pipeline is in no group');
+  const [pFrom, pTo] = [await boxOf(pipeRow('inner')), await boxOf(pipeRow('Kits'))];
+  await win.send('Input.setInterceptDrags', { enabled: true });
+  dragged = undefined;
+  await drag(pFrom, { x: pFrom.x + 5, y: pFrom.y - 15 });
+  const pData = await until(() => dragged);
+  for (const type of ['dragEnter', 'dragOver', 'dragOver', 'drop']) { await win.send('Input.dispatchDragEvent', { type, ...pTo, data: pData }); await wait(150); }
+  await drop(pTo);
+  await win.send('Input.setInterceptDrags', { enabled: false });
+  check(await until(async () => /^Kits, inner, /.test(await pipeRows()) && (await inKits())), `a pipeline is dragged into it: ${await pipeRows()}`);
+  // The canvas's page was hidden behind the pipeline opened, and is made again.
+  await openPage();
+  const drawerGroups = () => ask("[...d.querySelectorAll('#palette .group')].map((g) => g.textContent).join(', ')");
+  check(await until(async () => (await drawerGroups()) === 'Kits' && (await drawerKinds()) === 'inner'), `and the drawer shows the same groups, without this pipeline: ${await drawerGroups()}`);
+  await shoot('pipeline-groups.png');
   }
   // The page of VS Code's own webview logs some of its own; only what names our script counts.
   check(!errors.length, `no errors on the page${errors.length ? `: ${errors.join(' | ')}` : ''}`);

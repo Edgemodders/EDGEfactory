@@ -4,13 +4,14 @@
 import { SettingsSchema, SettingSchema } from "./settings";
 import { WireType } from "./types";
 
-export type Runner = "local" | "edge" | "remote" | "extension" | "none";
+export type Runner = "local" | "edge" | "remote" | "extension" | "pipeline" | "none";
 
 export const RUNNER_NAMES: Record<Runner, string> = {
   local: "Runs on this PC",
   edge: "Runs an EDGE tool's code",
   remote: "Calls an online service",
   extension: "Runs through an EDGE extension",
+  pipeline: "Runs another pipeline",
   none: "Does not run",
 };
 
@@ -55,7 +56,14 @@ export interface BlockKind {
   version?: string;
   /** It has a page, its author's guide. */
   guide?: boolean;
+  /** A pipeline block: every pipeline it uses, at any depth, by full path (pipes.ts). */
+  holds?: string[];
+  /** Why a block of this kind cannot be used, such as a pipeline file that is not there. */
+  problem?: string;
 }
+
+/** The start of a pipeline block's kind in memory (pipes.ts). */
+export const PIPELINE_PREFIX = "pipeline:";
 
 /** The palette's groups, in order. */
 export const GROUPS = ["Inputs", "Images", "3D", "EDGEfab", "EDGEmat", "Game", "Flow"];
@@ -259,8 +267,15 @@ export function setKinds(kinds: readonly BlockKind[]): void {
 }
 
 export function blockKind(kind: string): BlockKind | undefined {
-  return byKind.get(kind);
+  return byKind.get(kind) ?? pipeKinds.get(kind);
 }
+
+let pipeKinds = new Map<string, BlockKind>();
+/** Puts the pipelines that can be blocks in place (pipes.ts): every one known, by its kind. */
+export function setPipelineKinds(kinds: readonly BlockKind[]): void {
+  pipeKinds = new Map(kinds.map((k) => [k.kind, k]));
+}
+export const pipelineKinds = (): BlockKind[] => [...pipeKinds.values()];
 
 /** The kinds whose title, group or description hold every word of the search; titles that match come first. */
 export function findKinds(search: string, kinds: readonly BlockKind[] = now): BlockKind[] {

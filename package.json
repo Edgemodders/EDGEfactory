@@ -2,7 +2,7 @@
   "name": "edgefactory",
   "displayName": "EDGEfactory",
   "description": "An AI automation and pipeline builder for Cyberpunk 2077: turn a concept into a game-ready asset, step by step. In early development.",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "publisher": "edgemodders",
   "preview": true,
   "pricing": "Free",
@@ -83,6 +83,22 @@
         "title": "New Pipeline...",
         "category": "EDGEfactory",
         "icon": "$(add)"
+      },
+      {
+        "command": "edgefactory.newPipelineGroup",
+        "title": "New Group...",
+        "category": "EDGEfactory",
+        "icon": "$(new-folder)"
+      },
+      {
+        "command": "edgefactory.renamePipelineGroup",
+        "title": "Rename Group...",
+        "category": "EDGEfactory"
+      },
+      {
+        "command": "edgefactory.removePipelineGroup",
+        "title": "Remove Group",
+        "category": "EDGEfactory"
       },
       {
         "command": "edgefactory.addBlock",
@@ -205,6 +221,11 @@
           "group": "navigation@1"
         },
         {
+          "command": "edgefactory.newPipelineGroup",
+          "when": "view == edgefactory.pipelines",
+          "group": "navigation@2"
+        },
+        {
           "command": "edgefactory.docs.pipelines",
           "when": "view == edgefactory.pipelines",
           "group": "navigation@9"
@@ -300,6 +321,21 @@
           "command": "edgefactory.forgetPipeline",
           "when": "view == edgefactory.pipelines && viewItem == 'pipeline outside'",
           "group": "2_list"
+        },
+        {
+          "command": "edgefactory.newPipelineGroup",
+          "when": "view == edgefactory.pipelines",
+          "group": "0_new"
+        },
+        {
+          "command": "edgefactory.renamePipelineGroup",
+          "when": "view == edgefactory.pipelines && viewItem == pipelineGroup",
+          "group": "1_group@1"
+        },
+        {
+          "command": "edgefactory.removePipelineGroup",
+          "when": "view == edgefactory.pipelines && viewItem == pipelineGroup",
+          "group": "9_delete"
         }
       ],
       "editor/title": [
@@ -383,6 +419,18 @@
         {
           "command": "edgefactory.collapseBlocks",
           "when": "false"
+        },
+        {
+          "command": "edgefactory.renamePipelineGroup",
+          "when": "false"
+        },
+        {
+          "command": "edgefactory.removePipelineGroup",
+          "when": "false"
+        },
+        {
+          "command": "edgefactory.newPipelineGroup",
+          "when": "false"
         }
       ],
       "viewContainer/title": [
@@ -443,7 +491,7 @@
     "nexus:pull": "node ../EDGErepo/tools/nexus/nexus.mjs pull",
     "nexus:status": "node ../EDGErepo/tools/nexus/nexus.mjs status",
     "release:notes": "node tools/release-notes.mjs",
-    "smoke": "node tools/smoke/smoke.mjs canvas && node tools/smoke/smoke.mjs blocks"
+    "smoke": "node tools/smoke/smoke.mjs canvas && node tools/smoke/smoke.mjs blocks && node tools/smoke/smoke.mjs pipes"
   },
   "devDependencies": {
     "@modelcontextprotocol/sdk": "1.32.1",

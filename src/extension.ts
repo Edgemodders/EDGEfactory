@@ -9,14 +9,17 @@ import { clearKey } from "./keys";
 import { HOME, VIEW_PAGES, pageForTab, urlOf } from "./docsPages";
 import { connectAssistant, installServer, registerWithEditor } from "./mcp";
 import { PropertiesView, showProperties } from "./properties";
-import { BlocksView, PipelinesView, Row, createPipeline, doubleClick, expandAll } from "./views";
+import { BlocksView, PipelineRow, PipelinesView, Row, createPipeline, doubleClick, expandAll } from "./views";
+import { Pipes } from "./pipes";
 
 export function activate(context: vscode.ExtensionContext): void {
   const catalogue = new Catalogue();
   const out = vscode.window.createOutputChannel("EDGEfactory");
   const log = (line: string) => out.appendLine(line);
   const pipelines = new PipelinesView(context);
-  const canvas = new CanvasProvider(context, catalogue, (file) => void pipelines.remember(file));
+  const pipes = new Pipes(pipelines);
+  void pipes.refresh();
+  const canvas = new CanvasProvider(context, catalogue, pipes, (file) => void pipelines.remember(file));
   const rows = new BlocksView(catalogue);
   const blocks = vscode.window.createTreeView<Row>("edgefactory.blocks", { treeDataProvider: rows, dragAndDropController: rows, canSelectMany: true });
   const properties = new PropertiesView(context, catalogue);
@@ -43,7 +46,11 @@ export function activate(context: vscode.ExtensionContext): void {
     ...registerWithEditor(context.extension.packageJSON.version, log),
     pipelines,
     vscode.window.registerCustomEditorProvider(CANVAS_VIEW_TYPE, canvas, { supportsMultipleEditorsPerDocument: true }),
-    vscode.window.registerTreeDataProvider("edgefactory.pipelines", pipelines),
+    pipes,
+    vscode.window.createTreeView<PipelineRow>("edgefactory.pipelines", { treeDataProvider: pipelines, dragAndDropController: pipelines, canSelectMany: true }),
+    command("edgefactory.newPipelineGroup", () => pipelines.newGroup()),
+    command("edgefactory.renamePipelineGroup", (group?: PipelineRow) => typeof group === "string" && pipelines.renameGroup(group)),
+    command("edgefactory.removePipelineGroup", (group?: PipelineRow) => typeof group === "string" && pipelines.removeGroup(group)),
     blocks,
     chosen,
     vscode.window.registerWebviewViewProvider("edgefactory.properties", properties),

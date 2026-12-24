@@ -12,8 +12,8 @@ Every test of EDGEfactory, with its steps for running again and each run's resul
 |---|---|
 | `npm run typecheck` | The extension's types |
 | `npm run build` | The bundle |
-| `npm test` | Unit tests in `test/` (50 at 0.6.0): the pipeline file, every check, the block catalogue, the changes, the canvas's sums; the runner (order, side by side, failures, Pick, Stop, the spend check, out of date), the results folder, Upscale, OpenAI's calls against a stand-in on this PC; the groups, a person's own blocks and their scripts, and the MCP server as an assistant's client talks to it |
-| `npm run package`, then `npm run smoke` | Two parts of under a minute each, on this PC only: the packaged extension in a VS Code of its own with the REDnode HUD theme, laying out the owner's example with the mouse and the keyboard, then saving, closing and opening it again, and running a second pipeline against a stand-in for the image service; then groups, a block's properties, and a block made and changed over MCP (`tools/smoke/smoke.mjs`). Its blocks folder is its own, never this user's. Pictures in `.vscode-test/smoke/` |
+| `npm test` | Unit tests in `test/` (53 at 0.8.0): the pipeline file, every check, the block catalogue, the changes, the canvas's sums; the runner (order, side by side, failures, Pick, Stop, the spend check, out of date), the results folder, Upscale, OpenAI's calls against a stand-in on this PC; the groups, a person's own blocks and their scripts, and the MCP server as an assistant's client talks to it |
+| `npm run package`, then `npm run smoke` | Three parts of about a minute each (canvas, blocks, pipes), on this PC only: the packaged extension in a VS Code of its own with the REDnode HUD theme, laying out the owner's example with the mouse and the keyboard, then saving, closing and opening it again, and running a second pipeline against a stand-in for the image service; then groups, a block's properties, and a block made and changed over MCP (`tools/smoke/smoke.mjs`). Its blocks folder is its own, never this user's. Pictures in `.vscode-test/smoke/` |
 
 ## Hand tests
 
@@ -150,6 +150,27 @@ Every test of EDGEfactory, with its steps for running again and each run's resul
 |---|---|---|
 | 2026-12-24 | Claude, by script (`npm run smoke`) | Steps 1 to 5 passed: the books on the Pipelines view and the canvas tab, and the Properties view's typed words kept. Not run: the Blocks and Properties views' books, and the red title bar (6) |
 
+### Pipelines as blocks (EDGEfactory 0.8.0)
+
+**Cost:** nothing.
+
+**Before:** press F5 in the EDGEfactory repo (**Run EDGEfactory**) and open a folder with two pipelines in it. One of them, the inner one, has **Text**, **Text to image** and **Upscale** wired in that order.
+
+| # | Do | Should see |
+|---|---|---|
+| 1 | Open the other pipeline. Press **Pipelines** on the toolbar at the canvas's left edge | The Pipelines drawer slides out. It lists the inner pipeline, and not the one open |
+| 2 | Drag the inner pipeline onto the paper | One block named after it, with "Text to image: References" as an input and "Upscale: Image" as an output |
+| 3 | Wire an **Image file** into its References input, then save | The wire ends on that port. The file has the block as `"kind": "pipeline"` with the inner file's name |
+| 4 | Open the inner pipeline, add an **Upscale** with no wires, and save | Back in the other pipeline, the block has the new Upscale's ports too, told apart by their ids |
+| 5 | Double-click the pipeline block | The inner pipeline opens in its own tab |
+| 6 | Open the inner pipeline, press **Pipelines**, look for the other one | It is not there: it holds this one, and a pipeline cannot hold itself |
+| 7 | On the **Pipelines** view, press **New Group...**, name it `Kits`, and drag the inner pipeline onto it | The pipeline is in Kits. The drawer shows the Kits group too |
+| 8 | **Look:** are the pipeline block and its ports what you had in mind? | Yes or no |
+
+| Run | By | Result |
+|---|---|---|
+| 2026-12-24 | Claude, by script (`node tools/smoke/smoke.mjs pipes`) | Steps 1 to 5 and 7 passed, the wire's end checked on its port. Not run: 6 (a unit test checks that a block holding the pipeline it is in is marked as a problem) |
+
 The owner's observations while testing and using it:
 
 | # | Date | Observation | Answer |
@@ -162,3 +183,4 @@ The owner's observations while testing and using it:
 | 6 | 2026-12-24 | F2's step 2, with no words in Text: "nothing run yet" at the bottom of the window was cryptic. Asked for: a message that goes to the block, a red block with its reason, a way to clear it, Resume, a working line, progress for the whole run, "Previous Result", typing in the Text block, and the references in a numbered order that can be changed | Built in 0.4.0: "Errors, progress and references" above |
 | 7 | 2026-12-24 | New groups and dragging between groups were not found in 0.3.0: looked for in the canvas's own block list, they were in the Blocks view | The owner found them. With a Blocks view that can be searched, filtered and dragged from onto the canvas, the canvas needs no list of its own: Dragging onto the canvas must stay, and VS Code gives a plain drag from a side bar tree to a page only with Shift held. The owner's choice, to try: keep the canvas's list as a drawer. Built in 0.5.0 |
 | 8 | 2026-12-24 | While testing 0.5.0: a red title bar on a selected block with an error; a pipeline opened again at the fit zoom; a book on the Blocks view for its wiki page (a reminder: the page does not exist yet); a Properties view for the block chosen in the Blocks view, without the page; the Pipelines view's book to that view's own page, the main docs from a book on the side bar's own header in EDGEkit, and a book on the canvas tab for the canvas's page | Built in 0.6.0: "Properties view, books and the fit view" above. The wiki has no EDGEfactory pages before a first release, so the books open the docs site until then (`src/docsPages.ts`) |
+| 9 | 2026-12-24 | Pipelines as blocks: drag a pipeline onto the canvas as one block with its loose inputs and outputs as ports, a double-click opens it, a Pipelines button and drawer on the canvas's toolbar, and New Group... on the Pipelines view, reflected in the drawer | Planned with the owner the same day: the block, the drawer and the groups first (0.8.0, "Pipelines as blocks" above), then running, with an inner Pick's choices shown on the block |

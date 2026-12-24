@@ -188,6 +188,19 @@ Asked for by the owner on 2026-12-24, while testing 0.5.0.
 | Before the wiki | `WIKI_LIVE` is false: each book opens the docs site's page. At the first release, the wiki pages named in `docsPages.ts` are written and it is set |
 | The view on opening | The page keeps its view only while its tab is open (the webview's own state). A tab opened again fits every block. The view kept per pipeline in VS Code's workspace state since F1 is gone |
 
+## Pipelines as blocks, as built (EDGEfactory 0.8.0)
+
+Asked for by the owner on 2026-12-24; the plan, agreed the same day: the block, the drawer and the groups first, then running.
+
+| Part | As built |
+|---|---|
+| In the file and in memory | `src/core/pipes.ts`: `"kind": "pipeline"` with `settings.file`, relative; in memory the kind is `pipeline:` and the full path, read in and written out by `pipesIn` and `pipesOut` at the editor's read and write. So every canvas and, later, the runner find a pipeline block's ports in one list (`setPipelineKinds` in `blocks.ts`) |
+| The ports | `pipelineKind`: each inner input with no wire in, each output with no wire out, `<block id>.<port id>`. They are drawn one row each, the outputs below the inputs |
+| Knowing the pipelines | `src/pipes.ts`: every pipeline the Pipelines view lists and every one a pipeline names, read from disk, worked out with those it holds first, again when one is saved, made or taken away. One spelling per file (`canon`) |
+| Holding itself | A pipeline that holds itself at any depth is a broken kind; a block in a pipeline that holds that pipeline gets a kind of its own with the problem. The editor refuses adding one, and the drawer leaves them out |
+| Groups of pipelines | The Pipelines view's (`PipelinesView` in `src/views.ts`), kept in VS Code's global state by file; the drawer shows them, then the pipelines in no group |
+| Next: running | The inner pipeline's blocks run as part of the outer run, their results kept in the outer pipeline's results; an inner Pick's choices show on the pipeline block |
+
 ## Later phases: what each builds on
 
 | Phase | Builds on | First steps |

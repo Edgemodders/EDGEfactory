@@ -22,6 +22,8 @@ How to keep it (the Edgemodders convention):
 - The canvas: a pipeline file (`<name>.factory.json`) opens as graph paper. Drag blocks from the list, or double-click the paper to search for one, and wire them from output to input. A wire that does not fit is refused, with the reason.
 - 16 blocks to lay a pipeline out with, from words and pictures to a 3D model, a prop with game materials and the Shadow Box. Those that run today: Text, Image file, Model file, Project, Text to image, Pick and Upscale. The rest say that they come later.
 - The blocks are in a drawer that slides out from the canvas's left edge, with the **Blocks** button there. A click on a group closes or opens it; **Expand All** and **Collapse All** do them all. Every canvas keeps it as you left it. A click on a block in it slides its page out beside it, over the paper.
+- A pipeline can be a block in another: drag it from the **Pipelines** drawer, on the canvas's left toolbar, onto the paper. Its loose ends, each input with no wire into it and each output with no wire out of it, are the block's ports, and they follow changes to it. A double-click on the block opens it. It runs in a later version.
+- **New Group...** on the Pipelines view: drag pipelines into groups of your own. The Pipelines drawer shows the same groups.
 - Each block's settings slide out from the right. Undo, redo and save are the editor's own.
 - The side bar lists the pipelines in the open folder and those you made or opened elsewhere, with **New Pipeline...**, and every block, with **Expand All** and **Collapse All**.
 - **Run** on a block, **Run All** and **Stop**. Branches run side by side, an error stops only its own branch, and a change marks what comes after it out of date.

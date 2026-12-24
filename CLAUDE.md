@@ -29,7 +29,8 @@ It is one of the Edgemodders repos, checked out side by side in `E:\Modding\Cybe
 - **Errors, progress and references built (2026-12-24), EDGEfactory 0.4.0, not released, the owner's hand test not run** (docs/testing.md; docs/build-plan.md, "Errors, progress and references, as built"): the owner's request from F2's step 2.
 - **The drawer of blocks built (2026-12-24), EDGEfactory 0.5.0, not released, the owner's hand test not run** (docs/testing.md; docs/build-plan.md): the canvas's list as a drawer behind a toolbar at the left edge, the owner's idea, to try. Dragging blocks onto the canvas is key to the owner and must stay; VS Code lets a side bar tree's row onto a page only with Shift held.
 - **Properties view, books and the fit view built (2026-12-24), EDGEfactory 0.6.0, not released, the owner's hand test not run** (docs/testing.md; docs/build-plan.md, "Properties view and books, as built"). The books open the docs site until the wiki has EDGEfactory's pages: at the first release, write them (`src/docsPages.ts` names each) and set `WIKI_LIVE`.
-- **Next:** the owner's hand tests of Errors, the drawer, and the Properties view, the owner's further changes, then Google Gemini for Text to image, then F3's plan, agreed with the owner in chat first.
+- **Pipelines as blocks, part one built (2026-12-24), EDGEfactory 0.8.0, not released, the owner's hand test not run** (docs/testing.md; docs/blocks.md; docs/build-plan.md, "Pipelines as blocks, as built"): the owner's request, its plan agreed in chat. Part two, running them (the inner blocks run in the outer run, results in the outer pipeline's results, an inner Pick's choices shown on the block), is next.
+- **Next:** the owner's hand tests of Errors, the drawer, the Properties view and Pipelines as blocks, running pipeline blocks, the owner's further changes, then Google Gemini for Text to image, then F3's plan, agreed with the owner in chat first.
 - **Open on GitHub, for the owner:** the repo's social preview (upload `docs/assets/brand/social.png` in Settings > General); whether the organisation secrets `VSCE_PAT`, `OVSX_PAT` and `NEXUS_KEY` reach this repo (a session cannot list them: run **Verify publish tokens**); the docs site's source (Settings > Pages > Source: GitHub Actions); the Nexus page when a first release is near.
 
 ## Safety
@@ -65,7 +66,7 @@ The same as REDnode's:
 
 ## Tests
 
-- Automated: `npm run typecheck`, `npm run build`, `npm test` (also the Check workflow on every push). After a change to the canvas or the side bar, `npm run package` and `npm run smoke` too: the packaged extension in a VS Code of its own, two parts of under a minute each (`node tools/smoke/smoke.mjs blocks` runs one). It opens a window: not while the owner is testing.
+- Automated: `npm run typecheck`, `npm run build`, `npm test` (also the Check workflow on every push). After a change to the canvas or the side bar, `npm run package` and `npm run smoke` too: the packaged extension in a VS Code of its own, three parts of about a minute each, canvas, blocks and pipes (`node tools/smoke/smoke.mjs blocks` runs one). It opens a window: not while the owner is testing.
 - Hand tests: numbered steps the owner runs in VS Code (F5, **Run EDGEfactory**) or in the game, written in docs/testing.md with what each step should show. Record every test's first run and later runs' results there, and keep the roadmap table in docs/index.md current. A step where the owner judges by eye says "Look:" with one yes or no question.
 
 ## Docs site

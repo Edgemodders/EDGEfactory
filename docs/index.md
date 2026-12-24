@@ -25,6 +25,7 @@ As of 2026-12-24. Each phase ends with a hand test by the owner.
 | Errors and progress | Built 2026-12-24 (EDGEfactory 0.4.0), asked for by the owner during F2's test; the owner's hand test not run ([Tests](testing.html)): errors on their blocks, Resume, progress, typing in the block, and the order of references |
 | The drawer of blocks | Built 2026-12-24 (EDGEfactory 0.5.0), asked for by the owner, to try; the hand test not run ([Tests](testing.html)) |
 | Properties view and books | Built 2026-12-24 (EDGEfactory 0.6.0), asked for by the owner while testing; the hand test not run ([Tests](testing.html)) |
+| Pipelines as blocks | The block, its drawer and pipeline groups built 2026-12-24 (EDGEfactory 0.8.0), asked for by the owner; the hand test not run ([Tests](testing.html)). Running them is next |
 | F3 to F6 | Planned: images to a model, into the game, the rest of agents, other tools' blocks |
 
 EDGEfactory is not affiliated with CD Projekt RED. Source code and issues: [github.com/Edgemodders/EDGEfactory](https://github.com/Edgemodders/EDGEfactory)

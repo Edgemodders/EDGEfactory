@@ -1,7 +1,7 @@
 // A pipeline: the file's format (1), reading and writing it, and the checks (docs/build-plan.md, "The
 // pipeline file"). What a file breaks is told in words and shown on the canvas; only a file whose blocks
 // cannot be told apart, or that is not a pipeline at all, does not open.
-import { BlockKind, InputPort, OutputPort, blockKind } from "./blocks";
+import { BlockKind, InputPort, OutputPort, PIPELINE_PREFIX, blockKind } from "./blocks";
 import { Settings, settingOf, valueProblem } from "./settings";
 import { WireType, fits, typeName, typeNames } from "./types";
 
@@ -204,7 +204,11 @@ export function checkPipeline(p: Pipeline): Problem[] {
   for (const b of p.blocks) {
     const kind = blockKind(b.kind);
     if (!kind) {
-      out.push({ block: b.id, text: `This EDGEfactory has no block "${b.kind}"` });
+      out.push({ block: b.id, text: b.kind.startsWith(PIPELINE_PREFIX) ? "The pipeline it uses is not known yet" : `This EDGEfactory has no block "${b.kind}"` });
+      continue;
+    }
+    if (kind.problem) {
+      out.push({ block: b.id, text: kind.problem });
       continue;
     }
     for (const [key, value] of Object.entries(b.settings)) {
