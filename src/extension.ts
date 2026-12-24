@@ -1,6 +1,7 @@
 // EDGEfactory's extension: the canvas (a custom editor on *.factory.json), the side bar's Pipelines and
 // Blocks, and their commands. What a pipeline is lives in src/core, with no VS Code in it.
 import * as vscode from "vscode";
+import { openPage } from "./browser";
 import { BlockKind } from "./core/blocks";
 import { CANVAS_VIEW_TYPE, CanvasProvider } from "./editor";
 import { DOCS_URL } from "./links";
@@ -32,7 +33,7 @@ export function activate(context: vscode.ExtensionContext): void {
     command("edgefactory.expandBlocks", () => expandAll(blocks)),
     command("edgefactory.openAsText", (uri?: vscode.Uri) => openWith(uri, "default")),
     command("edgefactory.openAsCanvas", (uri?: vscode.Uri) => openWith(uri, CANVAS_VIEW_TYPE)),
-    command("edgefactory.openDocs", () => vscode.env.openExternal(vscode.Uri.parse(DOCS_URL))),
+    command("edgefactory.openDocs", () => openPage(DOCS_URL)),
   );
 }
 
