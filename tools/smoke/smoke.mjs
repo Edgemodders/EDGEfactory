@@ -159,7 +159,16 @@ try {
   check(await press("[...document.querySelectorAll('.activitybar .action-label')].find((x) => /^EDGEfactory/.test(x.getAttribute('aria-label') ?? ''))"), 'the activity bar has the EDGEfactory icon');
   const names = "[...document.querySelectorAll('.sidebar .monaco-list-row .label-name')].map((e) => e.innerText)";
   check(await until(() => win.run(`${names}.includes('Text to image')`)), 'the Blocks view lists the blocks');
+  const pane = "[...document.querySelectorAll('.sidebar .pane')].find((p) => /^blocks$/i.test(p.querySelector('.pane-header .title')?.innerText ?? ''))";
+  const header = await boxOf(`${pane}.querySelector('.pane-header')`);
+  await mouse('mouseMoved', header.x, header.y);
+  await wait(300);
   await shoot('sidebar.png');
+  const blockRows = () => win.run(`[...${pane}.querySelectorAll('.monaco-list-row .label-name')].map((e) => e.innerText).join(', ')`);
+  await press(`${pane}.querySelector('.action-label[aria-label^="Collapse All"]')`);
+  check(await until(async () => (await blockRows()) === 'Inputs, Images, 3D, EDGE tools, Game, Flow'), `Collapse All leaves the groups: ${await blockRows()}`);
+  await press(`${pane}.querySelector('.action-label[aria-label^="Expand All"]')`);
+  check(await until(async () => /^Inputs, Text, .*Image to 3D/.test(await blockRows())), 'Expand All opens every group');
   check(await press("[...document.querySelectorAll('.sidebar .monaco-button')].find((b) => /New Pipeline/.test(b.innerText))"), 'New Pipeline...');
   await until(() => win.run("!!document.activeElement?.closest('.quick-input-widget')"));
   await win.run('document.activeElement.select()');

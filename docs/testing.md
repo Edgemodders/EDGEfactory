@@ -17,7 +17,7 @@ Every test of EDGEfactory, with its steps for running again and each run's resul
 
 ## Hand tests
 
-### F1 Canvas (EDGEfactory 0.1.0)
+### F1 Canvas (EDGEfactory 0.1.1)
 
 **Before:** open the EDGEfactory repo in VS Code and press F5 (**Run EDGEfactory**). In the window that opens, open any folder you do not mind a test file in, and press the EDGEfactory icon in the activity bar.
 
@@ -37,3 +37,9 @@ Every test of EDGEfactory, with its steps for running again and each run's resul
 |---|---|---|
 | 2026-12-23 | Claude, by script (`npm run smoke`) | Steps 1 to 8 done by mouse and keyboard, except choosing the size (set by script) and dragging two blocks at once (moved by the arrow key): passed. In one of the runs while the script was being written a dropped block did not appear; it was not seen again in five runs after it, and its cause is not known. If a drop ever does nothing, say so |
 | | The owner | Not run |
+
+The owner's observations while testing and using it:
+
+| # | Date | Observation | Answer |
+|---|---|---|---|
+| 1 | 2026-12-23 | The Blocks view needs Expand All and Collapse All as hover buttons on its header | Built in 0.1.1; both pressed by script, as expected. The owner has not seen it yet |

@@ -48,6 +48,11 @@ export class BlocksView implements vscode.TreeDataProvider<string | BlockKind> {
     return typeof parent === "string" ? BLOCK_KINDS.filter((k) => k.group === parent) : [];
   }
 
+  /** VS Code asks for it to open a row by itself (Expand All). */
+  getParent(row: string | BlockKind): string | undefined {
+    return typeof row === "string" ? undefined : row.group;
+  }
+
   getTreeItem(row: string | BlockKind): vscode.TreeItem {
     if (typeof row === "string") {
       const group = new vscode.TreeItem(row, vscode.TreeItemCollapsibleState.Expanded);
@@ -61,6 +66,11 @@ export class BlocksView implements vscode.TreeDataProvider<string | BlockKind> {
     item.command = { command: "edgefactory.blockClicked", title: "Add to the Canvas", arguments: [row] };
     return item;
   }
+}
+
+/** Opens every group; from the last to the first, so the list ends at its top. VS Code has only Collapse All of its own. */
+export async function expandAll(view: vscode.TreeView<string | BlockKind>): Promise<void> {
+  for (const group of [...GROUPS].reverse()) await view.reveal(group, { expand: true, select: false, focus: false });
 }
 
 /** VS Code tells a view's single clicks only: two on the same row within half a second are a double-click. */

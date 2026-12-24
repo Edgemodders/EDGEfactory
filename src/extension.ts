@@ -4,11 +4,12 @@ import * as vscode from "vscode";
 import { BlockKind } from "./core/blocks";
 import { CANVAS_VIEW_TYPE, CanvasProvider } from "./editor";
 import { DOCS_URL } from "./links";
-import { BlocksView, PipelinesView, createPipeline, doubleClick } from "./views";
+import { BlocksView, PipelinesView, createPipeline, doubleClick, expandAll } from "./views";
 
 export function activate(context: vscode.ExtensionContext): void {
   const canvas = new CanvasProvider(context);
   const pipelines = new PipelinesView();
+  const blocks = vscode.window.createTreeView("edgefactory.blocks", { treeDataProvider: new BlocksView(), showCollapseAll: true });
   const command = (id: string, run: (...args: any[]) => unknown) => vscode.commands.registerCommand(id, run);
   /** The file a command is for: the row it was pressed on, or the tab in front. */
   const target = (uri?: vscode.Uri) => {
@@ -23,10 +24,11 @@ export function activate(context: vscode.ExtensionContext): void {
     pipelines,
     vscode.window.registerCustomEditorProvider(CANVAS_VIEW_TYPE, canvas, { supportsMultipleEditorsPerDocument: true }),
     vscode.window.registerTreeDataProvider("edgefactory.pipelines", pipelines),
-    vscode.window.registerTreeDataProvider("edgefactory.blocks", new BlocksView()),
+    blocks,
     command("edgefactory.newPipeline", createPipeline),
     command("edgefactory.addBlock", (kind?: BlockKind) => kind && canvas.addBlock(kind.kind)),
     command("edgefactory.blockClicked", doubleClick((kind) => canvas.addBlock(kind.kind))),
+    command("edgefactory.expandBlocks", () => expandAll(blocks)),
     command("edgefactory.openAsText", (uri?: vscode.Uri) => openWith(uri, "default")),
     command("edgefactory.openAsCanvas", (uri?: vscode.Uri) => openWith(uri, CANVAS_VIEW_TYPE)),
     command("edgefactory.openDocs", () => vscode.env.openExternal(vscode.Uri.parse(DOCS_URL))),
