@@ -1,4 +1,4 @@
-// Bundles the extension (CommonJS, VS Code's module loader) and the canvas's page (dist/webview). `node esbuild.mjs --watch` rebuilds on
+// Bundles the extension (CommonJS, VS Code's module loader), its resize worker and the canvas's page (dist/webview). `node esbuild.mjs --watch` rebuilds on
 // change; `--tests` bundles test/*.test.ts for `node --test "dist-test/*.test.cjs"`; `--production`
 // (vsce's prepublish) minifies, with no source maps.
 import * as esbuild from "esbuild";
@@ -31,6 +31,9 @@ const testBuild = {
   logLevel: "warning",
 };
 
+/** Upscale's work, on a thread of its own (src/run/local.ts). */
+const worker = { ...extension, entryPoints: ["src/run/resize-worker.ts"], outfile: "dist/resize-worker.js", external: [] };
+
 /** The canvas's page: one script, run in the browser. */
 const page = {
   ...common,
@@ -41,6 +44,6 @@ const page = {
   outdir: "dist/webview",
 };
 
-if (tests) await esbuild.build(testBuild);
-else if (watch) await Promise.all([extension, page].map(async (b) => (await esbuild.context(b)).watch()));
-else await Promise.all([extension, page].map((b) => esbuild.build(b)));
+if (tests) await Promise.all([testBuild, { ...worker, outfile: "dist-test/resize-worker.js", logLevel: "warning" }].map((b) => esbuild.build(b)));
+else if (watch) await Promise.all([extension, worker, page].map(async (b) => (await esbuild.context(b)).watch()));
+else await Promise.all([extension, worker, page].map((b) => esbuild.build(b)));

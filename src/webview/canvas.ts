@@ -5,8 +5,9 @@ import { BlockKind, GROUPS, InputPort, OutputPort, blockKind, findKinds } from "
 import { Op, applyOps, connectOps, duplicateOps } from "../core/ops";
 import { Block, End, GRID, Pipeline, Problem, View, Wire, checkPipeline, findBlock, highestId, nextId, outputType, sameWire, snap, titleOf } from "../core/pipeline";
 import { settingValue } from "../core/settings";
+import { isPick, makesTakes } from "../core/state";
 import { typeName, typeNames } from "../core/types";
-import { ToExtension, ToPage } from "../messages";
+import { BlockView, ToExtension, ToPage } from "../messages";
 import { button, el, svg } from "./dom";
 import { BLOCK_WIDTH, Box, Point, between, fitView, portPoint, toPaper, touches, wirePath, zoomAt } from "./geometry";
 import { Panel } from "./panel";
@@ -25,6 +26,9 @@ let viewSet = false;
 let seq = 0;
 /** The highest block number seen, so an id is not used again after its block is gone. */
 let highest = 0;
+/** What each block has and does, as the extension last said. */
+let runs: Record<string, BlockView> = {};
+let busy = false;
 const selected = new Set<string>();
 let selectedWire: Wire | undefined;
 /** A pointer drag in progress: how it moves and ends. What the extension sends meanwhile waits. */
@@ -91,6 +95,10 @@ window.addEventListener("message", (e: MessageEvent<ToPage>) => {
   if (m.type === "load") {
     if (drag) waiting = m;
     else load(m);
+  } else if (m.type === "state") {
+    runs = m.blocks;
+    busy = m.busy;
+    if (!drag) render(); // a drag's end draws it
   } else if (m.type === "refused") say(m.text);
   else if (m.type === "add") {
     panel.flush();
@@ -105,7 +113,8 @@ function load(m: Extract<ToPage, { type: "load" }>): void {
     broken.replaceChildren(el("h2", "", "This pipeline cannot be shown"), el("p", "", m.error), button("Open as Text", "Put it right in the text editor", () => vscode.postMessage({ type: "openText" })));
   }
   pipeline = m.pipeline;
-  if (pipeline) highest = Math.max(highest, highestId(pipeline));
+  // A block that had results keeps its number, so a new one never shows them.
+  if (pipeline) highest = Math.max(highest, highestId(pipeline), m.highest ?? 0);
   render();
   if (pipeline && !viewSet) {
     viewSet = true;
@@ -117,7 +126,7 @@ function load(m: Extract<ToPage, { type: "load" }>): void {
 
 // ---- drawing
 
-const drawn = new Map<string, { element: HTMLElement; as: string }>();
+const drawn = new Map<string, { element: HTMLElement; as: string; pictures: Map<string, HTMLImageElement> }>();
 
 function render(): void {
   const p = pipeline;
@@ -137,10 +146,10 @@ function render(): void {
   for (const b of p?.blocks ?? []) {
     const mine = problems.filter((x) => x.block === b.id).map((x) => x.text);
     const wired = p!.wires.filter((w) => w.from.block === b.id || w.to.block === b.id);
-    const as = JSON.stringify([b.kind, b.settings, mine, wired, blockKind(b.kind)?.outputs.map((o) => outputType(p!, { block: b.id, port: o.id }))]);
+    const as = JSON.stringify([b.kind, b.settings, mine, wired, blockKind(b.kind)?.outputs.map((o) => outputType(p!, { block: b.id, port: o.id })), runs[b.id]]);
     let d = drawn.get(b.id);
     if (!d) {
-      d = { element: el("section", "block"), as: "" };
+      d = { element: el("section", "block"), as: "", pictures: new Map() };
       d.element.dataset.id = b.id;
       drawn.set(b.id, d);
       blocks.append(d.element);
@@ -155,6 +164,7 @@ function render(): void {
   drawWires();
   drawSelection();
   drawProblems();
+  drawRunning();
 }
 
 /** The ports a block shows: its kind's, or for a kind this EDGEfactory does not know, the ones its wires name. */
@@ -182,6 +192,12 @@ function fillBlock(element: HTMLElement, b: Block, wrong: string[], wired: Wire[
   const gear = button("", "Settings", () => openPanel(b.id), "gear icon");
   gear.setAttribute("aria-label", `${titleOf(b)}: settings`);
   gear.append(gearIcon());
+  const run = runs[b.id];
+  if (kind?.works && makesTakes(b.kind)) {
+    const going = run?.status === "running" || run?.status === "waiting";
+    bar.append(going ? button("■", "Stop. A picture being made may still be charged", () => vscode.postMessage({ type: "stop", id: b.id }), "icon go")
+      : button("▶", run?.take ? "Run again, for another result" : "Run this block, with what it needs before it", () => runBlocks([b.id]), "icon go"));
+  }
   bar.append(gear);
 
   const { inputs, outputs } = portsOf(b);
@@ -207,16 +223,106 @@ function fillBlock(element: HTMLElement, b: Block, wrong: string[], wired: Wire[
   element.replaceChildren(bar, ports, resultOf(b, kind));
 }
 
-/** Inside the block: what the creator typed or chose, or where the result will show (F2). */
+const WORDS: Record<BlockView["status"], string> = {
+  idle: "Not run yet", waiting: "Waiting for its turn", running: "Working", pick: "Choose one to go on", done: "", stale: "Out of date: run it again", failed: "",
+};
+
+/** A picture, whose element is kept so it does not blink when its block is filled again. */
+function picture(id: string, url: string, alt: string): HTMLImageElement {
+  const kept = drawn.get(id)!.pictures;
+  let img = kept.get(url);
+  if (!img) {
+    img = el("img");
+    img.src = url;
+    img.draggable = false;
+    kept.set(url, img);
+  }
+  img.alt = alt;
+  return img;
+}
+
+/** Inside a block that runs or picks: its picture, the takes, and what it is doing. */
+function runResult(b: Block, kind: BlockKind): HTMLElement {
+  const r = runs[b.id];
+  if (!kind.works) return el("div", "result dim", "Comes in a later version");
+  if (!r) return el("div", "result dim", WORDS.idle);
+  const box = el("div", "made");
+  box.dataset.status = r.status;
+  const at = r.takes.findIndex((t) => t.id === r.take);
+  const choose = (take: string) => vscode.postMessage({ type: "choose", id: b.id, take });
+  if (isPick(b.kind) && r.takes.length) {
+    // The newest first; older ones than these are chosen with the arrows on the block before.
+    const grid = el("div", "takes");
+    for (const t of [...r.takes].reverse().slice(0, 12)) {
+      const b2 = button("", `${t.about.join("\n")}\n\nClick to send this one on, double-click to open it`, () => choose(t.id), t.id === r.take ? "take on" : "take");
+      b2.dataset.take = t.id;
+      b2.setAttribute("aria-pressed", String(t.id === r.take));
+      b2.append(t.url ? picture(b.id, t.url, `Result ${t.id.slice(1)}`) : t.id);
+      grid.append(b2);
+    }
+    box.append(grid);
+  } else {
+    const url = at >= 0 ? r.takes[at].url : r.url;
+    if (url) {
+      const frame = el("div", "picture", picture(b.id, url, "The result"));
+      frame.title = "Double-click to open it";
+      box.append(frame);
+    }
+  }
+  const line = el("div", "line");
+  if (!isPick(b.kind) && r.takes.length > 1) {
+    const go = (by: number, text: string, title: string) => {
+      const x = button(text, title, () => choose(r.takes[at + by].id), "icon");
+      x.disabled = !r.takes[at + by];
+      return x;
+    };
+    line.append(go(-1, "‹", "The result before this one"), el("span", "count", `${at + 1} of ${r.takes.length}`), go(1, "›", "The result after this one"));
+  }
+  const words = r.failure ?? (r.status === "idle" && isPick(b.kind) ? r.missing ?? "Nothing to choose from yet" : WORDS[r.status]);
+  if (words) line.append(el("span", "words", words));
+  if (r.since) {
+    const s = el("span", "since");
+    s.dataset.since = String(r.since);
+    line.append(s);
+  }
+  if (line.childNodes.length) box.append(line);
+  return box;
+}
+
+/** The seconds a running block has taken so far. */
+function drawTimes(): void {
+  for (const s of blocks.querySelectorAll<HTMLElement>("[data-since]")) s.textContent = `${Math.max(0, Math.round((Date.now() - Number(s.dataset.since)) / 1000))} s`;
+}
+setInterval(drawTimes, 1000);
+
+function runBlocks(ids?: string[]): void {
+  endNudge();
+  panel.flush();
+  vscode.postMessage({ type: "run", ...(ids ? { ids } : {}) });
+}
+
+function drawRunning(): void {
+  stopButton.hidden = !busy;
+  runButton.disabled = !pipeline?.blocks.some((b) => blockKind(b.kind)?.works && makesTakes(b.kind));
+  drawTimes();
+}
+
+/** Inside the block: what the creator typed or chose, or what it made. */
 function resultOf(b: Block, kind: BlockKind | undefined): HTMLElement {
   if (!kind) return el("div", "result dim", "Unknown block");
-  if (!kind.shows) return el("div", "result dim", "Not run yet");
+  if (!kind.shows) return runResult(b, kind);
   const value = String(settingValue(kind.settings, b.settings, kind.shows) ?? "");
   const format = kind.settings.properties[kind.shows].format;
   if (!value.trim()) return el("div", "result dim", format === "file" ? "No file chosen" : format === "folder" ? "No folder chosen" : "Nothing written yet");
   const r = el("div", "result words", format === "multiline" ? value : value.split(/[\\/]/).filter(Boolean).pop() ?? value);
   if (format !== "multiline") r.title = value;
-  return r;
+  const missing = format !== "multiline" && runs[b.id]?.missing;
+  if (missing) r.append(el("div", "gone", missing));
+  const url = runs[b.id]?.url;
+  if (!url) return r;
+  const frame = el("div", "picture", picture(b.id, url, value));
+  frame.title = "Double-click to open it";
+  return el("div", "made", frame, el("div", "line", r.textContent ?? ""));
 }
 
 function gearIcon(): SVGSVGElement {
@@ -257,7 +363,7 @@ function drawSelection(): void {
   }
   if (panel.open) {
     const only = selected.size === 1 && pipeline ? findBlock(pipeline, [...selected][0]) : undefined;
-    panel.show(only, problems.filter((x) => x.block === only?.id));
+    panel.show(only, problems.filter((x) => x.block === only?.id), only && aboutOf(only.id));
   }
 }
 
@@ -269,11 +375,17 @@ function select(ids: Iterable<string>, wire?: Wire): void {
   drawSelection();
 }
 
+/** How the result a block shows was made. */
+function aboutOf(id: string): string[] {
+  const r: BlockView | undefined = runs[id];
+  return r?.takes.find((t) => t.id === r.take)?.about ?? [];
+}
+
 function openPanel(id: string): void {
   const b = pipeline && findBlock(pipeline, id);
   if (!b) return;
   select([id]);
-  panel.show(b, problems.filter((x) => x.block === id));
+  panel.show(b, problems.filter((x) => x.block === id), aboutOf(id));
   panel.focusFirst();
 }
 
@@ -509,6 +621,7 @@ function finish(e: PointerEvent | undefined): void {
   const m = waiting;
   waiting = undefined;
   if (m) load(m);
+  else render();
 }
 
 paper.addEventListener("pointerdown", (e) => {
@@ -535,8 +648,11 @@ paper.addEventListener("pointerdown", (e) => {
 paper.addEventListener("dblclick", (e) => {
   // The presses were kept by the paper (begin), and so is this event: what is under the pointer is asked for.
   const target = document.elementFromPoint(e.clientX, e.clientY);
-  if (!pipeline || !target || target.closest("#search, button, .port, [data-wire]")) return;
-  const block = target.closest<HTMLElement>(".block");
+  if (!pipeline || !target) return;
+  const block = target.closest<HTMLElement>(".block") ?? undefined;
+  const shown = target.closest<HTMLElement>(".picture, .take");
+  if (block && shown) return vscode.postMessage({ type: "picture", id: block.dataset.id!, ...(shown.dataset.take ? { take: shown.dataset.take } : {}) });
+  if (target.closest("#search, button, .port, [data-wire]")) return;
   if (block) openPanel(block.dataset.id!);
   else openSearch(inPaper(e));
 });
@@ -736,6 +852,10 @@ window.addEventListener("keydown", (e) => {
     removeSelected();
     return handled();
   }
+  if (ctrl && key === "enter") {
+    runBlocks(selected.size ? [...selected] : undefined);
+    return handled();
+  }
   if (ctrl && !e.shiftKey && key === "d") {
     endNudge();
     duplicateSelected();
@@ -771,7 +891,9 @@ const problemButton = button("", "What is wrong in this pipeline", () => (proble
 const problemList = el("div");
 problemList.id = "problems";
 problemList.hidden = true;
-const bar = el("div", "", paletteButton, button("−", "Zoom out", () => zoomBy(1 / 1.25)), zoomText, button("+", "Zoom in", () => zoomBy(1.25)), button("Fit", "Show every block", fit), problemButton);
+const runButton = button("Run All", "Run every block that is not done (Ctrl+Enter runs the blocks selected)", () => runBlocks());
+const stopButton = button("Stop", "Stop every block. A picture being made may still be charged", () => vscode.postMessage({ type: "stop" }));
+const bar = el("div", "", runButton, stopButton, paletteButton, button("−", "Zoom out", () => zoomBy(1 / 1.25)), zoomText, button("+", "Zoom in", () => zoomBy(1.25)), button("Fit", "Show every block", fit), problemButton);
 bar.id = "bar";
 
 function drawProblems(): void {

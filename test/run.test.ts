@@ -1,0 +1,295 @@
+import { test } from "node:test";
+import * as assert from "node:assert/strict";
+import * as fs from "node:fs";
+import * as http from "node:http";
+import * as os from "node:os";
+import * as path from "node:path";
+import { PNG } from "pngjs";
+import { Op, applyOps } from "../src/core/ops";
+import { Pipeline, newPipeline, parsePipeline, serializePipeline } from "../src/core/pipeline";
+import { World, evaluate } from "../src/core/state";
+import { upscale } from "../src/run/local";
+import { textToImage } from "../src/run/openai";
+import { pictureOf } from "../src/run/pictures";
+import { enlarge } from "../src/run/resize";
+import { Runner, Worker } from "../src/run/runner";
+import { Store, resultsFolder } from "../src/run/store";
+
+const add = (id: string, kind: string, settings = {}): Op => ({ op: "add", id, kind, x: 0, y: 0, settings });
+const wire = (a: string, ap: string, b: string, bp: string): Op => ({ op: "connect", from: { block: a, port: ap }, to: { block: b, port: bp } });
+const png = (side = 2, colour = [200, 100, 50, 255]) => {
+  const p = new PNG({ width: side, height: side });
+  for (let i = 0; i < p.data.length; i++) p.data[i] = colour[i % 4];
+  return PNG.sync.write(p);
+};
+const until = async (done: () => boolean) => {
+  for (let i = 0; i < 400 && !done(); i++) await new Promise((r) => setTimeout(r, 5));
+  assert.ok(done(), "it did not come in 2 s");
+};
+
+/** A runner on a folder of its own, with a stand-in for each worker that says what it was given. */
+function bench(ops: Op[], workers: Record<string, Partial<Worker>> = {}) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "edgefactory-"));
+  let p: Pipeline = applyOps(newPipeline("t"), ops);
+  const store = new Store(resultsFolder(path.join(dir, "t.factory.json")));
+  const world: World = {
+    takes: (b) => store.takes(b), hash: (t) => t,
+    file: (f) => (fs.existsSync(path.join(dir, f)) ? { full: path.join(dir, f), stamp: String(fs.statSync(path.join(dir, f)).size) } : undefined),
+  };
+  const ran: string[] = [];
+  const asked: number[] = [];
+  const box = { yes: true, key: "k" as string | undefined, atOnce: 2 };
+  const stand = (kind: string): Worker => ({
+    async run(w) {
+      ran.push(kind);
+      await w.keep({ outputs: { image: { type: "image", bytes: png(), ending: "png" } } });
+    },
+    ...(kind === "text-to-image" ? { estimate: (s) => ({ service: "openai", calls: Number(s.count), usd: Number(s.count) }) } : {}),
+    ...workers[kind],
+  });
+  const change = (...o: Op[]) => {
+    p = applyOps(p, o);
+    runner.pipelineChanged();
+  };
+  const runner: Runner = new Runner({
+    pipeline: () => p, world, store, workers: { "text-to-image": stand("text-to-image"), upscale: stand("upscale") },
+    agree: async (c) => {
+      asked.push(c.reduce((n, x) => n + x.estimate.usd, 0));
+      return box.yes;
+    },
+    key: async () => box.key,
+    newest: async (id) => change({ op: "take", id }),
+    changed: () => {}, atOnce: () => box.atOnce,
+  });
+  const status = (id: string) => runner.see().get(id)!.status;
+  return { dir, store, runner, ran, asked, box, change, status, world, get p() { return p; } };
+}
+
+const chain = [add("b1", "text", { text: "a crate" }), add("b2", "text-to-image"), add("b3", "upscale"), wire("b1", "text", "b2", "prompt"), wire("b2", "image", "b3", "image")];
+
+test("Run All runs in order, asks once, and a second time has nothing to do", async () => {
+  const t = bench(chain);
+  await t.runner.start("all");
+  await until(() => t.status("b3") === "done");
+  assert.deepEqual([t.ran, t.asked], [["text-to-image", "upscale"], [1]]);
+  await t.runner.start("all");
+  assert.equal(t.ran.length, 2);
+});
+
+test("a change puts the block and those after it out of date; undoing it brings them back", async () => {
+  const t = bench(chain);
+  await t.runner.start("all");
+  await until(() => t.status("b3") === "done");
+  t.change({ op: "set", id: "b1", key: "text", value: "a barrel" });
+  assert.deepEqual([t.status("b2"), t.status("b3")], ["stale", "stale"]);
+  t.change({ op: "set", id: "b1", key: "text", value: "a crate" });
+  t.change({ op: "set", id: "b2", key: "count", value: 3 });
+  assert.deepEqual([t.status("b2"), t.status("b3")], ["done", "done"]);
+});
+
+test("running a block runs what it needs before it, and running it again adds a take", async () => {
+  const t = bench(chain);
+  await t.runner.start(["b3"]);
+  await until(() => t.status("b3") === "done");
+  await t.runner.start(["b2"]);
+  await until(() => t.store.takes("b2").length === 2 && !t.runner.busy);
+  assert.equal(t.status("b3"), "stale");
+  // Both chosen: the later one waits for the earlier one's new result, asked for once.
+  await t.runner.start(["b3", "b2"]);
+  await until(() => t.store.takes("b2").length === 3 && t.status("b3") === "done");
+  assert.equal(t.asked.length, 3);
+});
+
+test("a take chosen goes on, and running again goes on from the newest", async () => {
+  const t = bench(chain);
+  await t.runner.start(["b2"]);
+  await until(() => t.status("b2") === "done");
+  await t.runner.start(["b2"]);
+  await until(() => t.store.takes("b2").length === 2 && !t.runner.busy);
+  t.change({ op: "take", id: "b2", take: "t1", key: t.runner.see().get("b2")!.key });
+  assert.equal(t.runner.see().get("b2")!.take!.id, "t1");
+  assert.equal(t.status("b2"), "done");
+  assert.deepEqual(parsePipeline(serializePipeline(t.p), "t").pipeline, t.p);
+  await t.runner.start(["b3", "b2"]);
+  await until(() => t.status("b3") === "done");
+  assert.deepEqual(t.store.takes("b3")[0].inputs, { image: ["b2/t3"] });
+});
+
+test("nothing runs without a yes, or without a key", async () => {
+  const t = bench(chain);
+  t.box.yes = false;
+  await t.runner.start("all");
+  t.box.yes = true;
+  t.box.key = undefined;
+  await t.runner.start("all");
+  assert.deepEqual([t.ran, t.runner.busy], [[], false]);
+});
+
+test("a block that would cost more than was agreed by the time it starts does not", async () => {
+  let go = () => {};
+  const t = bench([...chain, add("b4", "text-to-image"), wire("b1", "text", "b4", "prompt")], { "text-to-image": { run: (w) => new Promise((r) => (go = () => void w.keep({ outputs: { image: { type: "image", bytes: png(), ending: "png" } } }).then(r))) } });
+  t.box.atOnce = 1;
+  await t.runner.start("all");
+  assert.deepEqual([t.status("b2"), t.status("b4")], ["running", "waiting"]);
+  t.change({ op: "set", id: "b4", key: "count", value: 4 });
+  go();
+  await until(() => t.status("b4") === "failed");
+  assert.match(t.runner.see().get("b4")!.failure!, /agreed/);
+});
+
+test("a failure stops only its branch, and says why", async () => {
+  const t = bench([...chain, add("b4", "image-file", { file: "in.png" }), add("b5", "upscale", { factor: 3 }), wire("b4", "image", "b5", "image")], { "text-to-image": { run: async () => { throw new Error("no credit"); } } });
+  assert.equal(t.status("b4"), "idle");
+  fs.writeFileSync(path.join(t.dir, "in.png"), png());
+  await t.runner.start("all");
+  await until(() => t.status("b2") === "failed" && t.status("b5") === "done" && !t.runner.busy);
+  assert.equal(t.runner.see().get("b2")!.failure, "no credit");
+  assert.equal(t.status("b3"), "idle");
+});
+
+test("branches run side by side, no more than allowed at once", async () => {
+  let now = 0;
+  let most = 0;
+  const run: Worker["run"] = async (w) => {
+    most = Math.max(most, ++now);
+    await new Promise((r) => setTimeout(r, 20));
+    now--;
+    await w.keep({ outputs: { image: { type: "image", bytes: png(), ending: "png" } } });
+  };
+  const ids = ["b2", "b3", "b4", "b5"];
+  const t = bench([add("b1", "text", { text: "x" }), ...ids.flatMap((id) => [add(id, "text-to-image"), wire("b1", "text", id, "prompt")])], { "text-to-image": { run } });
+  await t.runner.start("all");
+  await until(() => ids.every((id) => t.status(id) === "done"));
+  assert.equal(most, 2);
+});
+
+test("a Pick waits for a choice, then the run goes on; a changed prompt asks again", async () => {
+  const t = bench([...chain.slice(0, 2), add("b3", "pick"), add("b4", "upscale"), wire("b1", "text", "b2", "prompt"), wire("b2", "image", "b3", "in"), wire("b3", "out", "b4", "image")]);
+  await t.runner.start("all");
+  await until(() => t.status("b3") === "pick");
+  assert.equal(t.status("b4"), "waiting");
+  t.change({ op: "take", id: "b3", take: "b2/t1", key: t.runner.see().get("b3")!.key });
+  await until(() => t.status("b4") === "done");
+  t.change({ op: "set", id: "b1", key: "text", value: "other" });
+  assert.notEqual(t.status("b4"), "done");
+  await t.runner.start("all");
+  await until(() => t.store.takes("b2").length === 2 && t.status("b3") === "pick");
+  assert.deepEqual(t.ran.filter((x) => x === "upscale"), ["upscale"]);
+});
+
+test("Stop ends what runs and drops what waits; a result that still comes is kept", async () => {
+  let late = () => {};
+  const t = bench(chain, { "text-to-image": { run: (w) => new Promise((_, no) => {
+    late = () => void w.keep({ outputs: { image: { type: "image", bytes: png(), ending: "png" } } });
+    w.signal.addEventListener("abort", () => no(new Error("aborted")));
+  }) } });
+  await t.runner.start("all");
+  t.runner.stop();
+  await until(() => !t.runner.busy);
+  assert.deepEqual([t.status("b2"), t.ran], ["idle", []]);
+  late();
+  await until(() => t.store.takes("b2").length === 1);
+});
+
+test("what cannot run is said: a missing wire, no words, a kind that comes later", async () => {
+  const t = bench([add("b1", "text"), add("b2", "text-to-image"), wire("b1", "text", "b2", "prompt"), add("b3", "upscale"), add("b4", "image-to-views")]);
+  await assert.rejects(t.runner.start("all"), (e: Error) => /Text: Nothing is written yet/.test(e.message) && /Upscale: .*needs a wire/.test(e.message));
+  assert.equal(t.runner.busy, false);
+});
+
+test("the results folder: read again, never written over, and no way out of it", async () => {
+  const t = bench(chain);
+  await t.runner.start(["b2"]);
+  await until(() => t.status("b2") === "done");
+  const again = new Store(t.store.folder);
+  assert.deepEqual(again.takes("b2"), t.store.takes("b2"));
+  assert.equal(again.highestBlock(), 2);
+  const dir = path.join(t.store.folder!, "b2");
+  const take = JSON.parse(fs.readFileSync(path.join(dir, "t1.json"), "utf8"));
+  fs.writeFileSync(path.join(t.dir, "secret.png"), png());
+  fs.writeFileSync(path.join(dir, "t2.json"), JSON.stringify({ ...take, id: "t2", outputs: { image: { type: "image", file: "../../secret.png" } } }));
+  fs.writeFileSync(path.join(dir, "t7-image.png"), "half a take");
+  const third = new Store(t.store.folder);
+  assert.deepEqual(third.takes("b2").map((x) => x.id), ["t1"]);
+  const about = { kind: "upscale", key: "", date: "", seconds: 0, settings: {}, inputs: {} };
+  const made = { outputs: { image: { type: "image" as const, bytes: png(), ending: "png" } } };
+  const both = await Promise.all([third.save(made, { ...about, block: "b2" }), third.save(made, { ...about, block: "b2" })]);
+  assert.deepEqual(both.map((x) => x.id), ["t8", "t9"]);
+  for (const block of ["../x", "a/b", "CON", ".."]) {
+    assert.deepEqual(third.takes(block), []);
+    await assert.rejects(third.save(made, { ...about, block }));
+  }
+});
+
+test("a loop ends in words, not in a hang", () => {
+  const { pipeline } = parsePipeline(JSON.stringify({ format: 1, name: "t", blocks: ["b1", "b2"].map((id) => ({ id, kind: "upscale", x: 0, y: 0, settings: {} })), wires: [["b1", "b2"], ["b2", "b1"]].map(([a, b]) => ({ from: { block: a, port: "image" }, to: { block: b, port: "image" } })) }), "t");
+  const states = evaluate(pipeline!, { takes: () => [], file: () => undefined, hash: (x) => x });
+  assert.ok(states.get("b1")!.missing);
+});
+
+test("a larger picture: flat colour stays, see-through edges keep their colour, and it is a PNG", async () => {
+  const flat = enlarge({ width: 3, height: 2, data: new Uint8Array(24).map((_, i) => [10, 20, 30, 255][i % 4]) }, 3);
+  assert.deepEqual([flat.width, flat.height], [9, 6]);
+  assert.ok(flat.data.every((v, i) => v === [10, 20, 30, 255][i % 4]));
+  // White and solid beside black and see-through: no grey comes in.
+  const edge = enlarge({ width: 2, height: 1, data: new Uint8Array([255, 255, 255, 255, 0, 0, 0, 0]) }, 4);
+  for (let i = 0; i < edge.data.length; i += 4) if (edge.data[i + 3]) assert.equal(edge.data[i], 255);
+
+  const t = bench([add("b1", "image-file", { file: "in.png" }), add("b2", "upscale", { factor: 4 }), wire("b1", "image", "b2", "image")], { upscale });
+  fs.writeFileSync(path.join(t.dir, "in.png"), png(16));
+  await t.runner.start("all");
+  await until(() => !t.runner.busy);
+  assert.equal(t.runner.see().get("b2")!.failure, undefined);
+  const out = fs.readFileSync(t.store.takes("b2")[0].outputs.image.file!);
+  assert.deepEqual(pictureOf(out), { type: "png", width: 64, height: 64 });
+  fs.writeFileSync(path.join(t.dir, "in.png"), "not a picture, whatever its name says");
+  await t.runner.start("all");
+  await until(() => !t.runner.busy);
+  assert.match(t.runner.see().get("b2")!.failure!, /not a PNG or a JPEG/);
+});
+
+test("text to image: each picture a call, kept as it comes, with its cost; and OpenAI's refusals in words", async (c) => {
+  const calls: { url: string; auth: string; body: string }[] = [];
+  let answer = (n: number): [number, object] => [200, { data: [{ b64_json: png().toString("base64") }], usage: { output_tokens: 1000 + n, input_tokens: 100 } }];
+  const server = http.createServer((req, res) => {
+    let body = "";
+    req.setEncoding("latin1").on("data", (d) => (body += d)).on("end", () => {
+      calls.push({ url: req.url!, auth: req.headers.authorization!, body });
+      const [status, json] = answer(calls.length);
+      res.writeHead(status, { "Content-Type": "application/json" }).end(JSON.stringify(json));
+    });
+  });
+  await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+  c.after(() => server.close());
+  const worker = textToImage(`http://127.0.0.1:${(server.address() as { port: number }).port}`);
+  const t = bench([add("b1", "text", { text: "a crate" }), add("b2", "text-to-image", { count: 3 }), wire("b1", "text", "b2", "prompt"), add("b3", "image-file", { file: "in.png" })], { "text-to-image": worker });
+  fs.writeFileSync(path.join(t.dir, "in.png"), png());
+  assert.equal(worker.estimate!({ count: 3, quality: "medium", size: "1024x1024" }, 1).usd.toFixed(4), "0.1304");
+  await t.runner.start("all");
+  await until(() => !t.runner.busy);
+  assert.equal(t.store.takes("b2").length, 3);
+  assert.deepEqual(calls.map((x) => [x.url, x.auth]), Array(3).fill(["/v1/images/generations", "Bearer k"]));
+  assert.deepEqual(JSON.parse(calls[0].body), { model: "gpt-image-2.6-sunburst", prompt: "a crate", size: "1024x1024", quality: "medium", output_format: "png", n: 1 });
+  assert.ok(Math.abs(t.store.takes("b2")[0].usd! - 0.0305) < 0.0002);
+  // No key in anything kept.
+  assert.doesNotMatch(fs.readFileSync(path.join(t.store.folder!, "b2", "t1.json"), "utf8"), /Bearer|"k"/);
+
+  t.change(wire("b3", "image", "b2", "references"), { op: "set", id: "b2", key: "count", value: 1 });
+  await t.runner.start("all");
+  await until(() => !t.runner.busy);
+  assert.equal(calls[3].url, "/v1/images/edits");
+  assert.match(calls[3].body, /name="image\[\]"; filename="reference-1.png"\r\nContent-Type: image\/png/);
+
+  const good = answer;
+  t.change({ op: "set", id: "b2", key: "count", value: 2 });
+  answer = (n) => (n % 2 ? good(n) : [400, { error: { message: "rejected by the safety system" } }]);
+  await t.runner.start(["b2"]);
+  await until(() => !t.runner.busy);
+  assert.match(t.runner.see().get("b2")!.failure!, /^1 of 2 pictures failed\. OpenAI will not draw that/);
+  assert.equal(t.store.takes("b2").length, 5);
+  answer = () => [401, { error: { message: "Incorrect API key provided: sk-abc" } }];
+  await t.runner.start(["b2"]);
+  await until(() => !t.runner.busy);
+  assert.match(t.runner.see().get("b2")!.failure!, /refused the key/);
+  assert.doesNotMatch(t.runner.see().get("b2")!.failure!, /sk-/);
+});

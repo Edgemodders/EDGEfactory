@@ -1,5 +1,5 @@
-// The block kinds, as data: one entry per kind (docs/design.md, "First blocks"). In F1 no block runs;
-// `runner` says what will run it from F2 on. The EDGE blocks' settings are the inputs of the functions
+// The block kinds, as data: one entry per kind (docs/design.md, "First blocks"). `works` marks the kinds
+// that run or give something today; the rest can be laid out and wired. The EDGE blocks' settings are the inputs of the functions
 // they will call (EDGEfab's fab_make, fab_material and fab_add, EDGEmat's mat_generate and mat_from_image).
 import { SettingsSchema, SettingSchema } from "./settings";
 import { WireType } from "./types";
@@ -43,6 +43,8 @@ export interface BlockKind {
   outputs: OutputPort[];
   settings: SettingsSchema;
   runner: Runner;
+  /** It does its part in this version. */
+  works?: boolean;
   /** The setting shown inside the block, for a kind whose result is what the creator typed or chose. */
   shows?: string;
 }
@@ -54,7 +56,7 @@ const settings = (properties: Record<string, SettingSchema> = {}): SettingsSchem
 
 const imageProvider: SettingSchema = {
   type: "string", title: "Provider", description: "Whose image model to ask, with your own key.",
-  enum: ["openai", "gemini"], enumTitles: ["OpenAI", "Google Gemini"], default: "openai",
+  enum: ["openai", "gemini"], enumTitles: ["OpenAI", "Google Gemini (not yet)"], default: "openai",
 };
 const imageSize: SettingSchema = {
   type: "string", title: "Size", enum: ["1024x1024", "1536x1024", "1024x1536"],
@@ -63,35 +65,35 @@ const imageSize: SettingSchema = {
 
 export const BLOCK_KINDS: BlockKind[] = [
   {
-    kind: "text", title: "Text", group: "Inputs", runner: "local", shows: "text",
+    kind: "text", title: "Text", group: "Inputs", runner: "local", works: true, shows: "text",
     description: "Words for the blocks after it: a prompt, a description.",
     inputs: [],
     outputs: [{ id: "text", title: "Text", type: "text" }],
     settings: settings({ text: { type: "string", title: "Text", format: "multiline", default: "" } }),
   },
   {
-    kind: "image-file", title: "Image file", group: "Inputs", runner: "local", shows: "file",
+    kind: "image-file", title: "Image file", group: "Inputs", runner: "local", works: true, shows: "file",
     description: "A picture from this PC.",
     inputs: [],
     outputs: [{ id: "image", title: "Image", type: "image" }],
     settings: settings({ file: { type: "string", title: "File", format: "file", extensions: ["png", "jpg", "jpeg"], default: "" } }),
   },
   {
-    kind: "model-file", title: "Model file", group: "Inputs", runner: "local", shows: "file",
+    kind: "model-file", title: "Model file", group: "Inputs", runner: "local", works: true, shows: "file",
     description: "A 3D model from this PC, as a GLB.",
     inputs: [],
     outputs: [{ id: "model", title: "Model", type: "model" }],
     settings: settings({ file: { type: "string", title: "File", format: "file", extensions: ["glb"], default: "" } }),
   },
   {
-    kind: "project", title: "Project", group: "Inputs", runner: "local", shows: "folder",
+    kind: "project", title: "Project", group: "Inputs", runner: "local", works: true, shows: "folder",
     description: "The WolvenKit project a game object is built into.",
     inputs: [],
     outputs: [{ id: "project", title: "Project", type: "project" }],
     settings: settings({ folder: { type: "string", title: "Project folder", format: "folder", default: "" } }),
   },
   {
-    kind: "text-to-image", title: "Text to image", group: "Images", runner: "remote",
+    kind: "text-to-image", title: "Text to image", group: "Images", runner: "remote", works: true,
     description: "Makes a picture from words. Run it again until it makes one you like.",
     inputs: [
       { id: "prompt", title: "Prompt", accepts: ["text"] },
@@ -101,7 +103,11 @@ export const BLOCK_KINDS: BlockKind[] = [
     settings: settings({
       provider: imageProvider,
       size: imageSize,
-      count: { type: "integer", title: "Pictures per run", minimum: 1, maximum: 4, default: 1 },
+      quality: {
+        type: "string", title: "Quality", description: "Higher costs more and takes longer.", enum: ["low", "medium", "high", "xhigh", "max"],
+        enumTitles: ["Low", "Medium", "High", "Extra high", "Maximum"], default: "medium",
+      },
+      count: { type: "integer", title: "Pictures per run", minimum: 1, maximum: 4, default: 1, runOnly: true },
     }),
   },
   {
@@ -115,13 +121,13 @@ export const BLOCK_KINDS: BlockKind[] = [
     settings: settings({ provider: imageProvider }),
   },
   {
-    kind: "upscale", title: "Upscale", group: "Images", runner: "remote",
+    kind: "upscale", title: "Upscale", group: "Images", runner: "remote", works: true,
     description: "Makes a picture larger.",
     inputs: [{ id: "image", title: "Image", accepts: ["image"] }],
     outputs: [{ id: "image", title: "Image", type: "image", follows: "image" }],
     settings: settings({
       method: {
-        type: "string", title: "How", enum: ["resize", "service"], enumTitles: ["Plain resize, on this PC", "An image service"], default: "resize",
+        type: "string", title: "How", enum: ["resize", "service"], enumTitles: ["Plain resize, on this PC", "An image service (not yet)"], default: "resize",
       },
       factor: { type: "integer", title: "Times larger", minimum: 2, maximum: 4, default: 2 },
     }),
@@ -212,13 +218,11 @@ export const BLOCK_KINDS: BlockKind[] = [
     }),
   },
   {
-    kind: "pick", title: "Pick", group: "Flow", runner: "local",
+    kind: "pick", title: "Pick", group: "Flow", runner: "local", works: true,
     description: "Stops here until you pick which result goes on.",
     inputs: [{ id: "in", title: "In", accepts: ["any"] }],
     outputs: [{ id: "out", title: "Picked", type: "any", follows: "in" }],
-    settings: settings({
-      several: { type: "boolean", title: "Allow several", description: "Each one picked goes on, side by side.", default: false },
-    }),
+    settings: settings(),
   },
   {
     kind: "note", title: "Note", group: "Flow", runner: "none", shows: "text",

@@ -4,6 +4,7 @@ import * as vscode from "vscode";
 import { openPage } from "./browser";
 import { BlockKind } from "./core/blocks";
 import { CANVAS_VIEW_TYPE, CanvasProvider } from "./editor";
+import { clearKey } from "./keys";
 import { DOCS_URL } from "./links";
 import { BlocksView, PipelinesView, createPipeline, doubleClick, expandAll } from "./views";
 
@@ -33,6 +34,7 @@ export function activate(context: vscode.ExtensionContext): void {
     command("edgefactory.expandBlocks", () => expandAll(blocks)),
     command("edgefactory.openAsText", (uri?: vscode.Uri) => openWith(uri, "default")),
     command("edgefactory.openAsCanvas", (uri?: vscode.Uri) => openWith(uri, CANVAS_VIEW_TYPE)),
+    command("edgefactory.clearKey", () => clearKey(context)),
     command("edgefactory.openDocs", () => openPage(DOCS_URL)),
   );
 }

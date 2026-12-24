@@ -20,7 +20,12 @@ How to keep it (the Edgemodders convention):
 **New**
 
 - The canvas: a pipeline file (`<name>.factory.json`) opens as graph paper. Drag blocks from the list, or double-click the paper to search for one, and wire them from output to input. A wire that does not fit is refused, with the reason.
-- 16 blocks to lay a pipeline out with, from words and pictures to a 3D model, a prop with game materials and the Shadow Box. They do not run yet.
+- 16 blocks to lay a pipeline out with, from words and pictures to a 3D model, a prop with game materials and the Shadow Box. Those that run today: Text, Image file, Model file, Project, Text to image, Pick and Upscale. The rest say that they come later.
 - Each block's settings slide out from the right. Undo, redo and save are the editor's own.
 - The side bar lists the pipelines in the open folder and those you made or opened elsewhere, with **New Pipeline...**, and every block, with **Expand All** and **Collapse All**.
+- **Run** on a block, **Run All** and **Stop**. Branches run side by side, a failed block stops only its own branch, and a change marks what comes after it out of date.
+- Every result is kept beside the pipeline and shown in its block. Arrows go through them, and the one shown goes on. **Pick** shows them side by side and waits for your choice.
+- **Text to image** through OpenAI, with your own key: REDcode's Keys when REDcode is installed. Before a paid call it says how many calls and about what they cost, and waits for a yes.
+- **Upscale** makes a picture 2 to 4 times larger on this PC.
+- Blocks and buttons have the EDGE look: cut corners, and a yellow title bar on the block selected.
 - **Open the Docs** opens in a tab of the editor's own browser.

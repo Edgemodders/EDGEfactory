@@ -16,6 +16,10 @@ export interface Block {
   x: number;
   y: number;
   settings: Settings;
+  /** The result picked by hand; none: the newest. For a Pick block, the block before it and its take: `b2/t3`. */
+  take?: string;
+  /** What the block's settings and inputs were when it was picked (state.ts): after a change, the pick is out of date. */
+  takeKey?: string;
   /** What a later version wrote is kept as it is. */
   [more: string]: unknown;
 }
@@ -103,6 +107,7 @@ export function parsePipeline(text: string, name = "Pipeline"): { pipeline?: Pip
     const [x, y] = [b.x ?? 0, b.y ?? 0];
     if (!Number.isFinite(x) || !Number.isFinite(y)) return bad(`Block "${b.id}": "x" and "y" must be numbers`);
     if (b.settings !== undefined && !isObject(b.settings)) return bad(`Block "${b.id}": "settings" is not an object`);
+    for (const k of ["take", "takeKey"]) if (b[k] !== undefined && typeof b[k] !== "string") return bad(`Block "${b.id}": "${k}" is not text`);
     blocks.push({ ...b, id: b.id, kind: b.kind, x: x as number, y: y as number, settings: (b.settings as Settings) ?? {} });
   }
   const wires: Wire[] = [];
@@ -126,7 +131,7 @@ export function serializePipeline(p: Pipeline): string {
   const end = (e: End) => ordered({ ...e }, ["block", "port"]);
   const out = ordered({
     ...p,
-    blocks: p.blocks.map((b) => ordered(b, ["id", "kind", "x", "y", "settings"])),
+    blocks: p.blocks.map((b) => ordered(b, ["id", "kind", "x", "y", "settings", "take", "takeKey"])),
     wires: p.wires.map((w) => ordered({ ...w, from: end(w.from), to: end(w.to) }, ["from", "to"])),
   }, ["format", "name", "blocks", "wires", "view"]);
   return `${JSON.stringify(out, null, 2)}\n`;

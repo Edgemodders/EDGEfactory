@@ -1,0 +1,204 @@
+// A pipeline's runs in VS Code: one runner per file, shared by the canvases that show it, with the question
+// before a paid call, the keys, and what each block shows. What runs when a canvas closes ends and is kept.
+import * as vscode from "vscode";
+import * as crypto from "node:crypto";
+import * as fs from "node:fs";
+import * as path from "node:path";
+import { Op } from "./core/ops";
+import { Pipeline, findBlock, newPipeline } from "./core/pipeline";
+import { Take, Value, World, isPick } from "./core/state";
+import { SERVICES, serviceKey } from "./keys";
+import { BlockView, TakeView } from "./messages";
+import { upscale } from "./run/local";
+import { textToImage } from "./run/openai";
+import { pictureOf } from "./run/pictures";
+import { Estimate, Runner, Seen } from "./run/runner";
+import { Store, resultsFolder } from "./run/store";
+
+/** A stand-in for the image services, for the tests: on this PC only, and no real key goes to it. */
+const STAND_IN = /^http:\/\/127\.0\.0\.1:\d+$/.exec(process.env.EDGEFACTORY_IMAGES ?? "")?.[0];
+const WORKERS = { upscale, "text-to-image": textToImage(STAND_IN) };
+/** The largest picture from outside the results folder shown in its block. */
+const PREVIEW_LIMIT = 16 * 1024 * 1024;
+
+/** A canvas that shows the pipeline. */
+export interface Canvas {
+  readonly document: vscode.TextDocument;
+  pipeline(): Pipeline | undefined;
+  write(ops: Op[]): Promise<void>;
+  showState(): void;
+}
+
+export class Runs {
+  private readonly open = new Map<string, Run>();
+
+  constructor(private readonly context: vscode.ExtensionContext) {}
+
+  of(document: vscode.TextDocument): Run {
+    const key = document.uri.toString();
+    let run = this.open.get(key);
+    if (!run) this.open.set(key, (run = new Run(this.context, document.uri, () => this.open.delete(key))));
+    return run;
+  }
+}
+
+export class Run {
+  readonly store: Store;
+  readonly runner: Runner;
+  private readonly canvases = new Set<Canvas>();
+  /** The pipeline as last read whole: while the file is being mended by hand, runs go on from it. */
+  private last: Pipeline = newPipeline("");
+  private readonly world: World;
+  private readonly previews = new Map<string, string | undefined>();
+
+  constructor(private readonly context: vscode.ExtensionContext, uri: vscode.Uri, private readonly over: () => void) {
+    const folder = uri.scheme === "file" ? path.dirname(uri.fsPath) : undefined;
+    this.store = new Store(folder && resultsFolder(uri.fsPath));
+    this.world = {
+      takes: (block) => this.store.takes(block),
+      hash: (text) => crypto.createHash("sha256").update(text).digest("hex").slice(0, 16),
+      file: (name) => {
+        if (!folder && !path.isAbsolute(name)) return undefined;
+        const full = path.resolve(folder ?? "", name);
+        try {
+          const s = fs.statSync(full);
+          return { full, stamp: s.isFile() ? `${s.size}-${s.mtimeMs}` : "folder" };
+        } catch {
+          return undefined;
+        }
+      },
+    };
+    this.runner = new Runner({
+      pipeline: () => this.pipeline(),
+      world: this.world,
+      store: this.store,
+      workers: WORKERS,
+      agree,
+      key: async (service) => (STAND_IN ? "stand-in" : serviceKey(this.context, service)),
+      newest: async (id) => this.write([{ op: "take", id }]),
+      changed: () => this.changed(),
+      atOnce: () => vscode.workspace.getConfiguration("edgefactory").get("atOnce", 2),
+    });
+  }
+
+  attach(canvas: Canvas): void {
+    this.canvases.add(canvas);
+  }
+
+  detach(canvas: Canvas): void {
+    this.canvases.delete(canvas);
+    if (this.canvases.size) return;
+    this.runner.wind();
+    this.changed();
+  }
+
+  private pipeline(): Pipeline {
+    for (const c of this.canvases) {
+      const p = c.pipeline();
+      if (p) return (this.last = p);
+    }
+    return this.last;
+  }
+
+  private async write(ops: Op[]): Promise<void> {
+    await [...this.canvases][0]?.write(ops);
+  }
+
+  private changed(): void {
+    for (const c of this.canvases) c.showState();
+    if (!this.canvases.size && !this.runner.busy) this.over();
+  }
+
+  /** The result that goes on from a block: one of its own, or for a Pick, one of the block's before it. */
+  async choose(id: string, takeId: string): Promise<void> {
+    const s = this.runner.see().get(id);
+    const take = s?.takes.find((t) => t.id === takeId);
+    const block = findBlock(this.pipeline(), id);
+    if (!s || !take || !block) return;
+    if (isPick(block.kind)) return this.write([{ op: "take", id, take: `${s.picksFrom}/${takeId}`, key: s.key }]);
+    // The newest goes on by itself, unless it was made with other settings: then the choice is the person's.
+    const plain = take === s.takes[s.takes.length - 1] && take.key === s.key;
+    await this.write([plain ? { op: "take", id } : { op: "take", id, take: takeId, key: s.key }]);
+  }
+
+  /** The picture a block shows, or the one of its takes named. */
+  fileOf(id: string, takeId?: string): string | undefined {
+    const s = this.runner.see().get(id);
+    const take = takeId ? s?.takes.find((t) => t.id === takeId) : s?.take;
+    return imageIn(take?.outputs ?? s?.outputs)?.file;
+  }
+
+  /** What every block shows; `address` turns a result's file into one the page may load. */
+  views(address: (file: string) => string): Record<string, BlockView> {
+    const out: Record<string, BlockView> = {};
+    for (const [id, s] of this.runner.see()) out[id] = this.view(s, address);
+    return out;
+  }
+
+  private view(s: Seen, address: (file: string) => string): BlockView {
+    const takes = s.takes.map((t): TakeView => {
+      const image = imageIn(t.outputs);
+      return { id: t.id, ...(image ? { url: address(image.file!) } : {}), about: aboutTake(t) };
+    });
+    const own = s.takes.length || s.picksFrom ? undefined : imageIn(s.outputs);
+    const url = own && this.preview(own.file!);
+    return {
+      status: s.status, takes,
+      ...(s.take ? { take: s.take.id } : {}),
+      ...(s.failure ? { failure: s.failure } : {}),
+      ...(s.missing ? { missing: s.missing } : {}),
+      ...(s.since ? { since: s.since } : {}),
+      ...(url ? { url } : {}),
+    };
+  }
+
+  /** A picture from anywhere on this PC, as data: the page may load files only from the results folder. */
+  private preview(file: string): string | undefined {
+    try {
+      const { size, mtimeMs } = fs.statSync(file);
+      const key = `${file}|${size}|${mtimeMs}`;
+      if (!this.previews.has(key)) {
+        const bytes = size <= PREVIEW_LIMIT ? fs.readFileSync(file) : undefined;
+        const is = bytes && pictureOf(bytes);
+        for (const old of this.previews.keys()) if (old.startsWith(`${file}|`)) this.previews.delete(old);
+        this.previews.set(key, is && `data:image/${is.type};base64,${bytes.toString("base64")}`);
+      }
+      return this.previews.get(key);
+    } catch {
+      return undefined;
+    }
+  }
+}
+
+const imageIn = (outputs: Record<string, Value> | undefined): Value | undefined => Object.values(outputs ?? {}).find((v) => (v.type === "image" || v.type === "views") && v.file);
+
+const dollars = (usd: number): string => (usd < 0.01 ? "less than $0.01" : `about $${usd.toFixed(2)}`);
+
+function aboutTake(t: Take): string[] {
+  const words = Object.values(t.inputs).flat().filter((x) => !/^[\w-]+\/t\d+$/.test(x));
+  return [
+    `Made ${new Date(t.date).toLocaleString()}, in ${t.seconds} s`,
+    ...(t.model ? [`By ${SERVICES[t.service ?? ""]?.name ?? t.service ?? ""} ${t.model}${t.usd !== undefined ? `, ${dollars(t.usd)}` : ""}`] : []),
+    ...(words.length ? [`From: ${words.join("; ")}`] : []),
+    ...Object.entries(t.settings).filter(([k]) => k !== "count" && k !== "provider").map(([k, v]) => `${k}: ${v}`),
+  ];
+}
+
+/** Says what a run will spend and waits for a yes, unless it is under what the person lets go unasked. */
+async function agree(costs: { title: string; estimate: Estimate }[]): Promise<boolean> {
+  const usd = costs.reduce((n, c) => n + c.estimate.usd, 0);
+  const calls = costs.reduce((n, c) => n + c.estimate.calls, 0);
+  if (usd <= vscode.workspace.getConfiguration("edgefactory").get("spendWithoutAsking", 0)) return true;
+  const services = [...new Set(costs.map((c) => SERVICES[c.estimate.service]?.name ?? c.estimate.service))].join(" and ");
+  const besides = [...new Set(costs.flatMap((c) => c.estimate.besides ?? []))];
+  const yes = calls === 1 ? "Make It" : `Make ${calls} Pictures`;
+  const answer = await vscode.window.showInformationMessage(`${calls === 1 ? "1 call" : `${calls} calls`} to ${services}, ${dollars(usd)}`, {
+    modal: true,
+    detail: [
+      ...costs.map((c) => `${c.title}: ${c.estimate.calls === 1 ? "1 picture" : `${c.estimate.calls} pictures`}, ${dollars(c.estimate.usd)}`),
+      "",
+      `Paid from your own ${services} account. The figure is an estimate; it leaves out ${besides.length ? besides.join(" and ") : "the words sent, which add very little"}.`,
+    ].join("\n"),
+  }, yes);
+  return answer === yes;
+}

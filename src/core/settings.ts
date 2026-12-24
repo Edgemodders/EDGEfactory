@@ -15,6 +15,8 @@ export interface SettingSchema {
   format?: "multiline" | "file" | "folder";
   /** For format file: the endings Browse offers. */
   extensions?: string[];
+  /** How much to run, not what comes out: changing it leaves the results made before up to date. */
+  runOnly?: boolean;
 }
 
 export interface SettingsSchema {

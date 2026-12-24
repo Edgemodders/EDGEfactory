@@ -20,7 +20,7 @@ Read, in order: this repo's `CLAUDE.md`, the [design](design.html), this page. T
 | Connect an Assistant (F5) | `../REDsave/src/mcpconnect.ts`, EDGEfx's own |
 | Calling another tool's code (F4) | EDGEfab's docs/tools-together.md; `@edgemodders/edgefab-core`, `@edgemodders/edgemat-core` (`../EDGEfab/packages`, `../EDGEmat/packages`) |
 | The Shadow Box from an extension (F4) | `../EDGEfab/packages/shadow-box/client/shadowBox.ts` (one file, copied unchanged) and EDGEfab's docs/shadow-box.md |
-| The shared key store (F2) | REDnode's `tools/keys/keys.mjs` (copied unchanged into a tool) and docs/keys.md |
+| The shared key store (F2) | EDGEmat's `src/keys.ts`: REDcode's API, which asks the person first (agreed with the owner for F2, in place of a copy of REDnode's `tools/keys/keys.mjs`) |
 
 ## F1 Canvas
 
@@ -59,7 +59,7 @@ Read, in order: this repo's `CLAUDE.md`, the [design](design.html), this page. T
 | Places | Grid units of 16 px, so a file written by an assistant lands on the grid |
 | Settings | Only the block kind's own settings; unknown ones are kept, not dropped, and flagged |
 | Wires | Checked on read: both blocks and ports exist, the types fit, an input port takes one wire unless its kind says it takes a list, no loops. A file that breaks a rule still opens, with the problem shown on the block |
-| Takes | Not in format 1's main file. F2 adds the results folder `<name>.factory/` beside it and a `take` (the picked take's id) on a block |
+| Takes | In the results folder `<name>.factory/` beside it. A block picked by hand has a `take` and a `takeKey` (F2, as built) |
 | Written | Two-space JSON, keys in a fixed order, LF, a newline at the end, so a diff of a pipeline is readable in git |
 
 ### The block catalogue
@@ -126,11 +126,27 @@ The F1 hand test, to write fully when F1 is built:
 
 The hand test passes, `npm test` and the Check workflow pass, docs/testing.md has the test and its result, docs/index.md's roadmap and the dashboard say F1 is done, and the CHANGELOG's Unreleased has the canvas.
 
+## F2, as built (EDGEfactory 0.2.0)
+
+| Part | As built |
+|---|---|
+| Where | `src/core/state.ts` works out each block's state, with no disk in it. `src/run/` runs: `runner.ts` (the plan, side by side, Stop, the spend check), `store.ts` (the results folder), `openai.ts`, `local.ts`. None of them imports VS Code, so F5's server can use them. `src/running.ts` joins them to VS Code, one runner per file |
+| Out of date | Never stored. A block's key is a hash of its settings and of what comes in; a take holds the key it was made with. The same key again (such as after Ctrl+Z) makes it up to date again. **Pictures per run** is not in the key |
+| A take | `<name>.factory/<block>/t<n>.json` and its files. Each picture is a take of its own, kept as soon as it arrives. Nothing deletes or overwrites one. A new block never gets the number of a block that had results |
+| The take that goes on | The newest, and nothing is written to the pipeline file. One picked by hand is written as `take`, with the block's key at that time as `takeKey`, so it can be undone; running the block again takes it out. For a Pick, `take` is the block before it and its take: `b2/t3` |
+| Pick | Waits, and asks again when the block before it changes. **Allow several** is taken out of its settings until several can go on side by side |
+| Spending | Asked once for a whole run, before its first call. A block that would cost more by the time it starts does not start. `edgefactory.spendWithoutAsking` (US dollars, 0 by default) lets small runs go on; it and `edgefactory.atOnce` (2) are the person's settings, never a folder's |
+| Closing the canvas | What runs ends and is kept. What waits does not start |
+| Not yet | Google Gemini, Upscale through a service, a budget for a pipeline, licence records (F3) |
+| Tests | `EDGEFACTORY_IMAGES=http://127.0.0.1:<port>` puts a stand-in in OpenAI's place. Only that address is taken, and no real key is sent to it |
+
+Not checked against OpenAI's docs, taken from EDGEfab's working code: the multipart name `image[]` and the names of the token counts. The hand test's reference step is the first real call with a picture.
+
 ## Later phases: what each builds on
 
 | Phase | Builds on | First steps |
 |---|---|---|
-| F2 Running | F1's core and catalogue | The runner in `src/core/run.ts` (the graph's order, a queue per service, cancel), takes in the results folder, stale marks, the spend check; **Text to image** with the first provider whose key the store knows (OpenAI); the key store copied from REDnode's `tools/keys/keys.mjs` |
+| F2 Running | F1's core and catalogue | Built: "F2, as built" above |
 | F3 Images to a model | F2's runner and takes | Edit, Upscale, Image to views (try an image model asked for a sheet first), Image to 3D with Tripo (EDGEfab already calls it: read how, don't duplicate its terms handling), each take's licence record |
 | F4 Into the game | F3's model | `@edgemodders/edgefab-core` and `@edgemodders/edgemat-core` as dependencies (check they are published; if not, a `request` issue to each); EDGEfab's Make a prop and Game materials, EDGEmat's New material, Add to project, the Shadow Box client |
 | F5 Agents | The core with no VS Code imports | `packages/edgefactory-mcp` (as EDGEfx's `packages/edgefx-mcp`), the five tools in the design, Connect an Assistant |

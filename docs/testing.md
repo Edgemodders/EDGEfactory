@@ -12,8 +12,8 @@ Every test of EDGEfactory, with its steps for running again and each run's resul
 |---|---|
 | `npm run typecheck` | The extension's types |
 | `npm run build` | The bundle |
-| `npm test` | Unit tests in `test/` (20 at F1): the pipeline file read and written, every check, the block catalogue, the changes, new ids, the canvas's sums, and S0's three |
-| `npm run package`, then `npm run smoke` | About 40 seconds, on this PC only: the packaged extension in a VS Code of its own with the REDnode HUD theme, laying out the owner's example with the mouse and the keyboard, then saving, closing and opening it again (`tools/smoke/smoke.mjs`). Pictures in `.vscode-test/smoke/` |
+| `npm test` | Unit tests in `test/` (35 at F2): the pipeline file, every check, the block catalogue, the changes, the canvas's sums; the runner (order, side by side, failures, Pick, Stop, the spend check, out of date), the results folder, Upscale, and OpenAI's calls against a stand-in on this PC |
+| `npm run package`, then `npm run smoke` | About a minute, on this PC only: the packaged extension in a VS Code of its own with the REDnode HUD theme, laying out the owner's example with the mouse and the keyboard, then saving, closing and opening it again, and running a second pipeline against a stand-in for the image service (`tools/smoke/smoke.mjs`). Pictures in `.vscode-test/smoke/` |
 
 ## Hand tests
 
@@ -38,6 +38,30 @@ Every test of EDGEfactory, with its steps for running again and each run's resul
 | 2026-12-23 | Claude, by script (`npm run smoke`) | Steps 1 to 8 done by mouse and keyboard, except choosing the size (set by script) and dragging two blocks at once (moved by the arrow key): passed. A dropped block did not appear in 2 of the script's runs that day. 160 drops repeated with the pointer recorded lost none, and the owner's run saw none. The cause is not known; the test window was seen losing the focus to other work on the PC, which may be it. The script now records the pointer and tells it when it happens |
 | 2026-12-23 | The owner | **Passed**, all 9 steps |
 
+### F2 Running (EDGEfactory 0.2.0)
+
+**Cost:** about $0.20 of your OpenAI credit in all, by the published prices (steps 3, 5 and 7, up to 4 pictures).
+
+**Before:** press F5 in the EDGEfactory repo (**Run EDGEfactory**), and open a folder you do not mind test files in. Have a PNG or JPEG of your own at hand.
+
+| # | Do | Should see |
+|---|---|---|
+| 1 | Make a pipeline `run`. Add **Text**, **Text to image**, **Pick** and **Upscale**, wired in that order. Type a description into Text | The three after Text say what they wait for |
+| 2 | Open **Text to image**'s settings, set **Pictures per run** to 2, then press **Run All** | A question: 2 calls to OpenAI, about $0.09. Press **Cancel**: nothing runs |
+| 3 | Press **Run All** again and agree. If REDcode asks whether EDGEfactory may use your OpenAI key, allow it | Text to image counts the seconds, then shows a picture. Pick shows both and waits; Upscale waits for it |
+| 4 | Click one of the two in **Pick** | It gets a yellow frame, and Upscale runs by itself and shows it. A double-click on a picture opens it in a tab |
+| 5 | Set **Pictures per run** to 1, press the small ▶ on **Text to image** and agree | A third picture. The arrows under it go through all three. Pick has three to choose from |
+| 6 | Change the words in **Text**, look at the blocks, then press Ctrl+Z | The three blocks after it say they are out of date or ask for a choice again; Ctrl+Z puts them right again |
+| 7 | Add **Image file** with your picture, wire it into **References**, press ▶ on Text to image and agree | Your picture shows in its block. The new picture takes after it |
+| 8 | Add an **Upscale** after **Image file**, set 4 times, press its ▶ | It runs with no question and shows the picture. Its settings panel says how it was made |
+| 9 | Save, close the tab, open `run` again | Every picture is there |
+| 10 | Press the book on the **Pipelines** view | The docs open in a tab of the editor |
+| 11 | **Look:** click a block. Do the cut corners and the yellow title bar look right to you? | Yes or no |
+
+| Run | By | Result |
+|---|---|---|
+| 2026-12-23 | Claude, by script (`npm run smoke`), with a stand-in for OpenAI | Steps 2 to 4, 6, 9 and 10 passed, and 8 at 3 times; also Stop and a refused prompt. Not run: a real call to OpenAI, REDcode's key question, references in the editor (step 7) |
+
 The owner's observations while testing and using it:
 
 | # | Date | Observation | Answer |
@@ -45,3 +69,4 @@ The owner's observations while testing and using it:
 | 1 | 2026-12-23 | The Blocks view needs Expand All and Collapse All as hover buttons on its header | Built in 0.1.1; both pressed by script, as expected. The owner has not seen it yet |
 | 2 | 2026-12-23 | After making the crate pipeline, the Pipelines view never showed it | Found: the test window had no folder open, the file went to Documents, and the view listed only an open folder's files. Since 0.1.2 it also lists every pipeline made or opened on this PC, with its folder, and **Remove from the List** in its menu. By script with a file outside the open folder: listed. The owner has not seen it yet |
 | 3 | 2026-12-23 | The docs button on the Pipelines view must open as the other tools' do: the integrated browser first, then the Simple Browser, then the system browser | Built the same day with EDGEmap's `openPage` (`src/browser.ts`), and written into CLAUDE.md as a rule. In the next build (F2's) |
+| 4 | 2026-12-23 | Give the blocks the docs theme's angular edges, as its buttons have, and perhaps a bright yellow title bar on the block selected, as REDnode's windows | Built in 0.2.0, to try: F2's step 11 asks |

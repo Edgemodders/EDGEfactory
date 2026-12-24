@@ -1,7 +1,8 @@
 // EDGEfactory's smoke test: installs the packaged extension into a VS Code of its own, with a scratch
 // profile and the REDnode HUD theme, and lays out the owner's example with the mouse and the keyboard: a
 // pipeline is made, blocks are dropped and wired, a wire that does not fit is refused, a setting is typed,
-// blocks are moved, removed and brought back, and the file is saved, closed and opened again. Never the
+// blocks are moved, removed and brought back, and the file is saved, closed and opened again. Then a second
+// pipeline is run, with a stand-in for the image service (no key, no cost, nothing leaves this PC). Never the
 // installed VS Code. From EDGEfx's tools/smoke/smoke.mjs.
 //
 //   npm run package && npm run smoke
@@ -12,7 +13,9 @@
 import { execFileSync, spawn } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import * as http from 'node:http';
 import { fileURLToPath } from 'node:url';
+import { PNG } from 'pngjs';
 
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const pkg = JSON.parse(fs.readFileSync(path.join(repo, 'package.json'), 'utf8'));
@@ -40,7 +43,20 @@ let failed = 0;
 const check = (ok, what) => { log(ok ? 'ok  ' : 'FAIL', what); if (!ok) failed++; };
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 // Started from a VS Code terminal, these would attach it to that VS Code, or run it as Node.
-const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(VSCODE_|ELECTRON_)/.test(k)));
+const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(VSCODE_|ELECTRON_)|_API_KEY$/.test(k)));
+// The stand-in for the image service: a flat picture of another colour each time.
+const picture = (side, n) => { const p = new PNG({ width: side, height: side }); for (let i = 0; i < p.data.length; i += 4) p.data.set([(n * 90) % 256, 140, 220 - ((n * 60) % 200), 255], i); return PNG.sync.write(p); };
+const service = { calls: [], wait: 1500, refuse: '' };
+const standIn = http.createServer((req, res) => {
+  let body = '';
+  req.on('data', (d) => (body += d)).on('end', () => {
+    const n = service.calls.push({ key: req.headers.authorization, body });
+    const answer = service.refuse ? [400, { error: { message: service.refuse } }] : [200, { data: [{ b64_json: picture(128, n).toString('base64') }], usage: { output_tokens: 1449, input_tokens: 20 } }];
+    setTimeout(() => res.writeHead(answer[0], { 'Content-Type': 'application/json' }).end(JSON.stringify(answer[1])), service.wait);
+  });
+});
+await new Promise((r) => standIn.listen(0, '127.0.0.1', r));
+env.EDGEFACTORY_IMAGES = `http://127.0.0.1:${standIn.address().port}`;
 const dirs = ['--user-data-dir', path.join(T, 'ud'), '--extensions-dir', path.join(T, 'ex')];
 
 // A VS Code started from another folder registers itself as the vscode:// link handler of this Windows
@@ -293,7 +309,7 @@ try {
   await key('s', 2);
   check(await until(async () => !(await dirty())), 'Ctrl+S saves');
   await shoot('canvas.png');
-  const shown = () => ask("JSON.stringify([d.getElementById('world').style.transform, [...d.querySelectorAll('.block')].map((b) => [b.dataset.id, b.style.left, b.style.top, b.querySelector('.result').innerText]), [...d.querySelectorAll('.wire:not(.loose)')].map((w) => w.getAttribute('d'))])");
+  const shown = () => ask("JSON.stringify([d.getElementById('world').style.transform, [...d.querySelectorAll('.block')].map((b) => [b.dataset.id, b.style.left, b.style.top, b.querySelector('.result, .made').innerText]), [...d.querySelectorAll('.wire:not(.loose)')].map((w) => w.getAttribute('d'))])");
   const first = await shown();
   const text1 = fs.readFileSync(file, 'utf8');
   check(!text1.includes('\r') && saved().blocks.length === 10 && saved().wires.length === 8, 'the file holds it, with LF line ends');
@@ -317,6 +333,83 @@ try {
   check(await until(() => ask(`!${q('#broken')}.hidden && /not valid JSON/.test(${q('#broken')}.innerText)`)), 'a file that is not JSON says so on the canvas');
   fs.writeFileSync(file, text1);
   check(await until(() => ask(`${q('#broken')}.hidden && d.querySelectorAll('.block').length === 10`)), 'and the canvas comes back when it is put right');
+  // Running: words to two pictures, a pick, a larger one; beside them a picture from this PC made larger.
+  await key('w', 2);
+  await until(() => win.run("!document.querySelector('.tab')"));
+  const ends = (s) => { const [b, p] = s.split('.'); return { block: b, port: p }; };
+  fs.writeFileSync(path.join(work, 'mine.png'), picture(64, 5));
+  fs.writeFileSync(path.join(work, 'run.factory.json'), JSON.stringify({
+    format: 1, name: 'run',
+    blocks: [['b1', 'text', 0, 0, { text: 'a worn military crate' }], ['b2', 'text-to-image', 320, 0, { count: 2 }], ['b3', 'pick', 640, 0, {}], ['b4', 'upscale', 960, 0, {}], ['b5', 'image-file', 0, 320, { file: 'mine.png' }], ['b6', 'upscale', 320, 480, { factor: 3 }]].map(([id, kind, x, y, settings]) => ({ id, kind, x, y, settings })),
+    wires: [['b1.text', 'b2.prompt'], ['b2.image', 'b3.in'], ['b3.out', 'b4.image'], ['b5.image', 'b6.image']].map(([a, b]) => ({ from: ends(a), to: ends(b) })),
+  }));
+  check(await press(`[...document.querySelectorAll('.sidebar .monaco-list-row')].find((e) => e.querySelector('.label-name')?.innerText === 'run')`) && await openPage(), 'a pipeline to run opens');
+  const inBar = (words) => `[...d.querySelectorAll('#bar button')].find((b) => b.innerText === '${words}')`;
+  const pressIn = async (find) => click(...Object.values(await at(find)));
+  const wide = (id, s = 'img') => ask(`(() => { const i = ${block(id, s)}; return i?.complete ? i.naturalWidth : 0; })()`);
+  const state = (id) => ask(`${block(id, '.made')}?.dataset.status`);
+  const dialog = () => win.run("document.querySelector('.monaco-dialog-box')?.innerText ?? ''");
+  const answer = (words) => press(`[...document.querySelectorAll('.monaco-dialog-box .monaco-button')].find((b) => b.innerText === '${words}')`);
+  const goes = async (words) => { await until(dialog); const said = await dialog(); await answer(words); await until(async () => !(await dialog())); return said; };
+  check(await until(async () => (await wide('b5')) === 64), 'an Image file block shows its picture');
+  await pressIn(inBar('Run All'));
+  await until(dialog);
+  await shoot('cost.png');
+  const said1 = await goes('Cancel');
+  check(/2 calls to OpenAI, about \$0\.09/.test(said1), `before a paid call the cost is asked: ${said1.match(/\d+ calls.*/)?.[0] ?? said1}`);
+  await wait(400);
+  check(service.calls.length === 0 && (await state('b6')) === 'idle', 'and after Cancel nothing runs');
+  await pressIn(inBar('Run All'));
+  await goes('Make 2 Pictures');
+  check(await until(async () => (await state('b2')) === 'running', 20, 50), 'after a yes the pictures are being made');
+  await shoot('running.png');
+  check(await until(async () => (await state('b6')) === 'done' && (await wide('b6')) === 192), 'the other branch does not wait: three times larger');
+  check(await until(async () => (await state('b3')) === 'pick' && (await ask(`[...${block('b3')}.querySelectorAll('img')].filter((i) => i.naturalWidth === 128).length`)) === 2), 'Pick shows both pictures and waits');
+  check((await state('b4')) === 'waiting' && service.calls.every((c) => c.key === 'Bearer stand-in'), 'the block after it waits; the stand-in was given no real key');
+  await shoot('pick.png');
+  await pressIn(block('b3', '[data-take="t1"]'));
+  check(await until(async () => (await state('b4')) === 'done' && (await wide('b4')) === 256), 'a click picks one, and the run goes on by itself');
+  await shoot('ran.png');
+  const counted = () => ask(`${block('b2', '.count')}?.innerText`);
+  await pressIn(block('b2', 'button[title="The result before this one"]'));
+  check(await until(async () => (await counted()) === '1 of 2'), 'the arrow goes to the result before');
+  await key('z', 2);
+  check(await until(async () => (await counted()) === '2 of 2'), 'and Ctrl+Z takes that back');
+  await double(...Object.values(await at(block('b1', '.title'))));
+  await win.send('Input.insertText', { text: 'rusty, ' });
+  await key('Escape');
+  check(await until(async () => (await state('b2')) === 'stale' && (await state('b4')) !== 'done' && (await state('b6')) === 'done'), 'other words put the blocks after them out of date, and no others');
+  await shoot('stale.png');
+  service.wait = 20000;
+  const before2 = service.calls.length;
+  await pressIn(block('b2', '.go'));
+  await goes('Make 2 Pictures');
+  await until(() => service.calls.length === before2 + 2);
+  await pressIn(inBar('Stop'));
+  check(await until(async () => (await state('b2')) === 'stale' && (await ask(`${inBar('Stop')}.hidden`))), 'Stop ends it');
+  service.wait = 50;
+  service.refuse = 'rejected by the safety system';
+  await pressIn(block('b2', '.go'));
+  await goes('Make 2 Pictures');
+  check(await until(async () => (await state('b2')) === 'failed' && /will not draw that/.test(await ask(`${block('b2', '.words')}.innerText`))), 'a refusal is told in the block');
+  await key('s', 2);
+  await until(async () => !(await dirty()));
+  await key('w', 2);
+  await until(() => win.run("!document.querySelector('.tab')"));
+  await press(`[...document.querySelectorAll('.sidebar .monaco-list-row')].find((e) => e.querySelector('.label-name')?.innerText === 'run')`);
+  check(await openPage() && await until(async () => (await wide('b2')) === 128 && (await wide('b6')) === 192), 'closed and opened again, the results are there');
+  await double(...Object.values(await at(block('b6', '.picture'))));
+  check(await until(() => win.run("[...document.querySelectorAll('.tab')].some((t) => /\\.png/.test(t.innerText))")), 'a double-click on a picture opens it in a tab');
+  // The docs open in the editor's own browser, not outside it.
+  const firstPane = await boxOf("[...document.querySelectorAll('.sidebar .pane-header')][0]");
+  await mouse('mouseMoved', firstPane.x, firstPane.y);
+  await wait(300);
+  const tabs = await win.run("document.querySelectorAll('.tab').length");
+  await press("[...document.querySelectorAll('.sidebar .pane')][0].querySelector('.action-label[aria-label^=\"Open the Docs\"]')");
+  check(await until(() => win.run(`document.querySelectorAll('.tab').length > ${tabs}`)), 'Open the Docs opens a tab in the editor');
+  await wait(1000);
+  await shoot('docs.png');
+
   // A pipeline saved outside the open folder is listed too, with its folder.
   const outside = path.join(T, 'outside');
   fs.mkdirSync(outside);
@@ -341,6 +434,8 @@ try {
 } finally {
   page?.socket.close();
   win?.socket.close();
+  standIn.closeAllConnections();
+  standIn.close();
   await wait(1500);
   if (code.exitCode === null) code.kill();
 }

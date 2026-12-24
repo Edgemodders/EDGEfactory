@@ -32,6 +32,8 @@ body { background: var(--vscode-editor-background); color: var(--vscode-foregrou
 .dim { color: var(--dim); }
 
 :where(button) { font: inherit; color: inherit; background: transparent; border: 1px solid var(--line); padding: 3px 9px; cursor: pointer; }
+/* A button's corner is cut as the docs' are; the keyboard's outline needs the whole box. */
+button:not(.icon):not(.kind):not(.take):not(:focus-visible) { clip-path: polygon(0 0, calc(100% - 7px) 0, 100% 7px, 100% 100%, 0 100%); }
 :where(button.icon) { border-color: transparent; padding: 2px 5px; line-height: 1; }
 input:not([type="checkbox"]), textarea, select { font: inherit; width: 100%; padding: 4px 6px; color: var(--vscode-input-foreground); background: var(--vscode-input-background); border: 1px solid var(--vscode-input-border, var(--line)); }
 input:focus, textarea:focus { outline: 1px solid var(--edge-focus); outline-offset: -1px; }
@@ -67,10 +69,20 @@ textarea { resize: vertical; user-select: text; }
 .loose { stroke-dasharray: 5 4; }
 
 /* ---- blocks */
-.block { position: absolute; width: 240px; background: var(--surface); outline: 1px solid var(--line); cursor: default; }
-.block.selected { outline: 2px solid var(--edge-accent); }
-.block.wrong:not(.selected) { outline-color: var(--wrong); }
-.block > header { height: 32px; display: flex; align-items: center; gap: 6px; padding: 0 4px 0 10px; cursor: move; background: color-mix(in srgb, var(--vscode-foreground) 6%, transparent); }
+/* The EDGE shape, as REDnode's windows: the corner over the right cut, and the one under the left. It is drawn
+   behind the block, a rim and the face on it, since cutting the block itself would cut its ports off too. */
+.block { position: absolute; width: 240px; isolation: isolate; cursor: default; --cut: 12px; --rim: var(--line); --thick: 1px; --face: var(--surface); }
+.block::before, .block::after { content: ""; position: absolute; z-index: -1; clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, var(--cut) 100%, 0 calc(100% - var(--cut))); }
+.block::before { inset: calc(-1 * var(--thick)); background: var(--rim); }
+.block::after { inset: 0; background: var(--face); }
+.block:has([data-status="running"]) { --rim: var(--edge-focus); }
+.block.wrong { --rim: var(--wrong); }
+.block.selected { --rim: var(--edge-accent); --thick: 2px; }
+.block > header { clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, 0 100%); height: 32px; display: flex; align-items: center; gap: 6px; padding: 0 12px 0 10px; cursor: move; background: color-mix(in srgb, var(--vscode-foreground) 6%, transparent); }
+.block.selected > header { background: var(--edge-accent); color: var(--vscode-editor-background); }
+.block.selected > header button:not(:hover):not(.hit) { color: inherit; }
+.block > header::before { content: ""; flex: none; width: 7px; height: 7px; background: var(--edge-accent); }
+.block.selected > header::before { background: currentColor; }
 .block .title { flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 600; }
 .block .mark { width: 16px; height: 16px; line-height: 16px; text-align: center; font-weight: 700; color: var(--vscode-editor-background); background: var(--wrong); }
 .gear { display: flex; color: var(--dim); }
@@ -90,7 +102,21 @@ textarea { resize: vertical; user-select: text; }
 .result { margin: 4px 10px 10px; padding: 8px; min-height: 56px; border: 1px dashed var(--line); font-size: 12px; overflow: hidden; }
 .result.dim { display: grid; place-items: center; }
 .result.words { border-style: solid; white-space: pre-wrap; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 6; padding-bottom: 0; max-height: 122px; }
-.block.note { background: color-mix(in srgb, var(--edge-accent) 8%, var(--vscode-editor-background)); }
+.block .go { font-size: 11px; }
+.made { margin: 4px 10px 10px; font-size: 12px; }
+.made .picture img { display: block; width: 100%; max-height: 300px; object-fit: contain; background: var(--vscode-editor-background); }
+.made .line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; min-height: 24px; padding-top: 4px; color: var(--dim); overflow-wrap: anywhere; }
+.made .words { flex: 1 1 100px; min-width: 0; }
+.made .count, .made .since { font-variant-numeric: tabular-nums; }
+.made[data-status="failed"] .words, .gone { color: var(--wrong); }
+.made[data-status="stale"] .picture img { opacity: .45; }
+.made[data-status="stale"] .words, .made[data-status="pick"] .words { color: var(--vscode-editorWarning-foreground, var(--dim)); }
+.made[data-status="idle"]:not(:has(img)) { padding: 8px; border: 1px dashed var(--line); }
+.takes { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+:where(.take) { padding: 0; }
+.take img { display: block; width: 100%; aspect-ratio: 1; object-fit: contain; pointer-events: none; }
+.take.on { outline: 2px solid var(--edge-accent); }
+.block.note { --face: color-mix(in srgb, var(--edge-accent) 8%, var(--vscode-editor-background)); }
 .block.note .result { margin-top: 10px; border: none; padding: 0 0 4px; min-height: 32px; }
 
 /* ---- the palette, and the search on the paper */
@@ -123,6 +149,8 @@ textarea { resize: vertical; user-select: text; }
 .hint { margin-top: 4px; }
 .error { color: var(--wrong); font-size: 12px; margin-top: 2px; }
 .error:empty { display: none; }
+.made-how { font-size: 12px; color: var(--dim); user-select: text; overflow-wrap: anywhere; white-space: pre-wrap; }
+#panel .made-how h3 { margin: 18px 0 4px; font-size: 13px; font-weight: 600; color: var(--vscode-foreground); }
 
 /* ---- the bar, the problems, the notes */
 #bar { position: absolute; left: 220px; bottom: 12px; display: flex; gap: 4px; align-items: center; padding: 4px; background: var(--surface); border: 1px solid var(--line); }
@@ -134,6 +162,6 @@ textarea { resize: vertical; user-select: text; }
 .problem > span { flex: 1; }
 .problem button { white-space: nowrap; }
 #panel .problem { color: var(--wrong); font-size: 12px; justify-content: space-between; }
-#note { position: fixed; z-index: 10; max-width: 320px; padding: 7px 11px; background: var(--surface); border: 1px solid var(--edge-focus); pointer-events: none; }
+#note { white-space: pre-line; position: fixed; z-index: 10; max-width: 320px; padding: 7px 11px; background: var(--surface); border: 1px solid var(--edge-focus); pointer-events: none; }
 #broken { position: absolute; inset: 0; z-index: 8; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; background: var(--vscode-editor-background); text-align: center; padding: 20px; }
 #broken h2, #broken p { margin: 0; user-select: text; }

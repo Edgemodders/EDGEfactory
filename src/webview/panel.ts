@@ -27,6 +27,7 @@ export class Panel {
   private block: Block | undefined;
   private fields: Field[] = [];
   private problems = el("div", "problems");
+  private about = el("div", "made-how");
   private timer: ReturnType<typeof setTimeout> | undefined;
 
   constructor(private readonly host: PanelHost) {
@@ -39,7 +40,7 @@ export class Panel {
   }
 
   /** Shows a block's settings, or what changed in the block shown; none closes the panel. */
-  show(block: Block | undefined, problems: readonly Problem[] = []): void {
+  show(block: Block | undefined, problems: readonly Problem[] = [], about: readonly string[] = []): void {
     const same = !!block && this.block?.id === block.id && this.block.kind === block.kind;
     if (!same) this.flush();
     const before = this.block;
@@ -53,6 +54,7 @@ export class Panel {
     if (!same) this.build(block, blockKind(block.kind));
     for (const f of this.fields) if (!f.typed) this.fill(f, block);
     this.showProblems(block, problems);
+    this.about.replaceChildren(...(about.length ? [el("h3", "", "This result"), ...about.map((x) => el("p", "", x))] : []));
   }
 
   /** Applies what is typed and not applied yet. */
@@ -77,7 +79,7 @@ export class Panel {
       if (!entries.length) parts.push(el("p", "about", "This block has no settings."));
       for (const [key, schema] of entries) parts.push(this.field(block, key, schema));
     }
-    this.element.replaceChildren(...parts);
+    this.element.replaceChildren(...parts, this.about);
     this.element.scrollTop = 0;
   }
 

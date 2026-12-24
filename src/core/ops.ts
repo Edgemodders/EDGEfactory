@@ -11,6 +11,8 @@ export type Op =
   | { op: "move"; moves: { id: string; x: number; y: number }[] }
   | { op: "connect"; from: End; to: End }
   | { op: "disconnect"; from: End; to: End }
+  /** The result that goes on; no take: the newest one. `key` is the block's key at the time (state.ts). */
+  | { op: "take"; id: string; take?: string; key?: string }
   /** No value: back to the kind's default. */
   | { op: "set"; id: string; key: string; value?: unknown };
 
@@ -61,6 +63,12 @@ function applyOp(p: Pipeline, op: Op): Pipeline {
       const wires = p.wires.filter((w) => !sameWire(w, op));
       if (wires.length === p.wires.length) throw new Error("That wire is not there");
       return { ...p, wires };
+    }
+    case "take": {
+      const block = need(p, op.id);
+      const { take: _t, takeKey: _k, ...rest } = block;
+      const next = { ...rest, ...(op.take ? { take: op.take, takeKey: op.key ?? "" } : {}) } as Block;
+      return { ...p, blocks: p.blocks.map((b) => (b === block ? next : b)) };
     }
     case "set": {
       const block = need(p, op.id);

@@ -92,7 +92,7 @@ Where a tool has both, a block uses its core package (works the same in VS Code 
 | EDGE tools | EDGEmat: New material | `text` or `image` | `material` | EDGE code: `mat_generate` (from words, through an image service) or `mat_from_image` (no service) |
 | Game | Add to project | `prop`, `project` | `gameobject` | EDGE code: `fab_add` |
 | Game | Shadow Box | `gameobject` | | Extension or local: EDGEfab's one-file client `shadowBox.ts`, the box in the running game through REDnode |
-| Flow | Pick | anything | the same | Local: stops the run until the creator picks a take, or several to go on in parallel |
+| Flow | Pick | anything | the same | Local: stops the run until the creator picks a take. Several going on in parallel is not built yet |
 | Flow | Note | | | A comment on the paper |
 
 ### Blocks from the other EDGE tools

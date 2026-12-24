@@ -9,6 +9,8 @@ import { Op, applyOps } from "./core/ops";
 import { FILE_ENDING, View, findBlock, parsePipeline, serializePipeline } from "./core/pipeline";
 import { settingOf } from "./core/settings";
 import { ToExtension, ToPage } from "./messages";
+import { resultsFolder } from "./run/store";
+import { Canvas, Run, Runs } from "./running";
 
 export const CANVAS_VIEW_TYPE = "edgefactory.canvas";
 const VIEWS_KEY = "edgefactory.views";
@@ -17,28 +19,35 @@ export class CanvasProvider implements vscode.CustomTextEditorProvider {
   private readonly sessions = new Set<CanvasSession>();
   /** The canvas last in front: where the side bar's blocks go. */
   private last: CanvasSession | undefined;
+  private readonly runs: Runs;
 
-  constructor(private readonly context: vscode.ExtensionContext, private readonly opened: (file: vscode.Uri) => void) {}
+  constructor(private readonly context: vscode.ExtensionContext, private readonly opened: (file: vscode.Uri) => void) {
+    this.runs = new Runs(context);
+  }
 
   resolveCustomTextEditor(document: vscode.TextDocument, panel: vscode.WebviewPanel): void {
     const root = this.context.extensionUri;
     const folders = [vscode.Uri.joinPath(root, "dist", "webview"), vscode.Uri.joinPath(root, "media")];
+    if (document.uri.scheme === "file") folders.push(vscode.Uri.file(resultsFolder(document.uri.fsPath)));
     panel.webview.options = { enableScripts: true, localResourceRoots: folders };
-    const session = new CanvasSession(this.context, document, panel);
+    const session = new CanvasSession(this.context, document, panel, this.runs.of(document));
     this.sessions.add(session);
     this.last = session;
     this.opened(document.uri);
     const subs = [
       panel.webview.onDidReceiveMessage((m: ToExtension) => session.onMessage(m)),
       vscode.workspace.onDidChangeTextDocument((e) => {
-        if (e.document === document && e.contentChanges.length) session.load();
+        if (e.document === document && e.contentChanges.length) session.changed();
       }),
       panel.onDidChangeViewState(() => {
         if (panel.active) this.last = session;
+        // A file it names may have changed meanwhile.
+        if (panel.visible) session.showState();
       }),
     ];
     panel.onDidDispose(() => {
       for (const s of subs) s.dispose();
+      session.close();
       this.sessions.delete(session);
       if (this.last === session) this.last = [...this.sessions].pop();
     });
@@ -56,12 +65,33 @@ export class CanvasProvider implements vscode.CustomTextEditorProvider {
   }
 }
 
-class CanvasSession {
+class CanvasSession implements Canvas {
   private ack = 0;
   /** Changes are made one after another: each needs the document the one before it left. */
   private tail: Promise<void> = Promise.resolve();
 
-  constructor(private readonly context: vscode.ExtensionContext, readonly document: vscode.TextDocument, readonly panel: vscode.WebviewPanel) {}
+  constructor(private readonly context: vscode.ExtensionContext, readonly document: vscode.TextDocument, readonly panel: vscode.WebviewPanel, private readonly run: Run) {
+    run.attach(this);
+  }
+
+  close(): void {
+    this.run.detach(this);
+  }
+
+  pipeline() {
+    return this.read().pipeline;
+  }
+
+  /** The document changed: the page shows it, and what waited for a pick may go on. */
+  changed(): void {
+    this.load();
+    this.run.runner.pipelineChanged();
+  }
+
+  showState(): void {
+    const { webview } = this.panel;
+    this.post({ type: "state", busy: this.run.runner.busy, blocks: this.run.views((file) => webview.asWebviewUri(vscode.Uri.file(file)).toString()) });
+  }
 
   post(m: ToPage): void {
     void this.panel.webview.postMessage(m);
@@ -72,7 +102,7 @@ class CanvasSession {
   }
 
   load(view?: View): void {
-    this.post({ type: "load", ack: this.ack, ...this.read(), ...(view ? { view } : {}) });
+    this.post({ type: "load", ack: this.ack, ...this.read(), ...(view ? { view } : {}), highest: this.run.store.highestBlock() });
   }
 
   private queue(work: () => PromiseLike<unknown> | void): void {
@@ -86,13 +116,14 @@ class CanvasSession {
         this.queue(() => {
           this.ack = 0;
           this.load(this.context.workspaceState.get<Record<string, View>>(VIEWS_KEY, {})[this.document.uri.toString()]);
+          this.showState();
         });
         return;
       case "ops":
         this.queue(async () => {
           this.ack = m.seq;
           try {
-            if (!(await this.write(m.ops))) this.load();
+            if (!(await this.edit(m.ops))) this.load();
           } catch (err) {
             this.load(); // the page goes back to what the file holds
             throw err;
@@ -112,17 +143,48 @@ class CanvasSession {
       case "view":
         void this.keepView(m.view);
         return;
+      case "run":
+        // After the changes sent before it; the question it may ask holds up nothing.
+        this.queue(() => void this.start(m.ids));
+        return;
+      case "stop":
+        this.run.runner.stop(m.id);
+        return;
+      case "choose":
+        void this.run.choose(m.id, m.take).catch((err: Error) => this.post({ type: "refused", text: err.message }));
+        return;
+      case "picture": {
+        const file = this.run.fileOf(m.id, m.take);
+        if (file) void vscode.commands.executeCommand("vscode.open", vscode.Uri.file(file), { preview: true });
+        return;
+      }
       case "browse":
         void this.browse(m.id, m.key);
         return;
     }
   }
 
+  private async start(ids: string[] | undefined): Promise<void> {
+    try {
+      const left = await this.run.runner.start(ids ?? "all");
+      if (left.length) this.post({ type: "refused", text: `Not run:\n${left.join("\n")}` });
+    } catch (err) {
+      this.post({ type: "refused", text: (err as Error).message });
+    }
+  }
+
+  /** Makes changes of the extension's own, after the ones under way. */
+  write(ops: Op[]): Promise<void> {
+    const done = this.tail.then(() => this.edit(ops));
+    this.tail = done.then(() => undefined, () => undefined);
+    return done.then(() => undefined);
+  }
+
   /**
    * Makes the changes in the document; false when they change nothing. VS Code may turn an edit down for a
    * moment (such as while it reads the file again), so it is asked again, on the document as it is by then.
    */
-  private async write(ops: Op[], tries = 3): Promise<boolean> {
+  private async edit(ops: Op[], tries = 3): Promise<boolean> {
     const { pipeline, error } = this.read();
     if (!pipeline) throw new Error(error);
     const text = serializePipeline(applyOps(pipeline, ops));
@@ -134,7 +196,7 @@ class CanvasSession {
     if (await vscode.workspace.applyEdit(edit)) return true;
     if (tries <= 1) throw new Error("VS Code did not take the change to the file");
     await new Promise((r) => setTimeout(r, 100));
-    return this.write(ops, tries - 1);
+    return this.edit(ops, tries - 1);
   }
 
   /** The view is this PC's, not the pipeline's: panning is not a change to the file. The newest 100 are kept. */
@@ -161,7 +223,7 @@ class CanvasSession {
     const value = this.relative(picked[0].fsPath);
     this.queue(async () => {
       const now = this.read().pipeline;
-      if (now && findBlock(now, id)) await this.write([{ op: "set", id, key, value }]);
+      if (now && findBlock(now, id)) await this.edit([{ op: "set", id, key, value }]);
     });
   }
 
@@ -177,7 +239,7 @@ class CanvasSession {
 function pageHtml(webview: vscode.Webview, root: vscode.Uri): string {
   const nonce = crypto.randomBytes(16).toString("base64");
   const uri = (...parts: string[]) => webview.asWebviewUri(vscode.Uri.joinPath(root, ...parts));
-  const csp = `default-src 'none'; script-src 'nonce-${nonce}'; style-src ${webview.cspSource}`;
+  const csp = `default-src 'none'; script-src 'nonce-${nonce}'; style-src ${webview.cspSource}; img-src ${webview.cspSource} data:`;
   return `<!doctype html>
 <html lang="en">
 <head>
