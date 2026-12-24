@@ -200,7 +200,10 @@ Asked for by the owner on 2026-12-24; the plan, agreed the same day: the block, 
 | Knowing the pipelines | `src/pipes.ts`: every pipeline the Pipelines view lists and every one a pipeline names, read from disk, worked out with those it holds first, again when one is saved, made or taken away. One spelling per file (`canon`) |
 | Holding itself | A pipeline that holds itself at any depth is a broken kind; a block in a pipeline that holds that pipeline gets a kind of its own with the problem. The editor refuses adding one, and the drawer leaves them out |
 | Groups of pipelines | The Pipelines view's (`PipelinesView` in `src/views.ts`), kept in VS Code's global state by file; the drawer shows them, then the pipelines in no group |
-| Next: running | The inner pipeline's blocks run as part of the outer run, their results kept in the outer pipeline's results; an inner Pick's choices show on the pipeline block |
+| Running (0.9.0) | `flatten` in `pipes.ts` lays the blocks of each pipeline block out in the outer pipeline, at any depth, with ids after its own (`b5-b2`), and the runner runs that: one order, one cost question, one progress. Files named in the inner pipeline are read from its own folder (`withFullPaths`) |
+| Results and choices | A folder `b5-b2` in the outer pipeline's results. A take chosen inside is kept on the pipeline block in the outer file, `"inside": { "b3": { "take", "key" } }`, never in the inner file |
+| What the block shows | `pipeView` in `src/running.ts`: one status for the blocks in it, what comes out of its ports, and its Picks |
+| Not in it | Older results of a block inside cannot be gone through on the pipeline block; the newest goes on |
 
 ## Later phases: what each builds on
 

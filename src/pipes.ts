@@ -6,7 +6,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { BlockKind, blockKind, pipelineKinds, setPipelineKinds } from "./core/blocks";
 import { FILE_ENDING, Pipeline, parsePipeline } from "./core/pipeline";
-import { PIPELINE_KIND, Paths, brokenPipelineKind, fileOfKind, loopKind, pipelineKind, pipesIn, pipesOut, sameFile } from "./core/pipes";
+import { PIPELINE_KIND, Paths, brokenPipelineKind, fileOfKind, loopKind, pipelineKind, pipelineKindOf, pipesIn, pipesOut, sameFile, withFullPaths } from "./core/pipes";
 import { Groups } from "./messages";
 import { PipelinesView } from "./views";
 
@@ -42,6 +42,8 @@ export class Pipes implements vscode.Disposable {
   private readonly subs: vscode.Disposable[];
   private reads = new Map<string, Read>();
   private kinds = new Map<string, BlockKind>();
+  /** Each pipeline as it runs inside another: in memory, its files named in full. */
+  private readonly held = new Map<string, Pipeline>();
   /** Files named by an open pipeline that are not in the Pipelines view. */
   private readonly named = new Set<string>();
   private timer: ReturnType<typeof setTimeout> | undefined;
@@ -66,6 +68,7 @@ export class Pipes implements vscode.Disposable {
     const files = await this.view.list();
     this.reads = new Map();
     this.kinds = new Map();
+    this.held.clear();
     for (const f of [...files.map((u) => canon(u.fsPath)), ...this.named]) this.kindOf(f);
     this.changed.fire();
   }
@@ -92,6 +95,9 @@ export class Pipes implements vscode.Disposable {
   outDocument(p: Pipeline, file: string): Pipeline {
     return pipesOut(p, pathsOf(canon(file)));
   }
+
+  /** A pipeline block's pipeline, to run inside another. */
+  readonly inside = (kind: string): Pipeline | undefined => this.held.get(key(kind));
 
   /** Why a pipeline cannot hold this one: it is the pipeline, or holds it. */
   refuses(kind: string, from: string): string | undefined {
@@ -155,7 +161,9 @@ export class Pipes implements vscode.Disposable {
     } else {
       for (const n of r.names) this.kindOf(n);
       const folder = path.dirname(vscode.workspace.asRelativePath(file, false)).replace(/^\.$/, "this folder");
-      this.put(pipelineKind(pipesIn(r.pipeline!, pathsOf(file), file), file, folder, holds));
+      const p = pipesIn(r.pipeline!, pathsOf(file), file);
+      this.held.set(key(pipelineKindOf(file)), withFullPaths(p, pathsOf(file)));
+      this.put(pipelineKind(p, file, folder, holds));
     }
     return this.kinds.get(key(`pipeline:${file}`))!;
   }

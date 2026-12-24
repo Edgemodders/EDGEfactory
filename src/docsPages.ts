@@ -20,14 +20,14 @@ export const HOME: DocsPage = { wiki: "edgefactory/index.html", site: "" };
 
 /** Each view's page, by the end of its view id (`edgefactory.<view>`), with a command `edgefactory.docs.<view>`. */
 export const VIEW_PAGES: Record<string, DocsPage> = {
-  pipelines: { wiki: "edgefactory/pipelines.html", site: "" },
+  pipelines: { wiki: "edgefactory/pipelines.html", site: "pipelines.html" },
   blocks: { wiki: "edgefactory/blocks.html", site: "blocks.html" },
   properties: { wiki: "edgefactory/blocks.html#a-blocks-properties", site: "blocks.html#a-blocks-properties" },
 };
 
 /** The page for an editor tab, by its view type (VS Code may put `mainThreadWebview-` before a panel's). */
 export function pageForTab(viewType: string | undefined): DocsPage {
-  if (viewType === "edgefactory.canvas") return { wiki: "edgefactory/canvas.html", site: "" };
+  if (viewType === "edgefactory.canvas") return { wiki: "edgefactory/canvas.html", site: "canvas.html" };
   if (viewType?.endsWith("edgefactory.properties")) return VIEW_PAGES.properties;
   return HOME;
 }

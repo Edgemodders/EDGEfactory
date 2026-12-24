@@ -26,7 +26,7 @@ export class CanvasProvider implements vscode.CustomTextEditorProvider {
   private readonly runs: Runs;
 
   constructor(private readonly context: vscode.ExtensionContext, private readonly blocks: Catalogue, private readonly pipes: Pipes, private readonly opened: (file: vscode.Uri) => void) {
-    this.runs = new Runs(context, blocks);
+    this.runs = new Runs(context, blocks, pipes.inside);
     context.subscriptions.push(blocks.onDidChange(() => {
       for (const s of this.sessions) s.blocksChanged();
     }), pipes.onDidChange(() => {
@@ -107,6 +107,7 @@ class CanvasSession implements Canvas {
   pipesChanged(): void {
     this.showBlocks();
     this.load();
+    this.run.runner.pipelineChanged();
     this.showState();
   }
 
@@ -183,21 +184,21 @@ class CanvasSession implements Canvas {
         return;
       case "run":
         // After the changes sent before it; the question it may ask holds up nothing.
-        this.queue(() => void this.run.runner.start(m.ids ?? "all").then((some) => {
+        this.queue(() => void this.run.start(m.ids).then((some) => {
           if (!some) this.post({ type: "refused", text: "Every block is done. Press ▶ on a block to run it again." });
         }));
         return;
       case "resume":
-        this.queue(() => void this.run.runner.resume(m.id));
+        this.queue(() => void this.run.runner.resume(this.run.within(m.id)));
         return;
       case "clear":
-        this.run.runner.clear(m.id);
+        this.run.runner.clear(this.run.within(m.id));
         return;
       case "stop":
-        this.run.runner.stop(m.id);
+        this.run.runner.stop(this.run.within(m.id));
         return;
       case "choose":
-        void this.run.choose(m.id, m.take).catch((err: Error) => this.post({ type: "refused", text: err.message }));
+        void this.run.choose(m.id, m.take, m.inside).catch((err: Error) => this.post({ type: "refused", text: err.message }));
         return;
       case "guide":
         void vscode.commands.executeCommand("edgefactory.blockProperties", blockKind(m.kind));
@@ -215,7 +216,7 @@ class CanvasSession implements Canvas {
         void this.context.globalState.update(DRAWER_KEY, m.drawer);
         return;
       case "picture": {
-        const file = this.run.fileOf(m.id, m.take);
+        const file = this.run.fileOf(m.id, m);
         if (file) void vscode.commands.executeCommand("vscode.open", vscode.Uri.file(file), { preview: true });
         return;
       }

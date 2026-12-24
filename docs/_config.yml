@@ -22,6 +22,10 @@ defaults:
 nav:
   - title: Docs
     url: /
+  - title: Pipelines
+    url: /pipelines.html
+  - title: Canvas
+    url: /canvas.html
   - title: Blocks
     url: /blocks.html
   - title: Design

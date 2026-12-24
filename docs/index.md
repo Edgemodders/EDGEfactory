@@ -4,6 +4,8 @@ EDGEfactory is an AI automation and pipeline builder for Cyberpunk 2077: on a ca
 
 | Document | What it covers |
 |---|---|
+| [Pipelines](pipelines.html) | The Pipelines view, groups of pipelines, and a pipeline used as a block in another |
+| [The canvas](canvas.html) | Laying a pipeline out, running it, and what to do when something goes wrong |
 | [Blocks and groups](blocks.html) | Groups in the block list, a block's properties and page, and blocks an assistant makes for you |
 | [Design](design.html) | The canvas, the blocks, how a pipeline runs, agents, the pipeline file, and the phases |
 | [Build plan](build-plan.html) | How F1 is built, the patterns to copy from the other EDGE tools, and what each later phase builds on |
@@ -25,7 +27,7 @@ As of 2026-12-24. Each phase ends with a hand test by the owner.
 | Errors and progress | Built 2026-12-24 (EDGEfactory 0.4.0), asked for by the owner during F2's test; the owner's hand test passed but for the working lines, put right in 0.8.1 and to be looked at again ([Tests](testing.html)): errors on their blocks, Resume, progress, typing in the block, and the order of references |
 | The drawer of blocks | Built 2026-12-24 (EDGEfactory 0.5.0), asked for by the owner, to try; the hand test not run ([Tests](testing.html)) |
 | Properties view and books | Built 2026-12-24 (EDGEfactory 0.6.0), asked for by the owner while testing; the hand test not run ([Tests](testing.html)) |
-| Pipelines as blocks | The block, its drawer and pipeline groups built 2026-12-24 (EDGEfactory 0.8.0), asked for by the owner; the hand test not run ([Tests](testing.html)). Running them is next |
+| Pipelines as blocks | Built 2026-12-24 (EDGEfactory 0.8.0 the block, its drawer and pipeline groups; 0.9.0 running), asked for by the owner; the hand tests not run ([Tests](testing.html)) |
 | F3 to F6 | Planned: images to a model, into the game, the rest of agents, other tools' blocks |
 
 EDGEfactory is not affiliated with CD Projekt RED. Source code and issues: [github.com/Edgemodders/EDGEfactory](https://github.com/Edgemodders/EDGEfactory)

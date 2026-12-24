@@ -31,12 +31,17 @@ export class Store {
   /** With no folder (a pipeline that is not a file on this PC) there are no results and none can be kept. */
   constructor(readonly folder: string | undefined) {}
 
+  /** A file of a result kept here. */
+  holds(file: string): boolean {
+    return !!this.folder && file.startsWith(this.folder + path.sep);
+  }
+
   /** The highest number of a block that ever had results here: a new block must not find an old one's. */
   highestBlock(): number {
     let n = 0;
     if (!this.folder) return n;
     try {
-      for (const f of fs.readdirSync(this.folder)) n = Math.max(n, Number(/^b(\d{1,9})$/.exec(f)?.[1] ?? 0));
+      for (const f of fs.readdirSync(this.folder)) n = Math.max(n, Number(/^b(\d{1,9})(?:-|$)/.exec(f)?.[1] ?? 0)); // `b5-b2`: b2 inside the pipeline block b5
     } catch {
       // no results yet
     }

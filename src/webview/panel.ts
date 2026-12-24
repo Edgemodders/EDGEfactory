@@ -120,7 +120,9 @@ export class Panel {
     const pictures = port.accepts.includes("image");
     // Pictures at the inputs before this one are sent first.
     const kinds = this.kind!.inputs;
-    const before = pictures ? kinds.slice(0, kinds.indexOf(port)).filter((i) => i.accepts.includes("image")).reduce((n, i) => n + this.host.sources(block.id, i.id).length, 0) : 0;
+    // A pipeline block's inputs belong to the blocks in it, and each of those sends its own.
+    const owner = (i: InputPort) => i.id.slice(0, Math.max(0, i.id.lastIndexOf(".")));
+    const before = pictures ? kinds.slice(0, kinds.indexOf(port)).filter((i) => i.accepts.includes("image") && owner(i) === owner(port)).reduce((n, i) => n + this.host.sources(block.id, i.id).length, 0) : 0;
     const list = el("ol");
     const number = () => [...list.children].forEach((row, i) => (row.querySelector(".number")!.textContent = pictures ? `Image ${before + i + 1}` : String(i + 1)));
     const put = () => {

@@ -772,6 +772,44 @@ try {
   const drawerGroups = () => ask("[...d.querySelectorAll('#palette .group')].map((g) => g.textContent).join(', ')");
   check(await until(async () => (await drawerGroups()) === 'Kits' && (await drawerKinds()) === 'inner'), `and the drawer shows the same groups, without this pipeline: ${await drawerGroups()}`);
   await shoot('pipeline-groups.png');
+
+  // It runs, with a Pick in it whose pictures show on the block.
+  fs.writeFileSync(innerFile, JSON.stringify({ format: 1, name: 'inner', blocks: [['b1', 'text', { text: 'a crate' }], ['b2', 'text-to-image', { count: 2 }], ['b5', 'pick', {}], ['b3', 'upscale', { factor: 3 }]].map(([id, kind, settings], i) => ({ id, kind, x: i * 320, y: 0, settings })), wires: [['b1.text', 'b2.prompt'], ['b2.image', 'b5.in'], ['b5.out', 'b3.image']].map(([a, b]) => ({ from: ends(a), to: ends(b) })) }));
+  check(await until(async () => (await pipeOuts()) === 'Upscale: Image' && (await state(pipeId)) === 'idle'), 'a pipeline block can run');
+  service.wait = 600;
+  await pressIn(block(pipeId, '.go'));
+  const cost = await goes('Make 2 Pictures');
+  check(/inner: Text to image: 2 pictures/.test(cost), `the cost question names the block in it: ${cost.replaceAll('\n', ' ').slice(0, 160)}`);
+  check(await until(async () => (await state(pipeId)) === 'running' && (await count('.working')) === 1), 'the block shows it works');
+  const takesIn = () => ask(`[...${block(pipeId)}.querySelectorAll('.take img')].filter((i) => i.naturalWidth === 128).length`);
+  check(await until(async () => (await state(pipeId)) === 'pick' && (await takesIn()) === 2 && /Waiting for your pick/.test(await ask(`${q('#bar')}.innerText`))), "the pictures of the Pick in it show on the block, and the run waits for the choice");
+  check(/reference-1\.png/.test(service.calls.at(-1).body), 'the picture wired into its port was sent');
+  await shoot('pipeline-pick.png');
+  await pressIn(block(pipeId, '.take[data-take="t1"]'));
+  const resultIn = () => ask(`${block(pipeId, '.picture img')}?.naturalWidth`);
+  check(await until(async () => (await state(pipeId)) === 'done' && (await resultIn()) === 384), 'one picked goes on, and what comes out shows on the block');
+  await shoot('pipeline-done.png');
+  await key('s', 2);
+  await until(async () => !(await dirty()));
+  const kept = JSON.parse(fs.readFileSync(outerFile, 'utf8')).blocks.find((b) => b.kind === 'pipeline');
+  check(kept.inside?.b5?.take === `${pipeId}-b2/t1` && fs.existsSync(path.join(work, 'outer.factory', `${pipeId}-b2`, 't2.json')) && !fs.existsSync(path.join(work, 'inner.factory')), 'the choice and the results are the outer pipeline\'s');
+  service.refuse = 'rejected by the safety system';
+  fs.writeFileSync(innerFile, fs.readFileSync(innerFile, 'utf8').replace('a crate', 'a barrel'));
+  check(await until(async () => (await state(pipeId)) === 'stale'), 'a change inside puts it out of date');
+  await pressIn(block(pipeId, '.go'));
+  await goes('Make 2 Pictures');
+  const toasts = "document.querySelector('.notifications-toasts')";
+  check(await until(async () => (await count('.block.failed')) === 1 && /^Text to image: OpenAI will not draw that/.test(await ask(`${block(pipeId, '.why')}?.innerText ?? ''`))) && await until(() => win.run(`/inner: Text to image: OpenAI will not draw that/.test(${toasts}?.innerText ?? '')`)), 'an error in it is on the block, and the message says where');
+  check(/Stopped: /.test(await ask(`${q('#bar')}.innerText`)), 'and the bar says the run stopped');
+  await shoot('pipeline-error.png');
+  service.refuse = '';
+  await pressIn(block(pipeId, '.resume'));
+  await goes('Make 2 Pictures');
+  check(await until(async () => (await state(pipeId)) === 'pick' && (await takesIn()) === 4), 'Resume on the block goes on from there');
+  await pressIn(block(pipeId, '.take[data-take="t4"]'));
+  check(await until(async () => (await state(pipeId)) === 'done'), 'to the end');
+  await double(...Object.values(await at(block(pipeId, '.picture'))));
+  check(await until(() => win.run("/t\\d-image\\.png/.test(document.querySelector('.tab.active')?.innerText ?? '')")), 'a double-click on what came out opens it');
   }
   // The page of VS Code's own webview logs some of its own; only what names our script counts.
   check(!errors.length, `no errors on the page${errors.length ? `: ${errors.join(' | ')}` : ''}`);

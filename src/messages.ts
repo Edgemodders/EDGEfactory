@@ -31,6 +31,9 @@ export interface BlockView {
   since?: number;
   /** The picture of a block that was given one. */
   url?: string;
+  /** A pipeline block's: what comes out of it, by its ports, and the Picks in it that have something to choose from. */
+  results?: { port: string; title: string; url?: string; text?: string }[];
+  picks?: { inner: string; title: string; takes: TakeView[]; take?: string; waits: boolean }[];
 }
 
 /** The canvas's drawer of blocks: whether it is out, and the groups closed in it. Kept on this PC, for every canvas. */
@@ -59,7 +62,7 @@ export type ToExtension =
   /** Takes a block's error away, or every one. */
   | { type: "clear"; id?: string }
   /** The take that goes on from a block. */
-  | { type: "choose"; id: string; take: string }
+  | { type: "choose"; id: string; take: string; inside?: string }
   /** Opens a block kind's page. */
   | { type: "guide"; kind: string }
   /** A block kind's page, drawn, to read beside the drawer; and a link in it. */
@@ -69,7 +72,7 @@ export type ToExtension =
   | { type: "openPipeline"; kind: string }
   | { type: "drawer"; drawer: Drawer }
   /** Opens a block's picture in a tab. */
-  | { type: "picture"; id: string; take?: string };
+  | { type: "picture"; id: string; take?: string; port?: string; inside?: string };
 
 export type ToPage =
   | { type: "load"; ack: number; pipeline?: Pipeline; error?: string; highest?: number }

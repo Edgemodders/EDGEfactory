@@ -2,6 +2,7 @@
 // F5's factory_edit takes the same ones, so a person and an assistant change a pipeline the same way.
 // A batch is made whole or not at all: applyOps never changes the pipeline it is given.
 import { blockKind } from "./blocks";
+import { pickInside } from "./pipes";
 import { settingOf, valueProblem } from "./settings";
 import { Block, End, Pipeline, Wire, findBlock, nextId, sameEnd, sameWire, snap, titleOf, wireProblem } from "./pipeline";
 
@@ -13,8 +14,8 @@ export type Op =
   | { op: "disconnect"; from: End; to: End }
   /** The wires into an input that takes several, in another order: `from` is every one of them. */
   | { op: "order"; to: End; from: End[] }
-  /** The result that goes on; no take: the newest one. `key` is the block's key at the time (state.ts). */
-  | { op: "take"; id: string; take?: string; key?: string }
+  /** The result that goes on; no take: the newest one. `key` is the block's key at the time (state.ts); `inside` a block in this pipeline block, by its id there. */
+  | { op: "take"; id: string; take?: string; key?: string; inside?: string }
   /** No value: back to the kind's default. */
   | { op: "set"; id: string; key: string; value?: unknown };
 
@@ -73,6 +74,7 @@ function applyOp(p: Pipeline, op: Op): Pipeline {
       return { ...p, wires: p.wires.map((w) => (there.includes(w) ? next.shift()! : w)) };
     }
     case "take": {
+      if (op.inside) return pickInside(p, op.id, op.inside, op.take ? { take: op.take, key: op.key ?? "" } : undefined);
       const block = need(p, op.id);
       const { take: _t, takeKey: _k, ...rest } = block;
       const next = { ...rest, ...(op.take ? { take: op.take, takeKey: op.key ?? "" } : {}) } as Block;

@@ -5,9 +5,10 @@ import * as http from "node:http";
 import * as os from "node:os";
 import * as path from "node:path";
 import { PNG } from "pngjs";
-import { BLOCK_KINDS, blockKind, setKinds } from "../src/core/blocks";
+import { BLOCK_KINDS, blockKind, setKinds, setPipelineKinds } from "../src/core/blocks";
 import { Op, applyOps } from "../src/core/ops";
 import { Pipeline, newPipeline, parsePipeline, serializePipeline } from "../src/core/pipeline";
+import { flatten, insideOf, pipelineKind, withFullPaths } from "../src/core/pipes";
 import { World, evaluate } from "../src/core/state";
 import { upscale } from "../src/run/local";
 import { textToImage } from "../src/run/openai";
@@ -29,7 +30,7 @@ const until = async (done: () => boolean) => {
 };
 
 /** A runner on a folder of its own, with a stand-in for each worker that says what it was given. */
-function bench(ops: Op[], workers: Record<string, Partial<Worker>> = {}) {
+function bench(ops: Op[], workers: Record<string, Partial<Worker>> = {}, inside: (kind: string) => Pipeline | undefined = () => undefined) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "edgefactory-"));
   let p: Pipeline = applyOps(newPipeline("t"), ops);
   const store = new Store(resultsFolder(path.join(dir, "t.factory.json")));
@@ -54,13 +55,16 @@ function bench(ops: Op[], workers: Record<string, Partial<Worker>> = {}) {
     runner.pipelineChanged();
   };
   const runner: Runner = new Runner({
-    pipeline: () => p, world, store, worker: (kind) => (kind in workers || ["text-to-image", "upscale"].includes(kind) ? stand(kind) : undefined), allow: async () => box.allow,
+    pipeline: () => flatten(p, inside).pipeline, world, store, worker: (kind) => (kind in workers || ["text-to-image", "upscale"].includes(kind) ? stand(kind) : undefined), allow: async () => box.allow,
     agree: async (c) => {
       asked.push(c.reduce((n, x) => n + x.estimate.usd, 0));
       return box.yes;
     },
     key: async () => box.key,
-    newest: async (id) => change({ op: "take", id }),
+    newest: async (id) => {
+      const at = flatten(p, inside).owners.get(id);
+      change({ op: "take", ...(at ? { id: at.block, inside: at.inner } : { id }) });
+    },
     failed: (errors) => told.push(...errors.map((e) => `${e.block} ${e.title}: ${e.why}`)),
     changed: () => {}, atOnce: () => box.atOnce,
   });
@@ -167,7 +171,7 @@ test("a run stopped by an error goes on once it is put right, from the block or 
   // Words in it take the error away by themselves, and the run can go on from there.
   t.change({ op: "set", id: "b1", key: "text", value: "a crate" });
   assert.deepEqual([t.runner.see().get("b1")!.failure, halted().length], [undefined, 4]);
-  await t.runner.resume("b1");
+  await t.runner.resume(["b1"]);
   assert.deepEqual(far(), [0, 3, true]);
   await until(() => t.status("b3") === "failed" && t.status("b4") === "done" && !t.runner.busy);
   assert.deepEqual([halted(), far(), t.told.at(-1)], [["b3"], [2, 3, false], "b3 Upscale: disk full"]);
@@ -195,7 +199,7 @@ test("a block done before that fails when run again: Resume tries it again, and 
   await until(() => t.status("b3") === "done" && !t.runner.busy);
   bad = true;
   await fails(t.runner.start(["b3"]));
-  t.runner.clear("b3");
+  t.runner.clear(["b3"]);
   assert.deepEqual([t.status("b3"), t.runner.see().get("b3")!.halted, await t.runner.resume()], ["done", undefined, false]);
   await fails(t.runner.start(["b3"]));
   bad = false;
@@ -255,6 +259,23 @@ test("a Pick waits for a choice, then the run goes on; a changed prompt asks aga
   assert.deepEqual(t.ran.filter((x) => x === "upscale"), ["upscale"]);
 });
 
+test("a Pick stops waiting when what it chooses among fails", async () => {
+  let bad = false;
+  const t = bench([...chain.slice(0, 2), add("b3", "pick"), chain[3], wire("b2", "image", "b3", "in")], { "text-to-image": { run: async (w) => {
+    if (bad) throw new Error("no credit");
+    await w.keep({ outputs: { image: { type: "image", bytes: png(), ending: "png" } } });
+  } } });
+  await t.runner.start("all");
+  await until(() => t.status("b2") === "done" && !t.runner.busy);
+  bad = true;
+  t.change({ op: "set", id: "b1", key: "text", value: "a barrel" });
+  t.change(add("b4", "upscale"), wire("b3", "out", "b4", "image"));
+  await t.runner.start("all");
+  await until(() => t.status("b2") === "failed" && !t.runner.busy);
+  const far = t.runner.progress(t.runner.see())!;
+  assert.deepEqual([far.going, far.picking, t.runner.see().get("b4")!.halted], [false, false, true]);
+});
+
 test("Stop ends what runs and drops what waits; a result that still comes is kept", async () => {
   let late = () => {};
   const t = bench(chain, { "text-to-image": { run: (w) => new Promise((_, no) => {
@@ -277,7 +298,7 @@ test("what cannot run is said: a missing wire, no words, a kind that comes later
   assert.deepEqual([t.status("b1"), t.status("b2"), t.status("b3"), t.status("b4")], ["failed", "idle", "failed", "failed"]);
   assert.equal(t.told.length, 3);
   assert.match(t.told.join("\n"), /b1 Text: It is empty[^]*b3 Upscale: .*needs a wire/);
-  t.runner.clear("b3");
+  t.runner.clear(["b3"]);
   assert.deepEqual([t.status("b3"), t.status("b1")], ["idle", "failed"]);
   t.runner.clear();
   assert.ok([...t.runner.see().values()].every((s) => !s.failure));
@@ -403,4 +424,57 @@ test("an own block gives text on, is asked about before the cost, and a new vers
   } finally {
     setKinds(BLOCK_KINDS);
   }
+});
+
+/** Words to a picture, a Pick and a larger one; and one that holds it, and makes that larger again. */
+function held() {
+  const pick = applyOps(newPipeline("Crate"), [...chain.slice(0, 2), add("b3", "pick"), add("b4", "upscale"), chain[3], wire("b2", "image", "b3", "in"), wire("b3", "out", "b4", "image")]);
+  setPipelineKinds([pipelineKind(pick, "/crate", "here", [])]);
+  const twice = applyOps(newPipeline("Twice"), [add("b1", "pipeline:/crate"), add("b2", "upscale"), wire("b1", "b4.image", "b2", "image")]);
+  setPipelineKinds([blockKind("pipeline:/crate")!, pipelineKind(twice, "/twice", "here", ["/crate"])]);
+  return (kind: string) => ({ "pipeline:/crate": pick, "pipeline:/twice": twice })[kind];
+}
+
+test("a pipeline block runs as the blocks in it, waits for its Pick, and its results are the outer pipeline's", async () => {
+  const inside = held();
+  const t = bench([add("b1", "pipeline:/crate"), add("b2", "upscale"), add("b3", "pipeline:/crate"), wire("b1", "b4.image", "b2", "image")], {}, inside);
+  await t.runner.start(["b2"]);
+  await until(() => t.status("b1-b3") === "pick");
+  const far = t.runner.progress(t.runner.see())!;
+  assert.deepEqual([far.done, far.total, far.going, far.picking], [1, 4, false, true], "it waits for the person, and does not say it runs");
+  assert.deepEqual(t.asked, [1], "the cost question counts the block inside");
+  assert.deepEqual([t.status("b1-b2"), t.status("b1-b4"), t.status("b2")], ["done", "waiting", "waiting"]);
+  const s = t.runner.see().get("b1-b3")!;
+  t.change({ op: "take", id: "b1", inside: "b3", take: `${s.picksFrom}/t1`, key: s.key });
+  await until(() => t.status("b2") === "done" && !t.runner.busy);
+  assert.deepEqual(insideOf(t.p.blocks[0]), { b3: { take: "b1-b2/t1", key: s.key } });
+  assert.deepEqual(parsePipeline(serializePipeline(t.p), "t").pipeline, t.p, "the choice is in the outer pipeline's file");
+  assert.deepEqual(fs.readdirSync(path.join(t.dir, "t.factory")).sort(), ["b1-b2", "b1-b4", "b2"]);
+  assert.equal(t.store.highestBlock(), 2);
+  assert.equal(t.status("b3-b2"), "idle", "the same pipeline used twice has results of its own each time");
+  // Read again from the folder, as after the canvas is closed and opened.
+  assert.equal(new Store(resultsFolder(path.join(t.dir, "t.factory.json"))).takes("b1-b2").length, 1);
+  t.change({ op: "take", id: "b1", inside: "b3" });
+  assert.equal("inside" in t.p.blocks[0], false);
+});
+
+test("a pipeline inside a pipeline inside a pipeline: its ports lead to the blocks that have them, and an error names the way to it", async () => {
+  const inside = held();
+  const ref = { block: "b1", port: "b1.b2.references" };
+  assert.deepEqual(blockKind("pipeline:/twice")!.inputs.map((i) => i.id), ["b1.b2.references"]);
+  const t = bench([add("b1", "pipeline:/twice"), add("b2", "image-file", { file: "a.png" }), { op: "connect", from: { block: "b2", port: "image" }, to: ref }], { "text-to-image": { run: async () => { throw new Error("no credit"); } } }, inside);
+  fs.writeFileSync(path.join(t.dir, "a.png"), png());
+  const flat = flatten(t.p, inside);
+  assert.deepEqual(flat.end(ref), { block: "b1-b1-b2", port: "references" });
+  assert.deepEqual(flat.owners.get("b1-b1-b2"), { block: "b1", inner: "b1-b2" });
+  await t.runner.start("all");
+  await until(() => t.status("b1-b1-b2") === "failed" && !t.runner.busy);
+  assert.deepEqual(t.told, ["b1-b1-b2 Twice, Crate: Text to image: no credit"]);
+  t.runner.clear(["b1-b1-b2"]);
+  assert.equal(t.status("b1-b1-b2"), "idle");
+});
+
+test("a pipeline's files are named in full when it runs in one in another folder", () => {
+  const p = applyOps(newPipeline("x"), [add("b1", "image-file", { file: "a.png" }), add("b2", "image-file"), add("b3", "text", { text: "a.png" })]);
+  assert.deepEqual(withFullPaths(p, { full: (f) => `/there/${f}`, relative: (f) => f }).blocks.map((b) => b.settings), [{ file: "/there/a.png" }, {}, { text: "a.png" }]);
 });

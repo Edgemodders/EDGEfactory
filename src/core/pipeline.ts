@@ -161,7 +161,9 @@ export function outputPort(kind: BlockKind | undefined, id: string): OutputPort 
 }
 
 export function titleOf(b: Block): string {
-  return blockKind(b.kind)?.title ?? b.kind;
+  const title = blockKind(b.kind)?.title ?? b.kind;
+  // One inside a pipeline block says whose it is (pipes.ts, flatten).
+  return typeof b.within === "string" ? `${b.within}: ${title}` : title;
 }
 
 /** The type that comes out of a port: its own, or what goes into the input it follows. */

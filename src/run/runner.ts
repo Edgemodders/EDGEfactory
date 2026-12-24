@@ -123,25 +123,26 @@ export class Runner {
 
   progress(seen: ReadonlyMap<string, Seen>): Progress | undefined {
     const all = [...this.scope].flatMap((id) => seen.get(id) ?? []);
-    const going = this.busy;
+    // What can start has started (pump): with nothing running, all that is planned waits for a pick.
+    const going = this.running.size > 0;
     const picking = !going && this.plan.size > 0;
     if (!all.length || !(going || picking || [...seen.values()].some((s) => s.failure || s.halted))) return undefined;
     return { done: all.filter((s) => s.status === "done").length, total: all.length, going, picking };
   }
 
-  /** Takes errors away: one block's, or all. One with an older result that still holds is done again. */
-  clear(id?: string): void {
-    if (id === undefined) this.failed.clear();
-    else this.failed.delete(id);
+  /** Takes errors away: some blocks', or all. One with an older result that still holds is done again. */
+  clear(ids?: readonly string[]): void {
+    if (!ids) this.failed.clear();
+    else for (const id of ids) this.failed.delete(id);
     const seen = this.see();
     for (const h of [...this.halted]) if (seen.get(h)?.status === "done" && makesTakes(findBlock(this.host.pipeline(), h)!.kind)) this.halted.delete(h);
     this.host.changed();
   }
 
-  /** Goes on with what a run left undone: all of it, or the part from one block on. What is done stays. */
-  async resume(from?: string): Promise<boolean> {
+  /** Goes on with what a run left undone: all of it, or the part from some blocks on. What is done stays. */
+  async resume(from?: readonly string[]): Promise<boolean> {
     const p = this.host.pipeline();
-    const reached = new Set(from === undefined ? p.blocks.map((b) => b.id) : [from]);
+    const reached = new Set(from ?? p.blocks.map((b) => b.id));
     // A set grows while it is gone through.
     for (const id of reached) for (const w of p.wires) if (w.from.block === id) reached.add(w.to.block);
     const ids = p.blocks.filter((b) => this.halted.has(b.id) && reached.has(b.id) && makesTakes(b.kind)).map((b) => b.id);
@@ -245,13 +246,13 @@ export class Runner {
     this.host.failed(each);
   }
 
-  /** Stops one block, or all of it. Results already here stay. */
-  stop(id?: string): void {
-    if (id === undefined) {
+  /** Stops some blocks, or all of it. Results already here stay. */
+  stop(ids?: readonly string[]): void {
+    if (!ids) {
       this.plan.clear();
       this.halted.clear();
-    } else this.plan.delete(id);
-    for (const [r, x] of this.running) if (id === undefined || r === id) x.stop.abort();
+    } else for (const id of ids) this.plan.delete(id);
+    for (const [r, x] of this.running) if (!ids || ids.includes(r)) x.stop.abort();
     this.pump();
   }
 
@@ -311,7 +312,7 @@ export class Runner {
             if (s.fresh) {
               this.plan.delete(id);
               again = true;
-            } else if (!s.inputsFresh || !s.takes.length) drop();
+            } else if (!s.takes.length || !states.get(s.picksFrom ?? "")?.fresh) drop(); // what it chooses among failed, was stopped, or changed again
             continue;
           }
           if (!s.inputsFresh) {

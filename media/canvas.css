@@ -123,6 +123,8 @@ textarea { resize: vertical; user-select: text; }
 .made .picture img { display: block; width: 100%; max-height: 300px; object-fit: contain; background: var(--vscode-editor-background); }
 .made .result { margin: 0; }
 .choose { cursor: pointer; }
+.made .inner { margin: 6px 0 4px; font-size: 11px; color: var(--dim); }
+.made .inner.waits { color: var(--edge-accent); }
 .result.choose:hover { border-color: var(--edge-accent); }
 .picture.choose:hover { outline: 1px solid var(--edge-accent); }
 .made .line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; min-height: 24px; padding-top: 4px; color: var(--dim); overflow-wrap: anywhere; }

@@ -4,7 +4,8 @@
 // folder it is opened from. Its ports are the other pipeline's loose ends: each input with no wire into it, and
 // each output with no wire out of it, named after its block.
 import { BlockKind, InputPort, OutputPort, PIPELINE_PREFIX, blockKind } from "./blocks";
-import { Pipeline, inputPort, outputType, titleOf } from "./pipeline";
+import { Block, End, Pipeline, findBlock, inputPort, outputType, titleOf } from "./pipeline";
+import { settingValue } from "./settings";
 
 /** In the file. */
 export const PIPELINE_KIND = "pipeline";
@@ -42,7 +43,7 @@ export function pipelineKind(p: Pipeline, file: string, folder: string, holds: r
   }
   return {
     kind: pipelineKindOf(file), title: p.name, group: "Pipelines", description: `A pipeline, from ${folder}. Double-click it to open it.`,
-    inputs, outputs, settings: { type: "object", properties: {} }, runner: "pipeline", holds: [...holds],
+    inputs, outputs, settings: { type: "object", properties: {} }, runner: "pipeline", works: true, holds: [...holds],
   };
 }
 
@@ -95,3 +96,91 @@ export function pipesOut(p: Pipeline, paths: Paths): Pipeline {
 
 /** Paths on Windows are the same file whatever their letters' case. */
 export const sameFile = (a: string, b: string): boolean => a.replace(/\\/g, "/").toLowerCase() === b.replace(/\\/g, "/").toLowerCase();
+
+// ---- running
+
+/** A take chosen for a block inside a pipeline block. It is the outer pipeline's, kept on its block under `inside`. */
+export interface Inside {
+  take: string;
+  key: string;
+}
+
+export function insideOf(b: Block): Record<string, Inside> {
+  const raw = b.inside && typeof b.inside === "object" ? Object.entries(b.inside as Record<string, Partial<Inside> | null>) : [];
+  return Object.fromEntries(raw.filter((e): e is [string, Inside] => typeof e[1]?.take === "string" && typeof e[1].key === "string"));
+}
+
+export interface Flat {
+  pipeline: Pipeline;
+  /** Each block inside a pipeline block: the block it is in on the canvas, and its id in there. */
+  owners: ReadonlyMap<string, { block: string; inner: string }>;
+  /** A port of the canvas's as the port of the block that has it. */
+  end(e: End): End;
+}
+
+/**
+ * The pipeline as it runs: each pipeline block replaced by the blocks in it, at any depth, their ids after its own
+ * (`b5-b2`), its wires going to the blocks whose loose ends they are. A block that cannot be used stays as it is
+ * and says why. `inside` gives a pipeline block's pipeline, as it is in memory.
+ */
+export function flatten(p: Pipeline, inside: (kind: string) => Pipeline | undefined): Flat {
+  const owners = new Map<string, { block: string; inner: string }>();
+  const parts = new Map<string, Flat>();
+  const blocks: Block[] = [];
+  const wires = [];
+  for (const b of p.blocks) {
+    const kind = b.kind.startsWith(PIPELINE_PREFIX) ? blockKind(b.kind) : undefined;
+    const held = kind && !kind.problem ? inside(b.kind) : undefined;
+    if (!held) {
+      blocks.push(b);
+      continue;
+    }
+    const part = flatten(held, inside);
+    parts.set(b.id, part);
+    const picked = insideOf(b);
+    const named = (id: string) => `${b.id}-${id}`;
+    for (const x of part.pipeline.blocks) {
+      const { take: _t, takeKey: _k, within, ...rest } = x;
+      const own = picked[x.id];
+      blocks.push({ ...rest, id: named(x.id), within: `${titleOf(b)}${typeof within === "string" ? `, ${within}` : ""}`, ...(own ? { take: own.take, takeKey: own.key } : {}) } as Block);
+      owners.set(named(x.id), { block: b.id, inner: x.id });
+    }
+    for (const w of part.pipeline.wires) wires.push({ from: { ...w.from, block: named(w.from.block) }, to: { ...w.to, block: named(w.to.block) } });
+  }
+  const end = (e: End): End => {
+    const part = parts.get(e.block);
+    const dot = e.port.indexOf(".");
+    if (!part || dot < 0) return e;
+    const to = part.end({ block: e.port.slice(0, dot), port: e.port.slice(dot + 1) });
+    return { block: `${e.block}-${to.block}`, port: to.port };
+  };
+  for (const w of p.wires) wires.push({ ...w, from: end(w.from), to: end(w.to) });
+  return { pipeline: { ...p, blocks, wires }, owners, end };
+}
+
+/** A pipeline whose files and folders are named in full, so that it can run inside one in another folder. */
+export function withFullPaths(p: Pipeline, paths: Paths): Pipeline {
+  return {
+    ...p,
+    blocks: p.blocks.map((b) => {
+      const schema = blockKind(b.kind)?.settings;
+      if (!schema) return b;
+      const files = Object.entries(schema.properties).filter(([, s]) => s.format === "file" || s.format === "folder").flatMap(([k]) => {
+        const v = settingValue(schema, b.settings, k);
+        return typeof v === "string" && v.trim() ? [[k, paths.full(v)]] : [];
+      });
+      return files.length ? { ...b, settings: { ...b.settings, ...Object.fromEntries(files) } } : b;
+    }),
+  };
+}
+
+/** Picks a take for a block inside a pipeline block; none: its newest goes on. */
+export function pickInside(p: Pipeline, id: string, inner: string, pick?: Inside): Pipeline {
+  const b = findBlock(p, id);
+  if (!b) throw new Error(`There is no block "${id}"`);
+  const { [inner]: _old, ...others } = insideOf(b);
+  const now = { ...others, ...(pick ? { [inner]: pick } : {}) };
+  const { inside: _i, ...rest } = b;
+  const next = { ...rest, ...(Object.keys(now).length ? { inside: now } : {}) } as Block;
+  return { ...p, blocks: p.blocks.map((x) => (x === b ? next : x)) };
+}

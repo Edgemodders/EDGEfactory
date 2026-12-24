@@ -1,0 +1,42 @@
+---
+title: The canvas
+---
+
+# The canvas
+
+A [pipeline](pipelines.html) opens as graph paper. Blocks stand on it, and wires carry what one makes into the next, from left to right.
+
+## Laying it out
+
+| To | Do |
+|---|---|
+| Add a block | Drag it from the **Blocks** drawer at the left edge, or double-click the paper and search |
+| Add a pipeline as one block | Drag it from the **Pipelines** drawer |
+| Wire two blocks | Drag from an output on the right of a block to an input on the left of another. The ports it fits light up. A wire that does not fit is refused, with the reason |
+| Take a wire out | Drag it off its input, or click it and press Delete |
+| Change a block's settings | The settings button in its title bar, or double-click the block |
+| Write in a **Text** block, or choose an **Image file**'s picture | Click in the block |
+| Choose several blocks | Shift+click, or Shift and drag a box |
+| Copy or remove them | Ctrl+D, Delete |
+| Move and zoom | Drag the paper; the wheel; **Fit** shows every block |
+| Undo, redo, save | Ctrl+Z, Ctrl+Y, Ctrl+S |
+
+## Running
+
+| To | Do |
+|---|---|
+| Run what is not done | **Run All**. Branches run side by side |
+| Run one block again, for another result | The ▶ in its title bar |
+| Go through a block's results | The arrows under its picture. The one shown goes on to the blocks after it |
+| Choose among results before going on | A **Pick** block: the run waits there for your click |
+| Stop | **Stop**, or the ■ on a block. What is already made is kept |
+
+A call to a paid service asks first, with how many calls and about what they cost. A change to a block's words or settings marks the blocks after it out of date; undoing the change makes them good again.
+
+## When something goes wrong
+
+The block with the error turns red, with the reason below it, and a message has **Show Block**. Put it right and press **Resume**, on the block or in the bar at the bottom: what is done does not run again. The ✕ on the block, or **Clear Errors**, takes the red away.
+
+## The order of reference pictures
+
+**Text to image** takes any number of pictures at **References**. Its settings list them as Image 1, Image 2 and so on, in the order they are sent, so the words can name them. Drag them to change the order.

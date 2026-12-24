@@ -12,7 +12,7 @@ Every test of EDGEfactory, with its steps for running again and each run's resul
 |---|---|
 | `npm run typecheck` | The extension's types |
 | `npm run build` | The bundle |
-| `npm test` | Unit tests in `test/` (53 at 0.8.0): the pipeline file, every check, the block catalogue, the changes, the canvas's sums; the runner (order, side by side, failures, Pick, Stop, the spend check, out of date), the results folder, Upscale, OpenAI's calls against a stand-in on this PC; the groups, a person's own blocks and their scripts, and the MCP server as an assistant's client talks to it |
+| `npm test` | Unit tests in `test/` (57 at 0.9.0): the pipeline file, every check, the block catalogue, the changes, the canvas's sums; the runner (order, side by side, failures, Pick, Stop, the spend check, out of date), the results folder, Upscale, OpenAI's calls against a stand-in on this PC; the groups, a person's own blocks and their scripts, and the MCP server as an assistant's client talks to it |
 | `npm run package`, then `npm run smoke` | Three parts of about a minute each (canvas, blocks, pipes), on this PC only: the packaged extension in a VS Code of its own with the REDnode HUD theme, laying out the owner's example with the mouse and the keyboard, then saving, closing and opening it again, and running a second pipeline against a stand-in for the image service; then groups, a block's properties, and a block made and changed over MCP (`tools/smoke/smoke.mjs`). Its blocks folder is its own, never this user's. Pictures in `.vscode-test/smoke/` |
 
 ## Hand tests
@@ -175,6 +175,27 @@ Every test of EDGEfactory, with its steps for running again and each run's resul
 |---|---|---|
 | 2026-12-24 | Claude, by script (`node tools/smoke/smoke.mjs pipes`) | Steps 1 to 5 and 7 passed, the wire's end checked on its port. Not run: 6 (a unit test checks that a block holding the pipeline it is in is marked as a problem) |
 
+### Running a pipeline block (EDGEfactory 0.9.0)
+
+**Cost:** about $0.20 of your OpenAI credit, by the published prices (steps 2 and 5, up to 4 pictures).
+
+**Before:** press F5 in the EDGEfactory repo (**Run EDGEfactory**). Make a pipeline `inner`: **Text** with a few words, **Text to image** set to 2 pictures per run, **Pick** and **Upscale**, wired in that order. Save it. Make another, `outer`, and drag `inner` onto it from the **Pipelines** drawer.
+
+| # | Do | Should see |
+|---|---|---|
+| 1 | In `outer`, press ▶ on the inner block | The cost question, naming "inner: Text to image", for 2 pictures. Press **Cancel**: nothing runs |
+| 2 | Press ▶ again and agree | A moving line on the block. Then both pictures show on it with **Pick: choose one**, and the bar says it waits for your pick |
+| 3 | Click one of the two | It gets a yellow frame, and the larger picture shows below it on the block |
+| 4 | Wire the block's **Upscale: Image** output into a new **Upscale** in `outer`, and press **Run All** | No question: only the new Upscale runs |
+| 5 | Open `inner`, change its words and save. Go back to `outer` | The block says it is out of date. **Run All** asks about the cost, then for a new choice, and goes on to the end |
+| 6 | Open `inner` | Its own blocks have not run: the results are kept with `outer` |
+| 7 | In `inner`, empty the **Text** and save. In `outer`, press **Run All** | The block is red and says which block inside is empty. The message names it too |
+| 8 | **Look:** is what the pipeline block shows enough to work with? | Yes or no |
+
+| Run | By | Result |
+|---|---|---|
+| 2026-12-24 | Claude, by script (`node tools/smoke/smoke.mjs pipes`), with a stand-in for OpenAI | Steps 2, 3 and 6 passed, 5 with the ▶ and Resume; also a refused prompt inside, and a picture wired into its References. Not run: a wire out of the block into another that runs (4; a unit test does it), an empty Text inside (7), a real call |
+
 The owner's observations while testing and using it:
 
 | # | Date | Observation | Answer |
@@ -189,3 +210,4 @@ The owner's observations while testing and using it:
 | 8 | 2026-12-24 | While testing 0.5.0: a red title bar on a selected block with an error; a pipeline opened again at the fit zoom; a book on the Blocks view for its wiki page (a reminder: the page does not exist yet); a Properties view for the block chosen in the Blocks view, without the page; the Pipelines view's book to that view's own page, the main docs from a book on the side bar's own header in EDGEkit, and a book on the canvas tab for the canvas's page | Built in 0.6.0: "Properties view, books and the fit view" above. The wiki has no EDGEfactory pages before a first release, so the books open the docs site until then (`src/docsPages.ts`) |
 | 9 | 2026-12-24 | Pipelines as blocks: drag a pipeline onto the canvas as one block with its loose inputs and outputs as ports, a double-click opens it, a Pipelines button and drawer on the canvas's toolbar, and New Group... on the Pipelines view, reflected in the drawer | Planned with the owner the same day: the block, the drawer and the groups first (0.8.0, "Pipelines as blocks" above), then running, with an inner Pick's choices shown on the block |
 | 10 | 2026-12-24 | A click in the Image file block should bring the file dialog at once, as a setting, in place of opening its settings first | Built in 0.8.1 for Image file, Model file and Project, on unless the block's properties turn it off: "Errors, progress and references", steps 11 and 12 |
+| 11 | 2026-12-24 | The Pipelines view's book needs a page of its own: it opened EDGEfactory's front page | Built in 0.9.0: a **Pipelines** page and one for the canvas, on the docs site until the wiki has them at the first release |

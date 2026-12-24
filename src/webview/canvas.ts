@@ -7,7 +7,7 @@ import { Block, End, GRID, Pipeline, Problem, View, Wire, checkPipeline, findBlo
 import { settingValue } from "../core/settings";
 import { Progress, isPick, makesTakes } from "../core/state";
 import { typeName, typeNames } from "../core/types";
-import { BlockView, Drawer, Groups, ToExtension, ToPage } from "../messages";
+import { BlockView, Drawer, Groups, TakeView, ToExtension, ToPage } from "../messages";
 import { button, cleanHtml, el, svg } from "./dom";
 import { BLOCK_WIDTH, Box, Point, between, fitView, portPoint, toPaper, touches, wirePath, zoomAt } from "./geometry";
 import { Panel } from "./panel";
@@ -83,7 +83,7 @@ const panel = new Panel({
     const r = runs[w.from.block];
     const kind = b && blockKind(b.kind);
     const given = kind?.shows ? String(settingValue(kind.settings, b!.settings, kind.shows) ?? "").split(/[\\/]/).pop() : "";
-    return { from: w.from, title: b ? titleOf(b) : w.from.block, about: given || b?.id || "", url: r?.takes.find((t) => t.id === r.take)?.url ?? r?.url };
+    return { from: w.from, title: b ? titleOf(b) : w.from.block, about: given || b?.id || "", url: r?.results?.find((x) => x.port === w.from.port)?.url ?? r?.takes.find((t) => t.id === r.take)?.url ?? r?.url };
   }),
   order: (to, from) => change([{ op: "order", to, from }]),
 });
@@ -353,19 +353,15 @@ function runResult(b: Block, kind: BlockKind): HTMLElement {
   if (!r) return el("div", "result dim", WORDS.idle);
   const box = el("div", "made");
   box.dataset.status = r.status;
+  if (r.results) {
+    pipeResult(box, b, r);
+    box.append(lineOf(r, r.status === "idle" ? r.missing : undefined));
+    return box;
+  }
   const at = r.takes.findIndex((t) => t.id === r.take);
   const choose = (take: string) => vscode.postMessage({ type: "choose", id: b.id, take });
   if (isPick(b.kind) && r.takes.length) {
-    // The newest first; older ones than these are chosen with the arrows on the block before.
-    const grid = el("div", "takes");
-    for (const t of [...r.takes].reverse().slice(0, 12)) {
-      const b2 = button("", `${t.about.join("\n")}\n\nClick to send this one on, double-click to open it`, () => choose(t.id), t.id === r.take ? "take on" : "take");
-      b2.dataset.take = t.id;
-      b2.setAttribute("aria-pressed", String(t.id === r.take));
-      b2.append(t.url ? picture(b.id, t.url, `Result ${t.id.slice(1)}`) : el("span", "said", t.text ?? t.id));
-      grid.append(b2);
-    }
-    box.append(grid);
+    box.append(takesOf(b, r, choose));
   } else {
     const url = at >= 0 ? r.takes[at].url : r.url;
     if (url) {
@@ -378,24 +374,65 @@ function runResult(b: Block, kind: BlockKind): HTMLElement {
       box.append(words);
     }
   }
-  const line = el("div", "line");
+  const line = lineOf(r, r.status === "idle" && isPick(b.kind) ? r.missing ?? "Nothing to choose from yet" : undefined);
   if (!isPick(b.kind) && r.takes.length > 1) {
     const go = (by: number, text: string, title: string) => {
       const x = button(text, title, () => choose(r.takes[at + by].id), "icon");
       x.disabled = !r.takes[at + by];
       return x;
     };
-    line.append(go(-1, "‹", "Previous Result"), el("span", "count", `${at + 1} of ${r.takes.length}`), go(1, "›", "Next Result"));
+    line.prepend(go(-1, "‹", "Previous Result"), el("span", "count", `${at + 1} of ${r.takes.length}`), go(1, "›", "Next Result"));
   }
-  const words = (r.status === "idle" && isPick(b.kind) ? r.missing ?? "Nothing to choose from yet" : WORDS[r.status]);
+  if (line.childNodes.length) box.append(line);
+  return box;
+}
+
+/** What a block is doing, in words, and for how long. */
+function lineOf(r: BlockView, instead?: string): HTMLElement {
+  const line = el("div", "line");
+  const words = instead ?? WORDS[r.status];
   if (words) line.append(el("span", "words", words));
   if (r.since) {
     const s = el("span", "since");
     s.dataset.since = String(r.since);
     line.append(s);
   }
-  if (line.childNodes.length) box.append(line);
-  return box;
+  return line;
+}
+
+/** What a Pick chooses among, the newest first; older ones than these are chosen with the arrows on the block before. */
+function takesOf(b: Block, r: { takes: TakeView[]; take?: string }, choose: (take: string) => void): HTMLElement {
+  const grid = el("div", "takes");
+  for (const t of [...r.takes].reverse().slice(0, 12)) {
+    const b2 = button("", `${t.about.join("\n")}\n\nClick to send this one on, double-click to open it`, () => choose(t.id), t.id === r.take ? "take on" : "take");
+    b2.dataset.take = t.id;
+    b2.setAttribute("aria-pressed", String(t.id === r.take));
+    b2.append(t.url ? picture(b.id, t.url, `Result ${t.id.slice(1)}`) : el("span", "said", t.text ?? t.id));
+    grid.append(b2);
+  }
+  return grid;
+}
+
+/** Inside a pipeline block: the Picks in it, to choose here, and what comes out of each of its ports. */
+function pipeResult(box: HTMLElement, b: Block, r: BlockView): void {
+  for (const p of r.picks ?? []) {
+    const grid = takesOf(b, p, (take) => vscode.postMessage({ type: "choose", id: b.id, inside: p.inner, take }));
+    for (const t of grid.children) (t as HTMLElement).dataset.inside = p.inner;
+    box.append(el("div", `inner${p.waits ? " waits" : ""}`, p.waits ? `${p.title}: choose one` : p.title), grid);
+  }
+  for (const x of r.results ?? []) {
+    if (r.results!.length > 1 || r.picks?.length) box.append(el("div", "inner", x.title));
+    if (x.url) {
+      const frame = el("div", "picture", picture(b.id, x.url, x.title));
+      frame.title = "Double-click to open it";
+      frame.dataset.out = x.port;
+      box.append(frame);
+    } else if (x.text) {
+      const words = el("div", "result words", x.text);
+      words.title = x.text;
+      box.append(words);
+    }
+  }
 }
 
 /** The seconds a running block has taken so far. */
@@ -412,7 +449,7 @@ function runBlocks(ids?: string[]): void {
 
 function drawRunning(): void {
   const errors = failedBlocks().length;
-  stopButton.hidden = !progress?.going;
+  stopButton.hidden = !progress?.going && !progress?.picking;
   resumeButton.hidden = !Object.values(runs).some((r) => r.halted && r.status !== "running" && r.status !== "waiting");
   errorButton.hidden = clearButton.hidden = !errors;
   errorButton.textContent = errors === 1 ? "1 error" : `${errors} errors`;
@@ -952,7 +989,10 @@ paper.addEventListener("dblclick", (e) => {
   const block = target.closest<HTMLElement>(".block") ?? undefined;
   const shown = target.closest<HTMLElement>(".picture, .take");
   clearTimeout(chooseTimer);
-  if (block && shown) return vscode.postMessage({ type: "picture", id: block.dataset.id!, ...(shown.dataset.take ? { take: shown.dataset.take } : {}) });
+  if (block && shown) {
+    const { take, inside, out } = shown.dataset;
+    return vscode.postMessage({ type: "picture", id: block.dataset.id!, ...(take ? { take } : {}), ...(inside ? { inside } : {}), ...(out ? { port: out } : {}) });
+  }
   if (target.closest("#search, button, .port, [data-wire], .edit, .choose")) return;
   const kind = block && findBlock(pipeline, block.dataset.id!)?.kind;
   if (kind?.startsWith(PIPELINE_PREFIX)) vscode.postMessage({ type: "openPipeline", kind });
