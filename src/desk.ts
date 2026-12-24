@@ -31,7 +31,7 @@ export function deskNameProblem(name: string): string | undefined {
   if (n.length > 80) return "Use 80 letters or fewer";
   if (/[<>:"/\\|?*\u0000-\u001f]/.test(n)) return 'A name cannot have < > : " / \\ | ? or *';
   if (/^\.|\.$/.test(n) || /^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i.test(n)) return `Windows does not take "${n}" as a file's name`;
-  if (fs.existsSync(deskFile(n))) return `There is a pipeline "${n}" on the Desk already`;
+  if (deskFiles().some((f) => path.basename(f).toLowerCase() === path.basename(deskFile(n)).toLowerCase())) return `There is a pipeline "${n}" on the Desk already`;
   return undefined;
 }
 
