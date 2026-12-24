@@ -84,6 +84,7 @@ Every test of EDGEfactory, with its steps for running again and each run's resul
 | Run | By | Result |
 |---|---|---|
 | 2026-12-24 | Claude, by script (`node tools/smoke/smoke.mjs blocks`) | Steps 1 to 5, 7 and 8 passed (Guide on the block made over MCP), with the server called by the script in place of an assistant. Not run: Connect Claude Code and a real assistant (6). In one run, beside the unit tests, VS Code's Collapse All did not answer two presses; three runs alone after it had no failure |
+| 2026-12-24 | The owner, in 0.3.0 to 0.7.0 | **Passed**, all 9 steps, with Claude Code making and changing the block. Steps 4, 5 and 8 were unclear as written: they say more now. **Guide** shows only once a block's page has words |
 
 ### Errors, progress and references (EDGEfactory 0.4.0)
 
