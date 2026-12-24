@@ -2,7 +2,7 @@
   "name": "edgefactory",
   "displayName": "EDGEfactory",
   "description": "An AI automation and pipeline builder for Cyberpunk 2077: turn a concept into a game-ready asset, step by step. In early development.",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "publisher": "edgemodders",
   "preview": true,
   "pricing": "Free",
@@ -100,6 +100,11 @@
         "title": "Expand All",
         "category": "EDGEfactory",
         "icon": "$(expand-all)"
+      },
+      {
+        "command": "edgefactory.collapseBlocks",
+        "title": "Collapse All",
+        "icon": "$(collapse-all)"
       },
       {
         "command": "edgefactory.blockProperties",
@@ -206,6 +211,11 @@
         },
         {
           "command": "edgefactory.expandBlocks",
+          "when": "view == edgefactory.blocks",
+          "group": "navigation@7"
+        },
+        {
+          "command": "edgefactory.collapseBlocks",
           "when": "view == edgefactory.blocks",
           "group": "navigation@8"
         },
@@ -368,6 +378,10 @@
         },
         {
           "command": "edgefactory.docs.editor",
+          "when": "false"
+        },
+        {
+          "command": "edgefactory.collapseBlocks",
           "when": "false"
         }
       ],

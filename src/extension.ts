@@ -18,7 +18,7 @@ export function activate(context: vscode.ExtensionContext): void {
   const pipelines = new PipelinesView(context);
   const canvas = new CanvasProvider(context, catalogue, (file) => void pipelines.remember(file));
   const rows = new BlocksView(catalogue);
-  const blocks = vscode.window.createTreeView<Row>("edgefactory.blocks", { treeDataProvider: rows, dragAndDropController: rows, showCollapseAll: true, canSelectMany: true });
+  const blocks = vscode.window.createTreeView<Row>("edgefactory.blocks", { treeDataProvider: rows, dragAndDropController: rows, canSelectMany: true });
   const properties = new PropertiesView(context, catalogue);
   const chosen = blocks.onDidChangeSelection((e) => properties.choose(e.selection.find((r): r is BlockKind => typeof r !== "string")));
   const tellProblems = () => {
@@ -52,6 +52,11 @@ export function activate(context: vscode.ExtensionContext): void {
     command("edgefactory.addBlock", (kind?: BlockKind) => kind && canvas.addBlock(kind.kind)),
     command("edgefactory.blockClicked", doubleClick((kind) => canvas.addBlock(kind.kind))),
     command("edgefactory.expandBlocks", () => expandAll(blocks, catalogue)),
+    // VS Code's own Collapse All always goes last on the view's title bar; this one lets the book be last.
+    command("edgefactory.collapseBlocks", async () => {
+      await vscode.commands.executeCommand("edgefactory.blocks.focus");
+      await vscode.commands.executeCommand("list.collapseAll");
+    }),
     command("edgefactory.newGroup", () => catalogue.newGroup()),
     command("edgefactory.showGroups", () => catalogue.showGroups()),
     command("edgefactory.renameGroup", (group?: Row) => typeof group === "string" && catalogue.rename(group)),
