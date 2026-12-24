@@ -263,7 +263,7 @@ try {
   await win.send('Input.insertText', { text: 'a worn military crate' });
   await key('s', 2);
   check(await until(async () => saved().blocks[0].settings.text === 'a worn military crate' && !(await dirty())), 'typed words and Ctrl+S at once: saved');
-  check(await ask(`${block('b1', '.result')}.innerText === 'a worn military crate'`), 'and shown in the block');
+  check(await ask(`${block('b1', '.result')}.value === 'a worn military crate'`), 'and shown in the block');
   await click(...Object.values(await at(block('b2', '.gear'))));
   await wait(300);
   check(/Text to image/.test(await ask(`${q('#panel h2')}.innerText`)), 'the gear opens another block\'s settings');
@@ -334,7 +334,7 @@ try {
   await key('s', 2);
   check(await until(async () => !(await dirty())), 'Ctrl+S saves');
   await shoot('canvas.png');
-  const shown = () => ask("JSON.stringify([d.getElementById('world').style.transform, [...d.querySelectorAll('.block')].map((b) => [b.dataset.id, b.style.left, b.style.top, b.querySelector('.result, .made').innerText]), [...d.querySelectorAll('.wire:not(.loose)')].map((w) => w.getAttribute('d'))])");
+  const shown = () => ask("JSON.stringify([d.getElementById('world').style.transform, [...d.querySelectorAll('.block')].map((b) => [b.dataset.id, b.style.left, b.style.top, (b.querySelector('.result, .made').value ?? b.querySelector('.result, .made').innerText)]), [...d.querySelectorAll('.wire:not(.loose)')].map((w) => w.getAttribute('d'))])");
   const first = await shown();
   const text1 = fs.readFileSync(file, 'utf8');
   check(!text1.includes('\r') && saved().blocks.length === 10 && saved().wires.length === 8, 'the file holds it, with LF line ends');
@@ -389,7 +389,7 @@ try {
   check(await until(async () => (await state('b4')) === 'done' && (await wide('b4')) === 256), 'a click picks one, and the run goes on by itself');
   await shoot('ran.png');
   const counted = () => ask(`${block('b2', '.count')}?.innerText`);
-  await pressIn(block('b2', 'button[title="The result before this one"]'));
+  await pressIn(block('b2', 'button[title="Previous Result"]'));
   check(await until(async () => (await counted()) === '1 of 2'), 'the arrow goes to the result before');
   await key('z', 2);
   check(await until(async () => (await counted()) === '2 of 2'), 'and Ctrl+Z takes that back');
@@ -409,7 +409,7 @@ try {
   service.refuse = 'rejected by the safety system';
   await pressIn(block('b2', '.go'));
   await goes('Make 2 Pictures');
-  check(await until(async () => (await state('b2')) === 'failed' && /will not draw that/.test(await ask(`${block('b2', '.words')}.innerText`))), 'a refusal is told in the block');
+  check(await until(async () => (await state('b2')) === 'failed' && /will not draw that/.test(await ask(`${block('b2', '.why')}?.innerText`))), 'a refusal is told under the block');
   await key('s', 2);
   await until(async () => !(await dirty()));
   await key('w', 2);
@@ -541,6 +541,70 @@ try {
   await double(...Object.values(await at(block('b2', '.title'))));
   await pressIn("[...d.querySelectorAll('#panel button')].find((b) => b.innerText === 'Guide')");
   check(await openPage('preview') && await until(() => ask(`/Gives a name/.test(${q('#preview')}.innerText)`)), 'Guide in its settings opens its page');
+  await key('w', 2);
+  await key('w', 2);
+  await until(() => win.run("!document.querySelector('.tab')"));
+
+  // A run with nothing written in Text: the error is on the block, a toast goes to it, and the run goes on from it.
+  for (const n of [1, 2]) fs.writeFileSync(path.join(work, `ref${n}.png`), picture(64, n));
+  fs.writeFileSync(path.join(work, 'err.factory.json'), JSON.stringify({
+    format: 1, name: 'err',
+    blocks: [['b1', 'text', 0, 0, {}], ['b2', 'text-to-image', 320, 0, {}], ['b3', 'upscale', 640, 0, {}], ['b4', 'image-file', 0, 240, { file: 'ref1.png' }], ['b5', 'image-file', 0, 560, { file: 'ref2.png' }]].map(([id, kind, x, y, settings]) => ({ id, kind, x, y, settings })),
+    wires: [['b1.text', 'b2.prompt'], ['b2.image', 'b3.image'], ['b4.image', 'b2.references'], ['b5.image', 'b2.references']].map(([a, b]) => ({ from: ends(a), to: ends(b) })),
+  }));
+  await press(`[...document.querySelectorAll('.sidebar .monaco-list-row')].find((e) => e.querySelector('.label-name')?.innerText === 'err')`);
+  await openPage();
+  await until(async () => (await count('.block')) === 5);
+  const toast = "document.querySelector('.notifications-toasts')";
+  await pressIn(inBar('Run All'));
+  check(await until(async () => (await state('b2')) === 'idle' && /It is empty/.test(await ask(`${block('b1', '.why')}?.innerText ?? ''`)) && (await count('.block.failed')) === 1), 'Run All with an empty Text: the Text block says so in red, and no other');
+  check(await until(() => win.run(`/Text: It is empty/.test(${toast}?.innerText ?? '')`)), 'a toast says it too');
+  check(await ask(`!${inBar('1 error')}.hidden && !${inBar('Clear Errors')}.hidden && !${inBar('Resume')}.hidden && /0 of 2 done/.test(${q('#bar')}.innerText)`), 'the bar has the error, Clear Errors, Resume and how far the run is');
+  await shoot('error.png');
+  await drag(await at(q('#paper'), 0.7, 0.8), await at(q('#paper'), 0.95, 0.1));
+  await drop(await at(q('#paper'), 0.95, 0.1));
+  const placed = () => ask(`(() => { const r = ${block('b1')}.getBoundingClientRect(); return Math.abs(r.x + r.width / 2 - 104 - d.defaultView.innerWidth / 2) < 20; })()`);
+  await press(`[...${toast}.querySelectorAll('.monaco-button')].find((b) => b.innerText === 'Show Block')`);
+  check(await until(async () => (await placed()) && (await ask(`${block('b1')}.classList.contains('selected')`))), 'Show Block goes to it');
+  await pressIn(block('b1', '.edit'));
+  await win.send('Input.insertText', { text: 'put the second image on the first' });
+  check(await until(async () => (await count('.block.failed')) === 0 && (await ask(`d.activeElement === ${block('b1', '.edit')} && ${inBar('Clear Errors')}.hidden && !!${block('b1', '.resume')}`))), 'words typed in the block itself take the error away, the caret stays, and the block can resume');
+  await shoot('fixed.png');
+
+  // The references, in the order they are sent.
+  await pressIn(inBar('Fit'));
+  await wait(300);
+  await click(...Object.values(await at(block('b2', '.gear'))));
+  const listed = () => ask("[...d.querySelectorAll('.sources li')].map((r) => r.querySelector('.number').innerText + ' ' + r.querySelector('small').innerText).join(', ')");
+  check(await until(async () => (await listed()) === 'Image 1 ref1.png, Image 2 ref2.png'), 'the settings of Text to image number its references');
+  await wait(300);
+  const second = await at(q('.sources li:nth-child(2)'));
+  const above = await at(q('.sources li:nth-child(1)'), 0.5, 0.1);
+  await drag(second, above);
+  await shoot('order.png');
+  await drop(above);
+  check(await until(async () => (await listed()) === 'Image 1 ref2.png, Image 2 ref1.png'), 'and one dragged up is sent first');
+  await key('z', 2);
+  check(await until(async () => (await listed()) === 'Image 1 ref1.png, Image 2 ref2.png'), 'Ctrl+Z takes that back');
+  await key('Escape');
+
+  service.wait = 1500;
+  await pressIn(block('b1', '.resume'));
+  await goes('Make It');
+  check(await until(async () => (await count('.working')) === 1 && (await ask(`!${q('#progress')}.hidden && ${q('#progress')}.classList.contains('going') && /Running: 0 of 2 done, 0%/.test(${q('#bar')}.innerText)`)), 40, 50), 'Resume on the block goes on; the block and the canvas show they work');
+  await shoot('working.png');
+  check(await until(async () => (await state('b3')) === 'done' && (await ask(`${q('#progress')}.hidden && ${inBar('Resume')}.hidden`))), 'to the end, and then the bar is quiet');
+  const sent = service.calls.at(-1).body;
+  check(/reference-1\.png[^]*reference-2\.png/.test(sent), 'the references went along');
+  service.wait = 50;
+  service.refuse = 'rejected by the safety system';
+  await pressIn(block('b2', '.go'));
+  await goes('Make It');
+  check(await until(() => win.run(`/Text to image: OpenAI will not draw that/.test(${toast}?.innerText ?? '')`)) && (await count('.block.failed')) === 1, 'a refusal while running is a toast and a red block too');
+  await shoot('refusal.png');
+  await pressIn(block('b2', '.clear'));
+  check(await until(async () => (await count('.block.failed')) === 0 && (await ask(`${inBar('Clear Errors')}.hidden && ${inBar('Resume')}.hidden`))) && (await state('b2')) === 'done', 'its ✕ takes the error away; its older result holds');
+  service.refuse = '';
   }
   // The page of VS Code's own webview logs some of its own; only what names our script counts.
   check(!errors.length, `no errors on the page${errors.length ? `: ${errors.join(' | ')}` : ''}`);

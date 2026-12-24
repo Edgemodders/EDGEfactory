@@ -39,6 +39,7 @@ function bench(ops: Op[], workers: Record<string, Partial<Worker>> = {}) {
   };
   const ran: string[] = [];
   const asked: number[] = [];
+  const told: string[] = [];
   const box = { yes: true, key: "k" as string | undefined, atOnce: 2, allow: true };
   const stand = (kind: string): Worker => ({
     async run(w) {
@@ -60,10 +61,11 @@ function bench(ops: Op[], workers: Record<string, Partial<Worker>> = {}) {
     },
     key: async () => box.key,
     newest: async (id) => change({ op: "take", id }),
+    failed: (errors) => told.push(...errors.map((e) => `${e.block} ${e.title}: ${e.why}`)),
     changed: () => {}, atOnce: () => box.atOnce,
   });
   const status = (id: string) => runner.see().get(id)!.status;
-  return { dir, store, runner, ran, asked, box, change, status, world, get p() { return p; } };
+  return { dir, store, runner, ran, asked, told, box, change, status, world, get p() { return p; } };
 }
 
 const chain = [add("b1", "text", { text: "a crate" }), add("b2", "text-to-image"), add("b3", "upscale"), wire("b1", "text", "b2", "prompt"), wire("b2", "image", "b3", "image")];
@@ -148,6 +150,81 @@ test("a failure stops only its branch, and says why", async () => {
   assert.equal(t.status("b3"), "idle");
 });
 
+test("a run stopped by an error goes on once it is put right, from the block or the whole, and says how far it is", async () => {
+  let bad = true;
+  const t = bench([...chain, add("b4", "text-to-image"), wire("b1", "text", "b4", "prompt")], { upscale: { run: async (w) => {
+    if (bad) throw new Error("disk full");
+    await w.keep({ outputs: { image: { type: "image", bytes: png(), ending: "png" } } });
+  } } });
+  const far = () => {
+    const p = t.runner.progress(t.runner.see());
+    return p && [p.done, p.total, p.going];
+  };
+  const halted = () => [...t.runner.see()].filter(([, s]) => s.halted).map(([id]) => id);
+  t.change({ op: "set", id: "b1", key: "text", value: "" });
+  await t.runner.start("all");
+  assert.deepEqual([t.told, halted(), far()], [["b1 Text: It is empty. Write some text in it"], ["b1", "b2", "b3", "b4"], [0, 3, false]]);
+  // Words in it take the error away by themselves, and the run can go on from there.
+  t.change({ op: "set", id: "b1", key: "text", value: "a crate" });
+  assert.deepEqual([t.runner.see().get("b1")!.failure, halted().length], [undefined, 4]);
+  await t.runner.resume("b1");
+  assert.deepEqual(far(), [0, 3, true]);
+  await until(() => t.status("b3") === "failed" && t.status("b4") === "done" && !t.runner.busy);
+  assert.deepEqual([halted(), far(), t.told.at(-1)], [["b3"], [2, 3, false], "b3 Upscale: disk full"]);
+  bad = false;
+  const made = t.ran.length;
+  t.runner.clear();
+  assert.deepEqual([t.status("b3"), halted()], ["idle", ["b3"]]);
+  await t.runner.resume();
+  await until(() => t.status("b3") === "done" && !t.runner.busy);
+  assert.deepEqual([t.ran.length, far(), halted()], [made, undefined, []]); // what was done did not run again
+  assert.equal(await t.runner.start("all"), false);
+});
+
+test("a block done before that fails when run again: Resume tries it again, and clearing it goes back to its older result", async () => {
+  let bad = false;
+  const t = bench(chain, { upscale: { run: async (w) => {
+    if (bad) throw new Error("disk full");
+    await w.keep({ outputs: { image: { type: "image", bytes: png(), ending: "png" } } });
+  } } });
+  const fails = async (go: Promise<boolean>) => {
+    await go;
+    await until(() => t.status("b3") === "failed" && !t.runner.busy);
+  };
+  await t.runner.start("all");
+  await until(() => t.status("b3") === "done" && !t.runner.busy);
+  bad = true;
+  await fails(t.runner.start(["b3"]));
+  t.runner.clear("b3");
+  assert.deepEqual([t.status("b3"), t.runner.see().get("b3")!.halted, await t.runner.resume()], ["done", undefined, false]);
+  await fails(t.runner.start(["b3"]));
+  bad = false;
+  assert.equal(await t.runner.resume(), true);
+  await until(() => t.status("b3") === "done" && !t.runner.busy);
+  assert.equal(t.runner.see().get("b3")!.takes.length, 2);
+});
+
+test("the wires into a list input can be put in another order, and that is the order they are sent in", async () => {
+  const sent: string[][] = [];
+  const t = bench([...chain.slice(0, 2), chain[3], ...["b5", "b6", "b7"].flatMap((id) => [add(id, "image-file", { file: `${id}.png` }), wire(id, "image", "b2", "references")])], { "text-to-image": { run: async (w) => {
+    sent.push(w.inputs.references.map((v) => path.basename(v.file!, ".png")));
+    await w.keep({ outputs: { image: { type: "image", bytes: png(), ending: "png" } } });
+  } } });
+  for (const id of ["b5", "b6", "b7"]) fs.writeFileSync(path.join(t.dir, `${id}.png`), png());
+  await t.runner.start("all");
+  await until(() => t.status("b2") === "done");
+  const from = ["b7", "b5", "b6"].map((block) => ({ block, port: "image" }));
+  const to = { block: "b2", port: "references" };
+  t.change({ op: "order", to, from });
+  assert.equal(t.status("b2"), "stale");
+  assert.deepEqual(parsePipeline(serializePipeline(t.p), "t").pipeline, t.p);
+  await t.runner.start("all");
+  await until(() => t.status("b2") === "done");
+  assert.deepEqual(sent, [["b5", "b6", "b7"], ["b7", "b5", "b6"]]);
+  assert.throws(() => t.change({ op: "order", to, from: from.slice(1) }), /changed meanwhile/);
+  assert.throws(() => t.change({ op: "order", to, from: [from[0], from[0], from[1]] }), /changed meanwhile/);
+});
+
 test("branches run side by side, no more than allowed at once", async () => {
   let now = 0;
   let most = 0;
@@ -194,8 +271,16 @@ test("Stop ends what runs and drops what waits; a result that still comes is kep
 
 test("what cannot run is said: a missing wire, no words, a kind that comes later", async () => {
   const t = bench([add("b1", "text"), add("b2", "text-to-image"), wire("b1", "text", "b2", "prompt"), add("b3", "upscale"), add("b4", "image-to-views")]);
-  await assert.rejects(t.runner.start("all"), (e: Error) => /Text: Nothing is written yet/.test(e.message) && /Upscale: .*needs a wire/.test(e.message));
+  await t.runner.start("all");
   assert.equal(t.runner.busy, false);
+  // Each error is on the block it comes from, once: the Text, not the block after it.
+  assert.deepEqual([t.status("b1"), t.status("b2"), t.status("b3"), t.status("b4")], ["failed", "idle", "failed", "failed"]);
+  assert.equal(t.told.length, 3);
+  assert.match(t.told.join("\n"), /b1 Text: It is empty[^]*b3 Upscale: .*needs a wire/);
+  t.runner.clear("b3");
+  assert.deepEqual([t.status("b3"), t.status("b1")], ["idle", "failed"]);
+  t.runner.clear();
+  assert.ok([...t.runner.see().values()].every((s) => !s.failure));
 });
 
 test("the results folder: read again, never written over, and no way out of it", async () => {

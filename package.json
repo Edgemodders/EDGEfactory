@@ -2,7 +2,7 @@
   "name": "edgefactory",
   "displayName": "EDGEfactory",
   "description": "An AI automation and pipeline builder for Cyberpunk 2077: turn a concept into a game-ready asset, step by step. In early development.",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "publisher": "edgemodders",
   "preview": true,
   "pricing": "Free",
@@ -225,6 +225,11 @@
           "command": "edgefactory.deleteBlock",
           "when": "view == edgefactory.blocks && viewItem == 'block own'",
           "group": "9_delete"
+        },
+        {
+          "command": "edgefactory.newGroup",
+          "when": "view == edgefactory.blocks",
+          "group": "0_new"
         },
         {
           "command": "edgefactory.hideGroup",

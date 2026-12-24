@@ -5,7 +5,7 @@
 import { blockKind } from "../core/blocks";
 import { Pipeline, findBlock, titleOf } from "../core/pipeline";
 import { settingValue } from "../core/settings";
-import { BlockState, Status, Value, World, evaluate, isPick, makesTakes } from "../core/state";
+import { BlockState, Progress, Status, Value, World, evaluate, isInput, isPick, makesTakes } from "../core/state";
 import { Made, Store } from "./store";
 
 export interface Work {
@@ -35,6 +35,13 @@ export interface Worker {
   run(work: Work): Promise<void>;
 }
 
+/** Why a block stopped a run, or could not begin one. */
+export interface Trouble {
+  block: string;
+  title: string;
+  why: string;
+}
+
 export interface Host {
   pipeline(): Pipeline;
   world: World;
@@ -49,6 +56,8 @@ export interface Host {
   key(service: string): Promise<string | undefined>;
   /** The newest result goes on again, instead of one picked before this run. */
   newest(block: string): Promise<void>;
+  /** Tells the person of errors, once each. */
+  failed(errors: Trouble[]): void;
   changed(): void;
   /** How many calls to one service, and how many blocks on this PC, go at once. */
   atOnce(): number;
@@ -60,12 +69,21 @@ export interface Seen extends BlockState {
   failure?: string;
   /** When it started, for one that runs. */
   since?: number;
+  /** A run stopped before it: Resume goes on with it. */
+  halted?: boolean;
 }
+
+/** A failure is over when what the block is given or lacks changes. */
+const markOf = (s: BlockState): string => `${s.key}|${s.missing ?? ""}`;
 
 export class Runner {
   private readonly plan = new Set<string>();
   private readonly running = new Map<string, { since: number; stop: AbortController; service: string }>();
-  private readonly failed = new Map<string, { key: string; why: string }>();
+  private readonly failed = new Map<string, { mark: string; why: string }>();
+  /** What a run left undone, with the blocks that stopped it. */
+  private readonly halted = new Set<string>();
+  /** The blocks the run is over, for how far it is. */
+  private readonly scope = new Set<string>();
   private readonly agreed = new Map<string, Estimate>();
   private readonly keys = new Map<string, string>();
   private asking = false;
@@ -84,51 +102,88 @@ export class Runner {
     for (const [id, s] of evaluate(p, this.host.world)) {
       const kind = findBlock(p, id)!.kind;
       const run = this.running.get(id);
-      const failure = this.failed.get(id);
-      const failedNow = failure && failure.key === s.key;
+      const failedNow = this.failsNow(id, s);
       const status: Status = run ? "running"
         : this.plan.has(id) && !isPick(kind) ? "waiting"
           : failedNow ? "failed"
             : s.fresh ? "done"
               : isPick(kind) && !s.missing && s.picksFrom && s.takes.length ? "pick"
                 : s.take ? "stale" : "idle";
-      out.set(id, { ...s, status, ...(failedNow && !run ? { failure: failure.why } : {}), ...(run ? { since: run.since } : {}) });
+      out.set(id, { ...s, status, ...(status === "failed" ? { failure: this.failed.get(id)!.why } : {}), ...(run ? { since: run.since } : {}) });
     }
+    const left = [...this.halted].filter((id) => ["idle", "stale", "failed", "pick"].includes(out.get(id)?.status ?? "") || (out.has(id) && isInput(findBlock(p, id)!.kind)));
+    // A block of words put right is one to go on from only while something after it waits.
+    if (left.some((id) => !isInput(findBlock(p, id)!.kind))) for (const id of left) out.get(id)!.halted = true;
     return out;
   }
 
+  private failsNow(id: string, s: BlockState): boolean {
+    return this.failed.get(id)?.mark === markOf(s);
+  }
+
+  progress(seen: ReadonlyMap<string, Seen>): Progress | undefined {
+    const all = [...this.scope].flatMap((id) => seen.get(id) ?? []);
+    const going = this.busy;
+    const picking = !going && this.plan.size > 0;
+    if (!all.length || !(going || picking || [...seen.values()].some((s) => s.failure || s.halted))) return undefined;
+    return { done: all.filter((s) => s.status === "done").length, total: all.length, going, picking };
+  }
+
+  /** Takes errors away: one block's, or all. One with an older result that still holds is done again. */
+  clear(id?: string): void {
+    if (id === undefined) this.failed.clear();
+    else this.failed.delete(id);
+    const seen = this.see();
+    for (const h of [...this.halted]) if (seen.get(h)?.status === "done" && makesTakes(findBlock(this.host.pipeline(), h)!.kind)) this.halted.delete(h);
+    this.host.changed();
+  }
+
+  /** Goes on with what a run left undone: all of it, or the part from one block on. What is done stays. */
+  async resume(from?: string): Promise<boolean> {
+    const p = this.host.pipeline();
+    const reached = new Set(from === undefined ? p.blocks.map((b) => b.id) : [from]);
+    // A set grows while it is gone through.
+    for (const id of reached) for (const w of p.wires) if (w.from.block === id) reached.add(w.to.block);
+    const ids = p.blocks.filter((b) => this.halted.has(b.id) && reached.has(b.id) && makesTakes(b.kind)).map((b) => b.id);
+    return ids.length ? this.start(ids, false) : false;
+  }
+
   /**
-   * Runs the blocks named again, with what they need before them, or every block that is not done. Answers what
-   * was left out and why, in words; throws when nothing can run.
+   * Runs the blocks named, with what they need before them, or every block that is not done. A block that keeps
+   * others from running gets the error; the rest runs. `again` runs the ones named even when they are done. False
+   * when there was nothing to do.
    */
-  async start(what: readonly string[] | "all"): Promise<string[]> {
-    if (this.asking) return [];
+  async start(what: readonly string[] | "all", again = true): Promise<boolean> {
+    if (this.asking) return true;
     const p = this.host.pipeline();
     const states = evaluate(p, this.host.world);
     const next = new Set<string>();
-    const why = new Map<string, string | undefined>();
+    const why = new Map<string, Trouble | undefined>();
+    const trouble = (id: string, text: string): Trouble => ({ block: id, title: titleOf(findBlock(p, id)!), why: text });
 
-    /** Puts a block and what it needs into the plan; answers why it cannot be. */
-    const need = (id: string): string | undefined => {
+    /** Puts a block and what it needs into the plan; answers what keeps it out. */
+    const need = (id: string): Trouble | undefined => {
       if (why.has(id)) return why.get(id);
       const b = findBlock(p, id)!;
       const s = states.get(id)!;
       why.set(id, undefined);
-      const no = ((): string | undefined => {
-        if (s.missing) return s.missing;
+      const no = ((): Trouble | undefined => {
+        if (s.missing) return trouble(s.cause!, states.get(s.cause!)!.missing!);
         if (!isPick(b.kind) && !makesTakes(b.kind)) return undefined;
-        if (s.fresh && (what === "all" || !what.includes(id))) return undefined;
+        // One run again that failed keeps its older result: named, it runs once more; for a block after it, that result does.
+        const named = what === "all" || what.includes(id);
+        if (s.fresh && !(named && (this.failsNow(id, s) || (again && what !== "all")))) return undefined;
         if (this.running.has(id) || this.plan.has(id)) return undefined;
         const kind = blockKind(b.kind)!;
         if (!isPick(b.kind)) {
           const worker = this.host.worker(b.kind);
-          if (!worker) return "This block does not run in this version yet";
+          if (!worker) return trouble(id, "This block does not run in this version yet");
           const refused = worker.refuses?.(this.settings(p, id));
-          if (refused) return refused;
+          if (refused) return trouble(id, refused);
         }
         for (const w of p.wires.filter((x) => x.to.block === id && kind.inputs.some((i) => i.id === x.to.port))) {
           const before = need(w.from.block);
-          if (before) return `${titleOf(findBlock(p, w.from.block)!)}: ${before}`;
+          if (before) return before;
         }
         next.add(id);
         return undefined;
@@ -137,16 +192,17 @@ export class Runner {
       return no;
     };
 
-    const left: string[] = [];
+    const left = new Map<string, Trouble>();
     for (const b of p.blocks) {
       if (!makesTakes(b.kind) || (what !== "all" && !what.includes(b.id))) continue;
       const no = need(b.id);
-      if (no) left.push(`${titleOf(b)}: ${no}`);
+      if (no) left.set(b.id, no);
     }
-    if (![...next].some((id) => makesTakes(findBlock(p, id)!.kind))) {
-      if (left.length) throw new Error(left.join("\n"));
-      return [];
-    }
+    if (again && !this.plan.size && !this.running.size) this.scope.clear();
+    for (const id of what === "all" ? p.blocks.filter((b) => makesTakes(b.kind) || isPick(b.kind)).map((b) => b.id) : [...next, ...left.keys()]) this.scope.add(id);
+    for (const [id, x] of left) this.halted.add(id).add(x.block);
+    this.fail([...left.values()], states);
+    if (![...next].some((id) => makesTakes(findBlock(p, id)!.kind))) return left.size > 0 || this.busy;
 
     // What it may cost, agreed before anything runs.
     const costs = [...next].flatMap((id) => {
@@ -156,29 +212,45 @@ export class Runner {
     });
     this.asking = true;
     try {
-      if (!(await this.host.allow([...new Set([...next].map((id) => findBlock(p, id)!.kind))]))) return [];
-      if (costs.length && !(await this.host.agree(costs))) return [];
+      if (!(await this.host.allow([...new Set([...next].map((id) => findBlock(p, id)!.kind))]))) return true;
+      if (costs.length && !(await this.host.agree(costs))) return true;
       for (const service of new Set(costs.map((c) => c.estimate.service))) {
         const key = await this.host.key(service);
-        if (!key) return [];
+        if (!key) return true;
         this.keys.set(service, key);
       }
     } finally {
       this.asking = false;
     }
     for (const c of costs) this.agreed.set(c.id, c.estimate);
+    for (const id of this.halted) if (states.has(id) && isInput(findBlock(p, id)!.kind) && !states.get(id)!.missing) this.halted.delete(id);
     for (const id of next) {
       this.failed.delete(id);
+      this.halted.delete(id);
       this.plan.add(id);
     }
     this.pump();
-    return left;
+    return true;
+  }
+
+  /** Puts errors on their blocks and tells of them; the same block's twice is one. */
+  private fail(errors: Trouble[], states: ReadonlyMap<string, BlockState>): void {
+    const each = [...new Map(errors.map((e) => [e.block, e])).values()].filter((e) => states.has(e.block));
+    if (!each.length) return;
+    for (const e of each) {
+      this.halted.add(e.block);
+      this.failed.set(e.block, { mark: markOf(states.get(e.block)!), why: e.why });
+    }
+    this.host.changed();
+    this.host.failed(each);
   }
 
   /** Stops one block, or all of it. Results already here stay. */
   stop(id?: string): void {
-    if (id === undefined) this.plan.clear();
-    else this.plan.delete(id);
+    if (id === undefined) {
+      this.plan.clear();
+      this.halted.clear();
+    } else this.plan.delete(id);
     for (const [r, x] of this.running) if (id === undefined || r === id) x.stop.abort();
     this.pump();
   }
@@ -207,6 +279,7 @@ export class Runner {
   private pump(): void {
     if (this.pumping) return;
     this.pumping = true;
+    const errors: Trouble[] = [];
     try {
       let again = true;
       while (again) {
@@ -217,18 +290,28 @@ export class Runner {
           const b = findBlock(p, id);
           const s = states.get(id);
           const before = p.wires.filter((w) => w.to.block === id).map((w) => w.from.block);
+          // Its run ends short of it, so Resume can go on with it.
           const drop = () => {
             this.plan.delete(id);
+            this.halted.add(id);
             again = true;
           };
-          if (!b || !s || s.missing) {
+          if (!b || !s) {
+            this.plan.delete(id);
+            continue;
+          }
+          if (s.missing) {
             drop();
+            errors.push({ block: s.cause!, title: titleOf(findBlock(p, s.cause!)!), why: states.get(s.cause!)!.missing! });
             continue;
           }
           if (before.some((x) => this.plan.has(x) || this.running.has(x))) continue;
           if (isPick(b.kind)) {
             // It stays until something is picked, unless what it chooses among never came.
-            if (s.fresh || !s.inputsFresh || !s.takes.length) drop();
+            if (s.fresh) {
+              this.plan.delete(id);
+              again = true;
+            } else if (!s.inputsFresh || !s.takes.length) drop();
             continue;
           }
           if (!s.inputsFresh) {
@@ -245,7 +328,8 @@ export class Runner {
     } finally {
       this.pumping = false;
     }
-    this.host.changed();
+    if (errors.length) this.fail(errors, evaluate(this.host.pipeline(), this.host.world));
+    else this.host.changed();
   }
 
   private begin(p: Pipeline, id: string, s: BlockState, service: string): void {
@@ -289,7 +373,7 @@ export class Runner {
       () => this.running.delete(id),
       (err: Error) => {
         this.running.delete(id);
-        if (!stop.signal.aborted) this.failed.set(id, { key: s.key, why: err.message || String(err) });
+        if (!stop.signal.aborted) this.fail([{ block: id, title: titleOf(b), why: err.message || String(err) }], new Map([[id, s]]));
       },
     ).then(() => this.pump());
   }

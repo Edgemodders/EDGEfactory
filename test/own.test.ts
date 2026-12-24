@@ -83,6 +83,9 @@ test("own blocks and what is changed about EDGEfactory's are kept in files", () 
   assert.deepEqual([blockKind("text")!.title, blockKind("text")!.guide], ["Words", true]);
   files.setAbout("text", kind("text"));
   assert.ok(!fs.existsSync(path.join(files.folder, "text", "block.json")));
+  files.setAbout("text", { ...kind("text"), inline: false });
+  files.load();
+  assert.deepEqual([blockKind("text")!.inline, blockKind("note")!.inline], [false, true]);
 
   fs.writeFileSync(path.join(files.folder, k, "block.json"), "{");
   files.load();

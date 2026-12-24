@@ -105,7 +105,14 @@ class CanvasSession implements Canvas {
 
   showState(): void {
     const { webview } = this.panel;
-    this.post({ type: "state", busy: this.run.runner.busy, blocks: this.run.views((file) => webview.asWebviewUri(vscode.Uri.file(file)).toString()) });
+    this.post({ type: "state", ...this.run.views((file) => webview.asWebviewUri(vscode.Uri.file(file)).toString()) });
+  }
+
+  /** Brings the canvas to the front, at a block. A page whose tab was hidden is made again first, and asks (ready). */
+  reveal(id: string): void {
+    if (this.panel.visible) this.post({ type: "reveal", id });
+    else this.run.toReveal = id;
+    this.panel.reveal();
   }
 
   post(m: ToPage): void {
@@ -133,6 +140,9 @@ class CanvasSession implements Canvas {
           this.showBlocks();
           this.load(this.context.workspaceState.get<Record<string, View>>(VIEWS_KEY, {})[this.document.uri.toString()]);
           this.showState();
+          const id = this.run.toReveal;
+          this.run.toReveal = undefined;
+          if (id) this.post({ type: "reveal", id });
         });
         return;
       case "ops":
@@ -161,7 +171,15 @@ class CanvasSession implements Canvas {
         return;
       case "run":
         // After the changes sent before it; the question it may ask holds up nothing.
-        this.queue(() => void this.start(m.ids));
+        this.queue(() => void this.run.runner.start(m.ids ?? "all").then((some) => {
+          if (!some) this.post({ type: "refused", text: "Every block is done. Press ▶ on a block to run it again." });
+        }));
+        return;
+      case "resume":
+        this.queue(() => void this.run.runner.resume(m.id));
+        return;
+      case "clear":
+        this.run.runner.clear(m.id);
         return;
       case "stop":
         this.run.runner.stop(m.id);
@@ -180,15 +198,6 @@ class CanvasSession implements Canvas {
       case "browse":
         void this.browse(m.id, m.key);
         return;
-    }
-  }
-
-  private async start(ids: string[] | undefined): Promise<void> {
-    try {
-      const left = await this.run.runner.start(ids ?? "all");
-      if (left.length) this.post({ type: "refused", text: `Not run:\n${left.join("\n")}` });
-    } catch (err) {
-      this.post({ type: "refused", text: (err as Error).message });
     }
   }
 

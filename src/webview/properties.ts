@@ -19,6 +19,13 @@ const group = el("select");
 const description = el("textarea");
 description.rows = 3;
 description.maxLength = 400;
+const inline = el("input");
+inline.type = "checkbox";
+inline.id = "inline";
+const inlineLabel = el("label", "", "Type in the block on the canvas");
+inlineLabel.htmlFor = inline.id;
+const inlineRow = el("div", "check", inline, inlineLabel);
+inlineRow.hidden = true;
 const text = el("textarea");
 text.id = "text";
 text.setAttribute("aria-label", "The page, in markdown");
@@ -31,9 +38,10 @@ const reset = button("Use EDGEfactory's Words", "Put back the name and descripti
 
 const about = () => {
   state.textContent = "";
-  vscode.postMessage({ type: "about", title: title.value, description: description.value });
+  vscode.postMessage({ type: "about", title: title.value, description: description.value, ...(inlineRow.hidden ? {} : { inline: inline.checked }) });
 };
 title.addEventListener("input", about);
+inline.addEventListener("change", about);
 description.addEventListener("input", about);
 group.addEventListener("change", () => vscode.postMessage({ type: "group", group: group.value }));
 text.addEventListener("input", () => {
@@ -108,6 +116,8 @@ window.addEventListener("message", (e: MessageEvent<ToProperties>) => {
     fill(text, m.page);
     group.replaceChildren(...m.groups.map((g) => new Option(g, g, false, g === m.group)));
     reset.hidden = !m.changed;
+    inlineRow.hidden = m.inline === undefined;
+    inline.checked = !!m.inline;
   } else if (m.type === "preview") {
     if (m.of !== text.value && document.activeElement === text) return; // a later one follows
     const into = document.createDocumentFragment();
@@ -128,7 +138,7 @@ document.addEventListener("click", (e) => {
 });
 
 document.body.append(
-  el("section", "about", field("Name", title, "What the block list and the canvas call it"), field("Category", group, "Its group in the block list"), field("Description", description, "One or two sentences, shown when the block is pointed at"), reset),
+  el("section", "about", field("Name", title, "What the block list and the canvas call it"), field("Category", group, "Its group in the block list"), field("Description", description, "One or two sentences, shown when the block is pointed at"), inlineRow, reset),
   el("h2", "", "Page"),
   el("p", "hint", "A short guide to this block, in markdown. Guide, in the block's settings on the canvas, opens it."),
   tools, el("section", "page", text, preview),

@@ -11,6 +11,8 @@ export type Op =
   | { op: "move"; moves: { id: string; x: number; y: number }[] }
   | { op: "connect"; from: End; to: End }
   | { op: "disconnect"; from: End; to: End }
+  /** The wires into an input that takes several, in another order: `from` is every one of them. */
+  | { op: "order"; to: End; from: End[] }
   /** The result that goes on; no take: the newest one. `key` is the block's key at the time (state.ts). */
   | { op: "take"; id: string; take?: string; key?: string }
   /** No value: back to the kind's default. */
@@ -63,6 +65,12 @@ function applyOp(p: Pipeline, op: Op): Pipeline {
       const wires = p.wires.filter((w) => !sameWire(w, op));
       if (wires.length === p.wires.length) throw new Error("That wire is not there");
       return { ...p, wires };
+    }
+    case "order": {
+      const there = p.wires.filter((w) => sameEnd(w.to, op.to));
+      const next = op.from.map((f) => there.find((w) => sameEnd(w.from, f)));
+      if (next.length !== there.length || new Set(next).size !== there.length || next.includes(undefined)) throw new Error("The wires changed meanwhile. Try again");
+      return { ...p, wires: p.wires.map((w) => (there.includes(w) ? next.shift()! : w)) };
     }
     case "take": {
       const block = need(p, op.id);

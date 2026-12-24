@@ -60,10 +60,22 @@ export interface BlockState {
   picksFrom?: string;
   /** Why it cannot give anything or run, in words. */
   missing?: string;
+  /** The block that is so because of: itself, or one before it. */
+  cause?: string;
 }
 
 /** What a block is doing, or how what it has stands. */
 export type Status = "idle" | "waiting" | "running" | "pick" | "done" | "stale" | "failed";
+
+/** How far a run is. */
+export interface Progress {
+  done: number;
+  total: number;
+  /** Something runs or is about to. */
+  going: boolean;
+  /** Nothing runs until the person picks. */
+  picking: boolean;
+}
 
 /** The kinds with nothing to run: they have what they were given at once. */
 export const isInput = (kind: string): boolean => {
@@ -91,6 +103,7 @@ export function evaluate(p: Pipeline, world: World): Map<string, BlockState> {
     // A loop is a problem of its own (checkPipeline); here it only must end.
     const s = open.has(id) ? nothing("It is part of a loop") : (open.add(id), work(b));
     open.delete(id);
+    if (s.missing) s.cause ??= id;
     done.set(id, s);
     return s;
   };
@@ -110,17 +123,22 @@ export function evaluate(p: Pipeline, world: World): Map<string, BlockState> {
       from: p.wires.filter((w) => w.to.block === b.id && w.to.port === port.id && findBlock(p, w.from.block)).map((w) => ({ w, s: of(w.from.block) })),
     }));
     let missing = wrong.get(b.id);
+    let cause: string | undefined;
     for (const { port, from } of sources) {
       if (missing) break;
       if (!from.length && !port.optional) missing = `"${port.title}" needs a wire`;
       const bare = from.find((x) => x.s.missing);
-      if (bare) missing = `${titleOf(findBlock(p, bare.w.from.block)!)}: ${bare.s.missing}`;
+      if (!missing && bare) {
+        const before = bare.w.from.block;
+        cause = bare.s.cause;
+        missing = cause === before ? `${titleOf(findBlock(p, before)!)}: ${bare.s.missing}` : bare.s.missing;
+      }
     }
     const inputsFresh = !missing && sources.every(({ from }) => from.every(({ s }) => s.fresh));
 
     if (isPick(b.kind)) {
       const w = sources[0].from[0];
-      if (!w || missing) return nothing(missing ?? "", {});
+      if (!w || missing) return nothing(missing ?? "", { cause });
       const before = w.w.from.block;
       const through = (outputs: Record<string, Value>, more: Partial<BlockState>): BlockState => ({
         key: w.s.key, outputs, identity: w.s.identity, fresh: false, inputsFresh: w.s.inputsFresh, takes: [], ...more,
@@ -140,7 +158,7 @@ export function evaluate(p: Pipeline, world: World): Map<string, BlockState> {
     const picked = b.take ? takes.find((t) => t.id === b.take) : undefined;
     const take = picked ?? takes[takes.length - 1];
     return {
-      key, takes, take, missing, inputsFresh,
+      key, takes, take, missing, cause, inputsFresh,
       outputs: take?.outputs ?? {},
       identity: take ? `${b.id}/${take.id}` : "none",
       fresh: !!take && inputsFresh && (picked ? b.takeKey : take.key) === key,
@@ -156,8 +174,8 @@ export function evaluate(p: Pipeline, world: World): Map<string, BlockState> {
     const type = port.type as PortType;
     const has = (value: Value, identity: string): BlockState => ({ key: identity, outputs: { [port.id]: value }, identity, fresh: true, inputsFresh: true, takes: [] });
     if (wrong.has(b.id)) return nothing(wrong.get(b.id)!);
-    if (setting.format !== "file" && setting.format !== "folder") return text ? has({ type, text }, `text:${world.hash(text)}`) : nothing("Nothing is written yet");
-    if (!text) return nothing(setting.format === "file" ? "No file is chosen" : "No folder is chosen");
+    if (setting.format !== "file" && setting.format !== "folder") return text ? has({ type, text }, `text:${world.hash(text)}`) : nothing("It is empty. Write some text in it");
+    if (!text) return nothing(setting.format === "file" ? "No file is chosen. Choose one in its settings" : "No folder is chosen. Choose one in its settings");
     const f = world.file(text);
     return f ? has({ type, file: f.full }, `file:${world.hash(`${f.full}|${f.stamp}`)}`) : nothing(`"${text}" is not there`);
   };

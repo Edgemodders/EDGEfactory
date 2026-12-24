@@ -22,6 +22,7 @@ As of 2026-12-24. Each phase ends with a hand test by the owner.
 | F1 Canvas | Done 2026-12-23 (EDGEfactory 0.1.2), the owner's hand test passed ([Tests](testing.html)): the paper, the palette, blocks, wires, the settings panel, save and open |
 | F2 Running | Built 2026-12-23 (EDGEfactory 0.2.0), the owner's hand test not run ([Tests](testing.html)): the runner, takes, the local blocks and Text to image |
 | Blocks and groups | Built 2026-12-24 (EDGEfactory 0.3.0), asked for by the owner during F2's test; the owner's hand test not run ([Tests](testing.html)): groups, properties and pages, and blocks made by an assistant over MCP, which is a part of F5 done early |
+| Errors and progress | Built 2026-12-24 (EDGEfactory 0.4.0), asked for by the owner during F2's test; the owner's hand test not run ([Tests](testing.html)): errors on their blocks, Resume, progress, typing in the block, and the order of references |
 | F3 to F6 | Planned: images to a model, into the game, the rest of agents, other tools' blocks |
 
 EDGEfactory is not affiliated with CD Projekt RED. Source code and issues: [github.com/Edgemodders/EDGEfactory](https://github.com/Edgemodders/EDGEfactory)

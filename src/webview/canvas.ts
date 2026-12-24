@@ -5,7 +5,7 @@ import { BlockKind, InputPort, OutputPort, blockKind, findKinds, setKinds } from
 import { Op, applyOps, connectOps, duplicateOps } from "../core/ops";
 import { Block, End, GRID, Pipeline, Problem, View, Wire, checkPipeline, findBlock, highestId, nextId, outputType, sameWire, snap, titleOf } from "../core/pipeline";
 import { settingValue } from "../core/settings";
-import { isPick, makesTakes } from "../core/state";
+import { Progress, isPick, makesTakes } from "../core/state";
 import { typeName, typeNames } from "../core/types";
 import { BlockView, ToExtension, ToPage } from "../messages";
 import { button, el, svg } from "./dom";
@@ -28,7 +28,7 @@ let seq = 0;
 let highest = 0;
 /** What each block has and does, as the extension last said. */
 let runs: Record<string, BlockView> = {};
-let busy = false;
+let progress: Progress | undefined;
 /** The block list, as the side bar has it; `edition` counts its changes. */
 let groups: Extract<ToPage, { type: "catalogue" }>["groups"] = [];
 let edition = 0;
@@ -71,12 +71,26 @@ broken.hidden = true;
 const panel = new Panel({
   set: (id, key, value) => change([{ op: "set", id, key, value }]),
   browse: (id, key) => {
-    panel.flush();
+    flush();
     vscode.postMessage({ type: "browse", id, key });
   },
   closed: () => paper.focus(),
   guide: (kind) => vscode.postMessage({ type: "guide", kind }),
+  sources: (id, port) => (pipeline?.wires ?? []).filter((w) => w.to.block === id && w.to.port === port).map((w) => {
+    const b = findBlock(pipeline!, w.from.block);
+    const r = runs[w.from.block];
+    const kind = b && blockKind(b.kind);
+    const given = kind?.shows ? String(settingValue(kind.settings, b!.settings, kind.shows) ?? "").split(/[\\/]/).pop() : "";
+    return { from: w.from, title: b ? titleOf(b) : w.from.block, about: given || b?.id || "", url: r?.takes.find((t) => t.id === r.take)?.url ?? r?.url };
+  }),
+  order: (to, from) => change([{ op: "order", to, from }]),
 });
+
+/** Applies what is typed and not in the file yet, in the panel or in a block. */
+function flush(): void {
+  panel.flush();
+  for (const d of drawn.values()) d.editor?.apply();
+}
 
 // ---- changes
 
@@ -107,11 +121,12 @@ window.addEventListener("message", (e: MessageEvent<ToPage>) => {
     if (!drag) render();
   } else if (m.type === "state") {
     runs = m.blocks;
-    busy = m.busy;
+    progress = m.progress;
     if (!drag) render(); // a drag's end draws it
   } else if (m.type === "refused") say(m.text);
+  else if (m.type === "reveal") reveal(m.id);
   else if (m.type === "add") {
-    panel.flush();
+    flush();
     addBlock(m.kind);
   }
 });
@@ -136,7 +151,13 @@ function load(m: Extract<ToPage, { type: "load" }>): void {
 
 // ---- drawing
 
-const drawn = new Map<string, { element: HTMLElement; as: string; pictures: Map<string, HTMLImageElement> }>();
+/** The words of a block, typed in the block itself. */
+interface Editor {
+  input: HTMLTextAreaElement;
+  typed: boolean;
+  apply(): void;
+}
+const drawn = new Map<string, { element: HTMLElement; as: string; pictures: Map<string, HTMLImageElement>; editor?: Editor }>();
 
 function render(): void {
   const p = pipeline;
@@ -202,9 +223,18 @@ function fillBlock(element: HTMLElement, b: Block, wrong: string[], wired: Wire[
   const gear = button("", "Settings", () => openPanel(b.id), "gear icon");
   gear.setAttribute("aria-label", `${titleOf(b)}: settings`);
   gear.append(gearIcon());
-  const run = runs[b.id];
-  if (kind?.works && makesTakes(b.kind)) {
-    const going = run?.status === "running" || run?.status === "waiting";
+  const run: BlockView | undefined = runs[b.id];
+  const failure = run?.status === "failed" ? run.failure : undefined;
+  element.classList.toggle("failed", !!failure);
+  if (failure) bar.append(button("✕", "Clear this error", () => vscode.postMessage({ type: "clear", id: b.id }), "icon clear"));
+  const going = run?.status === "running" || run?.status === "waiting";
+  if (run?.halted && !going) {
+    bar.append(button("▶", "Resume from here: this block and what the run left undone after it", () => {
+      endNudge();
+      flush();
+      vscode.postMessage({ type: "resume", id: b.id });
+    }, "icon go resume"));
+  } else if (kind?.works && makesTakes(b.kind)) {
     bar.append(going ? button("■", "Stop. A picture being made may still be charged", () => vscode.postMessage({ type: "stop", id: b.id }), "icon go")
       : button("▶", run?.take ? "Run again, for another result" : "Run this block, with what it needs before it", () => runBlocks([b.id]), "icon go"));
   }
@@ -230,11 +260,59 @@ function fillBlock(element: HTMLElement, b: Block, wrong: string[], wired: Wire[
     return c;
   };
   if (inputs.length || outputs.length) ports.append(column("in"), column("out"));
-  element.replaceChildren(bar, ports, resultOf(b, kind));
+  const parts: HTMLElement[] = [bar, ports, resultOf(b, kind)];
+  if (run?.status === "running") parts.push(el("div", "working"));
+  if (failure) {
+    const why = el("div", "why", failure);
+    why.title = failure;
+    parts.push(why);
+  }
+  // Words being typed keep their place: the element with the caret is not taken out, the rest changes round it.
+  const typing = drawn.get(b.id)?.editor?.input;
+  if (typing && typing === document.activeElement && parts.includes(typing) && typing.parentElement === element) {
+    for (const c of [...element.children]) if (c !== typing) c.remove();
+    typing.before(...parts.slice(0, parts.indexOf(typing)));
+    typing.after(...parts.slice(parts.indexOf(typing) + 1));
+  } else element.replaceChildren(...parts);
+}
+
+/** The field in a block for its words. Typing goes into the file when it pauses or the field is left, as in the panel. */
+function editorOf(b: Block, kind: BlockKind): HTMLTextAreaElement {
+  const d = drawn.get(b.id)!;
+  if (!d.editor) {
+    const input = el("textarea", "result words edit");
+    input.placeholder = "Click to write";
+    input.spellcheck = false;
+    input.setAttribute("aria-label", `${titleOf(b)}: its words`);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const editor: Editor = {
+      input, typed: false,
+      apply() {
+        clearTimeout(timer);
+        const now = editor.typed && pipeline ? findBlock(pipeline, b.id) : undefined;
+        editor.typed = false;
+        if (now && input.value !== settingValue(kind.settings, now.settings, kind.shows!)) change([{ op: "set", id: b.id, key: kind.shows!, value: input.value }]);
+      },
+    };
+    input.addEventListener("input", () => {
+      editor.typed = true;
+      clearTimeout(timer);
+      timer = setTimeout(editor.apply, 900);
+    });
+    input.addEventListener("focus", () => {
+      if (selected.size !== 1 || !selected.has(b.id)) select([b.id]);
+    });
+    input.addEventListener("blur", () => editor.apply());
+    d.editor = editor;
+  }
+  const value = String(settingValue(kind.settings, b.settings, kind.shows!) ?? "");
+  // The same words again would move the caret.
+  if (!d.editor.typed && d.editor.input.value !== value) d.editor.input.value = value;
+  return d.editor.input;
 }
 
 const WORDS: Record<BlockView["status"], string> = {
-  idle: "Not run yet", waiting: "Waiting for its turn", running: "Working", pick: "Choose one to go on", done: "", stale: "Out of date: run it again", failed: "",
+  idle: "Not run yet", waiting: "Waiting for its turn", running: "Working", pick: "Choose one to go on", done: "", stale: "Out of date: run it again", failed: "Stopped by an error",
 };
 
 /** A picture, whose element is kept so it does not blink when its block is filled again. */
@@ -290,9 +368,9 @@ function runResult(b: Block, kind: BlockKind): HTMLElement {
       x.disabled = !r.takes[at + by];
       return x;
     };
-    line.append(go(-1, "‹", "The result before this one"), el("span", "count", `${at + 1} of ${r.takes.length}`), go(1, "›", "The result after this one"));
+    line.append(go(-1, "‹", "Previous Result"), el("span", "count", `${at + 1} of ${r.takes.length}`), go(1, "›", "Next Result"));
   }
-  const words = r.failure ?? (r.status === "idle" && isPick(b.kind) ? r.missing ?? "Nothing to choose from yet" : WORDS[r.status]);
+  const words = (r.status === "idle" && isPick(b.kind) ? r.missing ?? "Nothing to choose from yet" : WORDS[r.status]);
   if (words) line.append(el("span", "words", words));
   if (r.since) {
     const s = el("span", "since");
@@ -311,12 +389,26 @@ setInterval(drawTimes, 1000);
 
 function runBlocks(ids?: string[]): void {
   endNudge();
-  panel.flush();
+  flush();
   vscode.postMessage({ type: "run", ...(ids ? { ids } : {}) });
 }
 
 function drawRunning(): void {
-  stopButton.hidden = !busy;
+  const errors = failedBlocks().length;
+  stopButton.hidden = !progress?.going;
+  resumeButton.hidden = !Object.values(runs).some((r) => r.halted && r.status !== "running" && r.status !== "waiting");
+  errorButton.hidden = clearButton.hidden = !errors;
+  errorButton.textContent = errors === 1 ? "1 error" : `${errors} errors`;
+  bar.classList.toggle("wrong", errors > 0);
+  const at = progress && Math.round((progress.done / progress.total) * 100);
+  const how = progress && (progress.going ? "Running" : progress.picking ? "Waiting for your pick" : "Stopped");
+  progressText.hidden = topLine.hidden = !progress;
+  if (progress) {
+    progressText.textContent = `${how}: ${progress.done} of ${progress.total} done, ${at}%`;
+    topLine.className = `${progress.going ? "going" : ""}${errors ? " wrong" : ""}`;
+    topFill.style.width = `${at}%`;
+    topLine.setAttribute("aria-valuenow", String(at));
+  }
   runButton.disabled = !pipeline?.blocks.some((b) => blockKind(b.kind)?.works && makesTakes(b.kind));
   drawTimes();
 }
@@ -325,6 +417,7 @@ function drawRunning(): void {
 function resultOf(b: Block, kind: BlockKind | undefined): HTMLElement {
   if (!kind) return el("div", "result dim", "Unknown block");
   if (!kind.shows) return runResult(b, kind);
+  if (kind.inline) return editorOf(b, kind);
   const value = String(settingValue(kind.settings, b.settings, kind.shows) ?? "");
   const format = kind.settings.properties[kind.shows].format;
   if (!value.trim()) return el("div", "result dim", format === "file" ? "No file chosen" : format === "folder" ? "No folder chosen" : "Nothing written yet");
@@ -457,7 +550,9 @@ const inPaper = (e: { clientX: number; clientY: number }): Point => {
 };
 
 paper.addEventListener("wheel", (e) => {
-  if ((e.target as Element).closest("#search")) return; // its list scrolls
+  const on = e.target as Element;
+  if (on.closest("#search")) return; // its list scrolls
+  if (on === document.activeElement && on.matches(".edit") && on.scrollHeight > on.clientHeight + 1) return; // so do long words being typed
   e.preventDefault();
   closeSearch();
   const step = e.deltaMode === 1 ? e.deltaY * 33 : e.deltaY;
@@ -651,7 +746,7 @@ paper.addEventListener("pointerdown", (e) => {
     e.preventDefault();
     return pan(e);
   }
-  if (e.button !== 0 || !pipeline || target.closest("button")) return;
+  if (e.button !== 0 || !pipeline || target.closest("button, .edit")) return;
   e.preventDefault(); // no text selection; the focus is moved here instead, which applies a field left
   paper.focus({ preventScroll: true });
   const port = target.closest<HTMLElement>(".port");
@@ -671,7 +766,7 @@ paper.addEventListener("dblclick", (e) => {
   const block = target.closest<HTMLElement>(".block") ?? undefined;
   const shown = target.closest<HTMLElement>(".picture, .take");
   if (block && shown) return vscode.postMessage({ type: "picture", id: block.dataset.id!, ...(shown.dataset.take ? { take: shown.dataset.take } : {}) });
-  if (target.closest("#search, button, .port, [data-wire]")) return;
+  if (target.closest("#search, button, .port, [data-wire], .edit")) return;
   if (block) openPanel(block.dataset.id!);
   else openSearch(inPaper(e));
 });
@@ -852,15 +947,16 @@ window.addEventListener("keydown", (e) => {
     handled();
     finish(undefined);
     endNudge();
-    panel.flush();
+    flush();
     vscode.postMessage({ type: key === "s" ? "save" : key === "y" || e.shiftKey ? "redo" : "undo" });
     return;
   }
   if (e.key === "Escape" && !search) {
     if (drag) finish(undefined);
+    else if (document.activeElement?.matches(".edit")) paper.focus();
     else if (!problemList.hidden) problemList.hidden = true;
     else if (panel.open) {
-      panel.flush();
+      flush();
       panel.show(undefined);
     } else select([]);
     return handled();
@@ -899,7 +995,7 @@ window.addEventListener("keyup", (e) => {
 }, true);
 window.addEventListener("blur", () => {
   endNudge();
-  panel.flush();
+  flush();
 });
 
 // ---- the bar, the problems and the note
@@ -912,7 +1008,26 @@ problemList.id = "problems";
 problemList.hidden = true;
 const runButton = button("Run All", "Run every block that is not done (Ctrl+Enter runs the blocks selected)", () => runBlocks());
 const stopButton = button("Stop", "Stop every block. A picture being made may still be charged", () => vscode.postMessage({ type: "stop" }));
-const bar = el("div", "", runButton, stopButton, paletteButton, button("−", "Zoom out", () => zoomBy(1 / 1.25)), zoomText, button("+", "Zoom in", () => zoomBy(1.25)), button("Fit", "Show every block", fit), problemButton);
+const resumeButton = button("Resume", "Go on with what the run left undone. What is done stays", () => {
+  endNudge();
+  flush();
+  vscode.postMessage({ type: "resume" });
+});
+const progressText = el("span", "progress");
+/** Each press goes to the next block with an error. */
+let errorAt = 0;
+const failedBlocks = () => (pipeline?.blocks ?? []).filter((b) => runs[b.id]?.status === "failed");
+const errorButton = button("", "Go to the block with the error, and with more, to the next one", () => {
+  const all = failedBlocks();
+  if (all.length) reveal(all[errorAt++ % all.length].id);
+}, "error-count");
+const clearButton = button("Clear Errors", "Take the errors off every block. Resume still goes on with the run", () => vscode.postMessage({ type: "clear" }));
+const topFill = el("i");
+const topLine = el("div", "", topFill);
+topLine.id = "progress";
+topLine.setAttribute("role", "progressbar");
+topLine.setAttribute("aria-label", "The pipeline");
+const bar = el("div", "", runButton, resumeButton, stopButton, progressText, errorButton, clearButton, paletteButton, button("−", "Zoom out", () => zoomBy(1 / 1.25)), zoomText, button("+", "Zoom in", () => zoomBy(1.25)), button("Fit", "Show every block", fit), problemButton);
 bar.id = "bar";
 
 function drawProblems(): void {
@@ -954,7 +1069,7 @@ document.addEventListener("click", (e) => {
   setTimeout(() => b.classList.remove("hit"), 100);
 });
 
-document.body.append(paper, palette, panel.element, bar, problemList, note, broken);
+document.body.append(paper, palette, panel.element, bar, problemList, topLine, note, broken);
 drawPalette();
 showPalette(vscode.getState()?.palette ?? true);
 drawView();

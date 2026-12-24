@@ -21,7 +21,7 @@ A block is in one group at a time. The groups are yours, on this PC, the same in
 
 Point at a block's row and press the gear: its name, its category (the group it is in), a description, and its page. The page is a short guide in markdown, with the preview beside it, and is kept as you type. **Guide**, in the block's settings on the canvas, opens it.
 
-EDGEfactory's own blocks can have another name, description and page too, on this PC. **Use EDGEfactory's Words** puts the name and description back.
+EDGEfactory's own blocks can have another name, description and page too, on this PC. For **Text** and **Note**, a checkbox says whether the text is typed in the block on the canvas or only in its settings. **Use EDGEfactory's Words** puts the name and description back.
 
 ## Blocks of your own
 

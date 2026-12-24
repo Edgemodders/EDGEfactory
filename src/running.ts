@@ -9,14 +9,14 @@ import { Catalogue } from "./catalogue";
 import { blockKind } from "./core/blocks";
 import { Op } from "./core/ops";
 import { Pipeline, findBlock, newPipeline } from "./core/pipeline";
-import { Take, Value, World, isPick } from "./core/state";
+import { Progress, Take, Value, World, isPick } from "./core/state";
 import { SERVICES, serviceKey } from "./keys";
 import { BlockView, TakeView } from "./messages";
 import { upscale } from "./run/local";
 import { textToImage } from "./run/openai";
 import { ownWorker } from "./run/own";
 import { pictureOf } from "./run/pictures";
-import { Estimate, Runner, Seen, Worker } from "./run/runner";
+import { Estimate, Runner, Seen, Trouble, Worker } from "./run/runner";
 import { Store, resultsFolder } from "./run/store";
 
 /** A stand-in for the image services, for the tests: on this PC only, and no real key goes to it. */
@@ -33,7 +33,11 @@ export interface Canvas {
   pipeline(): Pipeline | undefined;
   write(ops: Op[]): Promise<void>;
   showState(): void;
+  reveal(block: string): void;
 }
+
+/** Blocks to go to once the canvas of their file is open again, by its address. */
+const wanted = new Map<string, string>();
 
 export class Runs {
   private readonly open = new Map<string, Run>();
@@ -57,7 +61,7 @@ export class Run {
   private readonly world: World;
   private readonly previews = new Map<string, string | undefined>();
 
-  constructor(private readonly context: vscode.ExtensionContext, private readonly blocks: Catalogue, uri: vscode.Uri, private readonly over: () => void) {
+  constructor(private readonly context: vscode.ExtensionContext, private readonly blocks: Catalogue, private readonly uri: vscode.Uri, private readonly over: () => void) {
     const folder = uri.scheme === "file" ? path.dirname(uri.fsPath) : undefined;
     this.store = new Store(folder && resultsFolder(uri.fsPath));
     this.world = {
@@ -83,6 +87,7 @@ export class Run {
       agree,
       key: async (service) => (STAND_IN ? "stand-in" : serviceKey(this.context, service)),
       newest: async (id) => this.write([{ op: "take", id }]),
+      failed: (errors) => this.tell(errors),
       changed: () => this.changed(),
       atOnce: () => vscode.workspace.getConfiguration("edgefactory").get("atOnce", 2),
     });
@@ -113,6 +118,32 @@ export class Run {
       await this.context.globalState.update(ALLOWED_KEY, [...this.allowed().slice(-499), codeHash(does.code)]);
     }
     return true;
+  }
+
+  /** A toast for each error, with a way to its block; for more than VS Code shows at once, one for all. */
+  private tell(errors: Trouble[]): void {
+    const toast = (text: string, block: string) => {
+      const show = "Show Block";
+      void vscode.window.showErrorMessage(text, show).then((answer) => answer === show && this.reveal(block));
+    };
+    const say = (e: Trouble) => `${e.title}: ${e.why}`;
+    if (errors.length <= 3) for (const e of errors) toast(say(e), e.block);
+    else toast(`${errors.length} blocks have errors. The first is ${say(errors[0])}`, errors[0].block);
+  }
+
+  private reveal(block: string): void {
+    const [canvas] = this.canvases;
+    if (canvas) return canvas.reveal(block);
+    this.toReveal = block;
+    void vscode.commands.executeCommand("vscode.openWith", this.uri, "edgefactory.canvas");
+  }
+
+  get toReveal(): string | undefined {
+    return wanted.get(this.uri.toString());
+  }
+  set toReveal(block: string | undefined) {
+    if (block) wanted.set(this.uri.toString(), block);
+    else wanted.delete(this.uri.toString());
   }
 
   attach(canvas: Canvas): void {
@@ -163,10 +194,10 @@ export class Run {
   }
 
   /** What every block shows; `address` turns a result's file into one the page may load. */
-  views(address: (file: string) => string): Record<string, BlockView> {
-    const out: Record<string, BlockView> = {};
-    for (const [id, s] of this.runner.see()) out[id] = this.view(s, address);
-    return out;
+  views(address: (file: string) => string): { blocks: Record<string, BlockView>; progress?: Progress } {
+    const seen = this.runner.see();
+    const progress = this.runner.progress(seen);
+    return { blocks: Object.fromEntries([...seen].map(([id, s]) => [id, this.view(s, address)])), ...(progress ? { progress } : {}) };
   }
 
   private view(s: Seen, address: (file: string) => string): BlockView {
@@ -182,6 +213,7 @@ export class Run {
       status: s.status, takes,
       ...(s.take ? { take: s.take.id } : {}),
       ...(s.failure ? { failure: s.failure } : {}),
+      ...(s.halted ? { halted: true } : {}),
       ...(s.missing ? { missing: s.missing } : {}),
       ...(s.since ? { since: s.since } : {}),
       ...(url ? { url } : {}),

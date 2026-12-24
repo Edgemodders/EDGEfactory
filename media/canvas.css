@@ -78,6 +78,17 @@ textarea { resize: vertical; user-select: text; }
 .block:has([data-status="running"]) { --rim: var(--edge-focus); }
 .block.wrong { --rim: var(--wrong); }
 .block.selected { --rim: var(--edge-accent); --thick: 2px; }
+.block.failed { --rim: var(--wrong); --thick: 2px; }
+.block.failed:not(.selected) > header { background: color-mix(in srgb, var(--wrong) 22%, transparent); }
+.block:not(.selected) .clear { color: var(--wrong); }
+.block:not(.selected) .resume { color: var(--edge-accent); }
+/* Under the block, over what is there: its place is not part of the block's box. */
+.why { position: absolute; top: calc(100% + 6px); left: 0; right: 0; padding: 2px 6px; color: var(--wrong); background: color-mix(in srgb, var(--vscode-editor-background) 85%, transparent); font-size: 12px; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+/* At work: a line that goes to and fro, as VS Code's own on a view that loads. */
+.working { position: absolute; top: 32px; left: 0; right: 0; height: 2px; overflow: hidden; }
+.working::after, #progress.going::after { content: ""; position: absolute; top: 0; bottom: 0; width: 25%; background: var(--edge-focus); animation: working 1.6s linear infinite; }
+@keyframes working { from { left: -25%; } to { left: 100%; } }
+@media (prefers-reduced-motion: reduce) { .working::after, #progress.going::after { animation: none; left: 0; width: 100%; opacity: .6; } }
 .block > header { clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, 0 100%); height: 32px; display: flex; align-items: center; gap: 6px; padding: 0 12px 0 10px; cursor: move; background: color-mix(in srgb, var(--vscode-foreground) 6%, transparent); }
 .block.selected > header { background: var(--edge-accent); color: var(--vscode-editor-background); }
 .block.selected > header button:not(:hover):not(.hit) { color: inherit; }
@@ -102,14 +113,16 @@ textarea { resize: vertical; user-select: text; }
 .result { margin: 4px 10px 10px; padding: 8px; min-height: 56px; border: 1px dashed var(--line); font-size: 12px; overflow: hidden; }
 .result.dim { display: grid; place-items: center; }
 .result.words { border-style: solid; white-space: pre-wrap; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 6; padding-bottom: 0; max-height: 122px; }
-.block .go { font-size: 11px; }
+.edit { resize: none; cursor: text; display: block; width: calc(100% - 20px); field-sizing: content; overflow-y: auto; padding-bottom: 8px; background: transparent; color: inherit; border-color: var(--line); }
+.edit:hover { border-color: var(--edge-accent); }
+.block .go, .block .clear { font-size: 11px; }
 .made { margin: 4px 10px 10px; font-size: 12px; }
 .made .picture img { display: block; width: 100%; max-height: 300px; object-fit: contain; background: var(--vscode-editor-background); }
 .made .result { margin: 0; }
 .made .line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; min-height: 24px; padding-top: 4px; color: var(--dim); overflow-wrap: anywhere; }
 .made .words { flex: 1 1 100px; min-width: 0; }
 .made .count, .made .since { font-variant-numeric: tabular-nums; }
-.made[data-status="failed"] .words, .gone { color: var(--wrong); }
+.gone { color: var(--wrong); }
 .made[data-status="stale"] .picture img { opacity: .45; }
 .made[data-status="stale"] .words, .made[data-status="pick"] .words { color: var(--vscode-editorWarning-foreground, var(--dim)); }
 .made[data-status="idle"]:not(:has(img)) { padding: 8px; border: 1px dashed var(--line); }
@@ -149,16 +162,32 @@ textarea { resize: vertical; user-select: text; }
 .row { display: flex; gap: 6px; align-items: center; }
 .row button { white-space: nowrap; }
 .hint { margin-top: 4px; }
+.sources ol { list-style: none; margin: 0; padding: 0; }
+.sources li { display: flex; align-items: center; gap: 8px; padding: 5px 6px; margin-bottom: 3px; border: 1px solid var(--line); background: var(--surface); cursor: grab; touch-action: none; }
+.sources li:hover { border-color: var(--edge-accent); }
+.sources li:focus-visible { outline: 1px solid var(--edge-focus); outline-offset: 1px; }
+.sources li.held { cursor: grabbing; border-color: var(--edge-accent); background: color-mix(in srgb, var(--edge-accent) 14%, var(--surface)); }
+.sources img { width: 40px; height: 40px; object-fit: contain; background: var(--vscode-editor-background); }
+.sources .number { font-weight: 600; white-space: nowrap; }
+.sources .grip { color: var(--dim); }
+.sources .name { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.sources small { display: block; overflow: hidden; text-overflow: ellipsis; color: var(--dim); }
 .error { color: var(--wrong); font-size: 12px; margin-top: 2px; }
 .error:empty { display: none; }
 .made-how { font-size: 12px; color: var(--dim); user-select: text; overflow-wrap: anywhere; white-space: pre-wrap; }
 #panel .made-how h3 { margin: 18px 0 4px; font-size: 13px; font-weight: 600; color: var(--vscode-foreground); }
 
 /* ---- the bar, the problems, the notes */
-#bar { position: absolute; left: 220px; bottom: 12px; display: flex; gap: 4px; align-items: center; padding: 4px; background: var(--surface); border: 1px solid var(--line); }
+#bar { position: absolute; left: 220px; bottom: 12px; max-width: calc(100% - 232px); display: flex; flex-wrap: wrap; gap: 4px; align-items: center; padding: 4px; background: var(--surface); border: 1px solid var(--line); }
 #palette[hidden] ~ #bar, #palette[hidden] ~ #problems { left: 12px; }
+#bar.wrong { border-color: var(--wrong); }
+.progress { padding: 0 6px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+#progress { position: absolute; left: 0; right: 0; top: 0; z-index: 7; height: 3px; overflow: hidden; pointer-events: none; background: color-mix(in srgb, var(--vscode-foreground) 12%, transparent); }
+#progress i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--edge-accent); transition: width .3s; }
+#progress.wrong { background: color-mix(in srgb, var(--wrong) 30%, transparent); }
+#progress.wrong i { background: var(--wrong); }
 .zoom { width: 44px; text-align: center; font-variant-numeric: tabular-nums; }
-:where(.problem-count) { color: var(--wrong); }
+:where(.problem-count, .error-count) { color: var(--wrong); }
 #problems { position: absolute; left: 220px; bottom: 56px; width: min(460px, calc(100% - 240px)); max-height: 45%; overflow-y: auto; padding: 4px 10px; background: var(--surface); border: 1px solid var(--line); }
 .problem { display: flex; gap: 8px; align-items: center; padding: 6px 0; }
 .problem > span { flex: 1; }

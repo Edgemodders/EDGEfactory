@@ -81,7 +81,7 @@ export class BlockFiles {
         this.problems.push(`${k.title}: its block.json is not valid JSON`);
       }
       const words = (v: unknown, or: string) => (typeof v === "string" && v.trim() ? v.trim() : or);
-      return { ...k, title: words(about.title, k.title), description: words(about.description, k.description), ...(read(this.at(k.kind, "page.md"))?.trim() ? { guide: true } : {}) };
+      return { ...k, title: words(about.title, k.title), description: words(about.description, k.description), ...(k.inline ? { inline: about.inline !== false } : {}), ...(read(this.at(k.kind, "page.md"))?.trim() ? { guide: true } : {}) };
     });
     let names: string[] = [];
     try {
@@ -133,15 +133,15 @@ export class BlockFiles {
     if (text !== this.page(kind)) write(this.at(kind, "page.md"), text);
   }
 
-  /** A block's name and description. One of EDGEfactory's with its own words again keeps nothing here. */
-  setAbout(kind: string, about: { title: string; description: string }): void {
+  /** A block's name, description, and whether its words can be typed on the canvas. One of EDGEfactory's with its own words again keeps nothing here. */
+  setAbout(kind: string, about: { title: string; description: string; inline?: boolean }): void {
     const [title, description] = [about.title.trim(), about.description.trim()];
     if (!title || title.length > 60) throw new Error("The name needs 1 to 60 letters");
     if (description.length > 400) throw new Error("The description can have 400 letters; the page can say more");
     const shipped = BLOCK_KINDS.find((k) => k.kind === kind);
     const file = this.at(kind, "block.json");
     const next = shipped
-      ? { ...(title !== shipped.title ? { title } : {}), ...(description && description !== shipped.description ? { description } : {}) }
+      ? { ...(title !== shipped.title ? { title } : {}), ...(description && description !== shipped.description ? { description } : {}), ...(shipped.inline && about.inline === false ? { inline: false } : {}) }
       : { ...this.own(kind).block, title, description };
     if (shipped && !Object.keys(next).length) fs.rmSync(file, { force: true });
     else if (json(next) !== read(file)) write(file, json(next));

@@ -12,7 +12,7 @@ Every test of EDGEfactory, with its steps for running again and each run's resul
 |---|---|
 | `npm run typecheck` | The extension's types |
 | `npm run build` | The bundle |
-| `npm test` | Unit tests in `test/` (43 at 0.3.0): the pipeline file, every check, the block catalogue, the changes, the canvas's sums; the runner (order, side by side, failures, Pick, Stop, the spend check, out of date), the results folder, Upscale, OpenAI's calls against a stand-in on this PC; the groups, a person's own blocks and their scripts, and the MCP server as an assistant's client talks to it |
+| `npm test` | Unit tests in `test/` (46 at 0.4.0): the pipeline file, every check, the block catalogue, the changes, the canvas's sums; the runner (order, side by side, failures, Pick, Stop, the spend check, out of date), the results folder, Upscale, OpenAI's calls against a stand-in on this PC; the groups, a person's own blocks and their scripts, and the MCP server as an assistant's client talks to it |
 | `npm run package`, then `npm run smoke` | Two parts of under a minute each, on this PC only: the packaged extension in a VS Code of its own with the REDnode HUD theme, laying out the owner's example with the mouse and the keyboard, then saving, closing and opening it again, and running a second pipeline against a stand-in for the image service; then groups, a block's properties, and a block made and changed over MCP (`tools/smoke/smoke.mjs`). Its blocks folder is its own, never this user's. Pictures in `.vscode-test/smoke/` |
 
 ## Hand tests
@@ -84,6 +84,29 @@ Every test of EDGEfactory, with its steps for running again and each run's resul
 |---|---|---|
 | 2026-12-24 | Claude, by script (`node tools/smoke/smoke.mjs blocks`) | Steps 1 to 5, 7 and 8 passed (Guide on the block made over MCP), with the server called by the script in place of an assistant. Not run: Connect Claude Code and a real assistant (6). In one run, beside the unit tests, VS Code's Collapse All did not answer two presses; three runs alone after it had no failure |
 
+### Errors, progress and references (EDGEfactory 0.4.0)
+
+**Cost:** about $0.05 of your OpenAI credit, by the published prices (step 7, one picture).
+
+**Before:** press F5 in the EDGEfactory repo (**Run EDGEfactory**) and open a folder you do not mind test files in. Have two pictures of your own at hand.
+
+| # | Do | Should see |
+|---|---|---|
+| 1 | Make a pipeline `errors`: **Text** (left empty), **Text to image** and **Upscale**, wired in that order. Press **Run All** | An error message at the bottom right that names Text and why. Text is red, with the reason in red below it. The bar at the bottom says 1 error |
+| 2 | Move the paper until Text is out of sight, then press **Show Block** on the message (or **1 error** in the bar) | The canvas goes to Text |
+| 3 | Press the ✕ in Text's title bar. Press **Run All** again, then **Clear Errors** at the bottom | Each takes the red away |
+| 4 | Click in the text field in the Text block and type `a crate` | You type in the block itself, with no settings panel |
+| 5 | Add two **Image file** blocks with your pictures and wire both into **References**. Open **Text to image**'s settings | The two pictures as Image 1 and Image 2, in the order they were wired |
+| 6 | Drag Image 2 above Image 1 | They change places. Ctrl+Z puts them back |
+| 7 | Change the text to `put the second image on the first`, set the order you want, press **Resume** and agree | A moving line on the block that works and along the top of the canvas; the bar counts the blocks done, in percent. After it, a picture that used the two in your order |
+| 8 | Run **Upscale** a second time, then point at the arrows under its picture | **Previous Result** and **Next Result** |
+| 9 | Point at **Text** in the Blocks view, press its gear, and take the checkmark off **Type in the block on the canvas** | A click on the text in the block now opens its settings. Put the checkmark back |
+| 10 | **Look:** is it plain what went wrong, and where, when a pipeline stops? | Yes or no |
+
+| Run | By | Result |
+|---|---|---|
+| 2026-12-24 | Claude, by script (`node tools/smoke/smoke.mjs blocks`), with a stand-in for OpenAI | Steps 1, 4, 5 and 6 passed, 2 with **Show Block**, 3 with the ✕, 7 with **Resume** on the block. Not run: a real call with two pictures |
+
 The owner's observations while testing and using it:
 
 | # | Date | Observation | Answer |
@@ -93,3 +116,5 @@ The owner's observations while testing and using it:
 | 3 | 2026-12-23 | The docs button on the Pipelines view must open as the other tools' do: the integrated browser first, then the Simple Browser, then the system browser | Built the same day with EDGEmap's `openPage` (`src/browser.ts`), and written into CLAUDE.md as a rule. In the next build (F2's) |
 | 4 | 2026-12-23 | Give the blocks the docs theme's angular edges, as its buttons have, and perhaps a bright yellow title bar on the block selected, as REDnode's windows | Built in 0.2.0, to try: F2's step 11 asks |
 | 5 | 2026-12-24 | A group for each EDGE tool, groups of one's own, groups on and off in the **...** menu; MCP tools that make and change blocks; a gear on a block's row for its properties and page | Built in 0.3.0: "Blocks and groups" above. The request spoke of two kinds of hover icon and described one, the gear; the other is asked about |
+| 6 | 2026-12-24 | F2's step 2, with no words in Text: "nothing run yet" at the bottom of the window was cryptic. Asked for: a message that goes to the block, a red block with its reason, a way to clear it, Resume, a working line, progress for the whole run, "Previous Result", typing in the Text block, and the references in a numbered order that can be changed | Built in 0.4.0: "Errors, progress and references" above |
+| 7 | 2026-12-24 | New groups and dragging between groups were not found in 0.3.0: looked for in the canvas's own block list, they were in the Blocks view | The owner found them. With a Blocks view that can be searched, filtered and dragged from onto the canvas, the canvas needs no list of its own: how is being looked into. Dragging onto the canvas must stay |

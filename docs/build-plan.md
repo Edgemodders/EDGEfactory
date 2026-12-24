@@ -154,6 +154,19 @@ Asked for by the owner on 2026-12-24, during F2's hand test: a group for each ED
 | A script | A process of its own (`src/run/script.ts`), with no key or token in its environment. **It is not a sandbox**: it has the person's rights, so each exact text is allowed once, in a modal question, and the text that was allowed is what runs. The server only parses it |
 | EDGEfactory's own blocks | Name, description, page and group can be changed on this PC, never what they do |
 
+## Errors, progress and references, as built (EDGEfactory 0.4.0)
+
+Asked for by the owner on 2026-12-24, from step 2 of F2's hand test.
+
+| Part | As built |
+|---|---|
+| Where an error lands | On the block that caused it: an empty Text, not the blocks after it (`cause` in `src/core/state.ts`). One message for each block, or one for all past three |
+| When it goes | By its ✕, by **Clear Errors**, when it runs again, or by itself once what the block is given or lacks changes. Errors are not kept in the file, and go when the canvas is closed |
+| Resume | The runner keeps what a run left undone. **Resume** runs that, or only the part from one block on; a done block does not run again. **Stop** for the whole run forgets it |
+| A done block run again that fails | Its older result stays and goes on to the blocks after it; clearing the error makes it done again |
+| Progress | Done blocks of those the run is over; a Text or an Image file is not counted |
+| Reference order | The order of the wires in the pipeline file (`order` in `src/core/ops.ts`), which is the order of the pictures in the request. OpenAI's prompting guide says to call them Image 1, Image 2; that the service counts them in the order sent is not stated there, and step 7 of the hand test looks |
+
 ## Later phases: what each builds on
 
 | Phase | Builds on | First steps |

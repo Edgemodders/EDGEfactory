@@ -4,7 +4,7 @@
 import { BlockKind } from "./core/blocks";
 import { Op } from "./core/ops";
 import { Pipeline, View } from "./core/pipeline";
-import { Status } from "./core/state";
+import { Progress, Status } from "./core/state";
 
 export interface TakeView {
   id: string;
@@ -23,6 +23,8 @@ export interface BlockView {
   /** The one that goes on. */
   take?: string;
   failure?: string;
+  /** A run stopped before it or on it: Resume goes on from here. */
+  halted?: boolean;
   /** Why it has nothing and cannot run. */
   missing?: string;
   /** When it started, for one that runs. */
@@ -40,6 +42,10 @@ export type ToExtension =
   /** Runs blocks again, or with none named, every block that is not done. */
   | { type: "run"; ids?: string[] }
   | { type: "stop"; id?: string }
+  /** Goes on with what a run left undone, from a block on or all of it. */
+  | { type: "resume"; id?: string }
+  /** Takes a block's error away, or every one. */
+  | { type: "clear"; id?: string }
   /** The take that goes on from a block. */
   | { type: "choose"; id: string; take: string }
   /** Opens a block kind's page. */
@@ -49,7 +55,9 @@ export type ToExtension =
 
 export type ToPage =
   | { type: "load"; ack: number; pipeline?: Pipeline; error?: string; view?: View; highest?: number }
-  | { type: "state"; busy: boolean; blocks: Record<string, BlockView> }
+  | { type: "state"; progress?: Progress; blocks: Record<string, BlockView> }
+  /** Goes to a block, such as one with an error. */
+  | { type: "reveal"; id: string }
   /** Every block kind there is, and the groups to list them in. */
   | { type: "catalogue"; kinds: readonly BlockKind[]; groups: { name: string; kinds: string[] }[] }
   | { type: "refused"; text: string }
@@ -58,14 +66,14 @@ export type ToPage =
 /** A block's properties tab (src/properties.ts). */
 export type FromProperties =
   | { type: "ready" }
-  | { type: "about"; title: string; description: string }
+  | { type: "about"; title: string; description: string; inline?: boolean }
   | { type: "group"; group: string }
   | { type: "page"; text: string }
   /** One of EDGEfactory's blocks: its own name and description again. */
   | { type: "reset" };
 
 export type ToProperties =
-  | { type: "block"; title: string; description: string; group: string; groups: string[]; page: string; own: boolean; changed: boolean }
+  | { type: "block"; title: string; description: string; group: string; groups: string[]; page: string; own: boolean; changed: boolean; inline?: boolean }
   /** The page drawn; with no html, the editor cannot draw markdown. */
   | { type: "preview"; of: string; html?: string }
   | { type: "saved"; error?: string };

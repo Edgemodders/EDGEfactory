@@ -1,13 +1,24 @@
 // The settings panel: slides out from the right for one block, its fields drawn from the kind's schema.
 // A choice applies at once; typing applies when it pauses or the field is left, one undo step each.
-import { BlockKind, RUNNER_NAMES, blockKind } from "../core/blocks";
-import { Block, Problem } from "../core/pipeline";
+import { BlockKind, InputPort, RUNNER_NAMES, blockKind } from "../core/blocks";
+import { Block, End, Problem, sameEnd } from "../core/pipeline";
 import { SettingSchema, settingValue, valueProblem } from "../core/settings";
 import { button, el } from "./dom";
 
 const PAUSE = 900;
 
+/** What is wired into an input that takes several, in its order. */
+export interface Source {
+  from: End;
+  title: string;
+  about: string;
+  url?: string;
+}
+
 export interface PanelHost {
+  sources(id: string, port: string): Source[];
+  /** Puts an input's wires in this order. */
+  order(to: End, from: End[]): void;
   set(id: string, key: string, value: unknown): void;
   browse(id: string, key: string): void;
   closed(): void;
@@ -30,6 +41,8 @@ export class Panel {
   /** The kind the fields were drawn from; another one, or a changed one, draws them again. */
   private kind: BlockKind | undefined;
   private fields: Field[] = [];
+  private lists: { element: HTMLElement; port: InputPort; as: string }[] = [];
+  private dragging = false;
   private problems = el("div", "problems");
   private about = el("div", "made-how");
   private timer: ReturnType<typeof setTimeout> | undefined;
@@ -58,6 +71,7 @@ export class Panel {
     if (!same) this.build(block, blockKind(block.kind));
     for (const f of this.fields) if (!f.typed) this.fill(f, block);
     this.showProblems(block, problems);
+    if (!this.dragging) for (const l of this.lists) this.fillList(l, block);
     this.about.replaceChildren(...(about.length ? [el("h3", "", "This result"), ...about.map((x) => el("p", "", x))] : []));
   }
 
@@ -73,6 +87,7 @@ export class Panel {
 
   private build(block: Block, kind: BlockKind | undefined): void {
     this.fields = [];
+    this.lists = [];
     this.kind = kind;
     const close = button("×", "Close the settings (Esc)", () => this.show(undefined), "icon");
     const head = el("header", "", el("h2", "", kind?.title ?? block.kind), close);
@@ -82,11 +97,90 @@ export class Panel {
       parts.push(el("p", "about", kind.description), el("p", "runner", `${RUNNER_NAMES[kind.runner]}.`));
       if (kind.guide) parts.push(button("Guide", "Read this block's page", () => this.host.guide(kind.kind)));
       const entries = Object.entries(kind.settings.properties);
-      if (!entries.length) parts.push(el("p", "about", "This block has no settings."));
+      for (const port of kind.inputs.filter((i) => i.list)) {
+        const l = { element: el("div", "field sources"), port, as: "" };
+        this.lists.push(l);
+        parts.push(l.element);
+      }
+      if (!entries.length && !this.lists.length) parts.push(el("p", "about", "This block has no settings."));
       for (const [key, schema] of entries) parts.push(this.field(block, key, schema));
     }
     this.element.replaceChildren(...parts, this.about);
     this.element.scrollTop = 0;
+  }
+
+  /** What is wired into an input that takes several: numbered in the order it is sent in, and dragged into another. */
+  private fillList(l: { element: HTMLElement; port: InputPort; as: string }, block: Block): void {
+    const { port } = l;
+    const all = this.host.sources(block.id, port.id);
+    const as = JSON.stringify(all);
+    if (l.as === as) return;
+    const held = document.activeElement instanceof HTMLElement && l.element.contains(document.activeElement) ? document.activeElement.dataset.from : undefined;
+    l.as = as;
+    const pictures = port.accepts.includes("image");
+    // Pictures at the inputs before this one are sent first.
+    const kinds = this.kind!.inputs;
+    const before = pictures ? kinds.slice(0, kinds.indexOf(port)).filter((i) => i.accepts.includes("image")).reduce((n, i) => n + this.host.sources(block.id, i.id).length, 0) : 0;
+    const list = el("ol");
+    const number = () => [...list.children].forEach((row, i) => (row.querySelector(".number")!.textContent = pictures ? `Image ${before + i + 1}` : String(i + 1)));
+    const put = () => {
+      const from = [...list.children].map((r) => all[Number((r as HTMLElement).dataset.index)].from);
+      if (from.some((f, i) => !sameEnd(f, all[i].from))) this.host.order({ block: block.id, port: port.id }, from);
+    };
+    for (const [i, s] of all.entries()) {
+      const row = el("li", "", el("span", "grip", "⠿"), el("span", "number"));
+      if (s.url) {
+        const img = el("img");
+        img.src = s.url;
+        img.alt = "";
+        img.draggable = false;
+        row.append(img);
+      }
+      row.append(el("span", "name", s.title, el("small", "", s.about)));
+      row.dataset.index = String(i);
+      row.dataset.from = `${s.from.block}/${s.from.port}`;
+      row.tabIndex = 0;
+      row.title = "Drag it to another place, or press Alt+Up or Alt+Down";
+      list.append(row);
+    }
+    list.addEventListener("keydown", (e) => {
+      const row = (e.target as Element).closest("li");
+      if (!row || !e.altKey || (e.key !== "ArrowUp" && e.key !== "ArrowDown")) return;
+      e.preventDefault();
+      const other = e.key === "ArrowUp" ? row.previousElementSibling : row.nextElementSibling;
+      if (!other) return;
+      if (e.key === "ArrowUp") other.before(row);
+      else other.after(row);
+      row.focus();
+      number();
+      put();
+    });
+    // The list keeps the pointer: a row that moves would lose it.
+    list.addEventListener("pointerdown", (e) => {
+      const row = (e.target as Element).closest("li");
+      if (!row || e.button !== 0) return;
+      this.dragging = true;
+      list.setPointerCapture(e.pointerId);
+      row.classList.add("held");
+      const move = (m: PointerEvent) => {
+        const middle = (x: Element) => { const r = x.getBoundingClientRect(); return r.top + r.height / 2; };
+        for (let x; (x = row.previousElementSibling) && m.clientY < middle(x);) x.before(row);
+        for (let x; (x = row.nextElementSibling) && m.clientY > middle(x);) x.after(row);
+        number();
+      };
+      list.addEventListener("pointermove", move);
+      list.addEventListener("lostpointercapture", () => {
+        list.removeEventListener("pointermove", move);
+        row.classList.remove("held");
+        this.dragging = false;
+        put();
+      }, { once: true });
+    });
+    number();
+    l.element.hidden = !all.length;
+    l.element.replaceChildren(el("label", "", `${port.title}, in order`), list,
+      el("div", "hint", pictures ? `Sent in this order. In the words, call them ${all.length > 1 ? `Image ${before + 1} and Image ${before + 2}` : `Image ${before + 1}`}. Drag to change the order.` : "Used in this order. Drag to change it."));
+    if (held) [...list.children].find((r): r is HTMLElement => (r as HTMLElement).dataset.from === held)?.focus();
   }
 
   private field(block: Block, key: string, schema: SettingSchema): HTMLElement {

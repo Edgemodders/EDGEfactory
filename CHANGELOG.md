@@ -23,7 +23,11 @@ How to keep it (the Edgemodders convention):
 - 16 blocks to lay a pipeline out with, from words and pictures to a 3D model, a prop with game materials and the Shadow Box. Those that run today: Text, Image file, Model file, Project, Text to image, Pick and Upscale. The rest say that they come later.
 - Each block's settings slide out from the right. Undo, redo and save are the editor's own.
 - The side bar lists the pipelines in the open folder and those you made or opened elsewhere, with **New Pipeline...**, and every block, with **Expand All** and **Collapse All**.
-- **Run** on a block, **Run All** and **Stop**. Branches run side by side, a failed block stops only its own branch, and a change marks what comes after it out of date.
+- **Run** on a block, **Run All** and **Stop**. Branches run side by side, an error stops only its own branch, and a change marks what comes after it out of date.
+- An error turns its block red with the reason below it, and a message names it with **Show Block**. The ✕ on the block, or **Clear Errors**, takes it away. Put it right and **Resume**, on the block or for the whole pipeline: what is done does not run again.
+- A line moves on a block that works, and along the top of the canvas, with how much of the run is done.
+- The text of a **Text** or **Note** block can be typed in the block itself, or only in its settings: a checkbox in the block's properties.
+- **Text to image** lists its reference pictures as Image 1, Image 2 and so on, in the order they are sent. Drag them into another order.
 - Every result is kept beside the pipeline and shown in its block. Arrows go through them, and the one shown goes on. **Pick** shows them side by side and waits for your choice.
 - **Text to image** through OpenAI, with your own key: REDcode's Keys when REDcode is installed. Before a paid call it says how many calls and about what they cost, and waits for a yes.
 - **Upscale** makes a picture 2 to 4 times larger on this PC.

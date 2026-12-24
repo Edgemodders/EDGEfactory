@@ -18,7 +18,7 @@ export function showProperties(context: vscode.ExtensionContext, blocks: Catalog
 class Properties {
   readonly panel: vscode.WebviewPanel;
   /** What is typed and not in its files yet. */
-  private about: { title: string; description: string } | undefined;
+  private about: { title: string; description: string; inline?: boolean } | undefined;
   private page: string | undefined;
   private timer: ReturnType<typeof setTimeout> | undefined;
 
@@ -58,6 +58,7 @@ class Properties {
     this.post({
       type: "block", title: this.about?.title ?? k.title, description: this.about?.description ?? k.description, group: this.blocks.groupOf(k), groups: this.blocks.groups.map((g) => g.name),
       page: this.page ?? this.blocks.files.page(this.kind), own: !!k.own, changed: !!shipped && (shipped.title !== k.title || shipped.description !== k.description),
+      ...(shipped?.inline ? { inline: this.about?.inline ?? k.inline } : {}),
     });
   }
 
@@ -68,7 +69,7 @@ class Properties {
         void this.draw(this.blocks.files.page(this.kind));
         return;
       case "about":
-        this.about = { title: m.title, description: m.description };
+        this.about = { title: m.title, description: m.description, inline: m.inline };
         return this.soon();
       case "page":
         this.page = m.text;
@@ -80,7 +81,7 @@ class Properties {
       case "reset": {
         const shipped = BLOCK_KINDS.find((b) => b.kind === this.kind);
         if (!shipped) return;
-        this.about = { title: shipped.title, description: shipped.description };
+        this.about = { title: shipped.title, description: shipped.description, inline: blockKind(this.kind)?.inline };
         return this.save();
       }
     }

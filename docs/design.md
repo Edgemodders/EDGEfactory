@@ -38,7 +38,7 @@ The owner, 2026-12-23: EDGEfactory is **a canvas where a visual pipeline graph i
 | The settings panel | Slides out from the block (the owner): every setting of its function or API call, the provider, the prompt, the model, the size |
 | Iterating | A block runs again on its own as often as wanted. Each run is kept as a **take**; the block shows the chosen take, arrows go through the others, and the one picked flows on. Later blocks wait for a pick |
 | Wires | From an output port to an input port of a type that fits. A wire that does not fit refuses to connect and says why |
-| State on each block | Idle, waiting, running (with progress from the service), done, failed (the reason, and Retry), **stale** (an input changed since it ran) |
+| State on each block | Idle, waiting, running (with progress from the service), done, failed (the reason, until it is cleared or put right; then Resume), **stale** (an input changed since it ran) |
 
 The canvas is a VS Code custom editor for a pipeline file (below): open the file and the canvas opens, saved with Ctrl+S like any file. It wears the EDGE look (the REDnode HUD colours, EDGEfx's buttons). EDGEfactory's side bar lists the pipelines in the open folder and the block kinds.
 
@@ -112,7 +112,7 @@ The owner: many EDGE tools would have blocks of their own, likely exposing their
 | Takes and picks | A block's runs are takes. A **Pick** block, or a block set to wait, stops the run there until the creator picks |
 | Stale | Changing a setting or an input marks the block and everything after it stale; nothing reruns by itself |
 | Kept | Each take's output is a file in the pipeline's results folder, so a pipeline reopened later shows what it made, and a rerun of a later block does not repeat the paid calls before it |
-| Failures | A failed block stops its branch only; the others go on. Retry runs it again with the same inputs |
+| Failures | A failed block stops its branch only; the others go on. Resume goes on from there, and what is done does not run again |
 | Cancel | Stop cancels the running calls where the service allows it, and marks those blocks idle |
 | Limits | Calls to one service at a time are capped (a setting), so a wide graph does not flood a provider |
 

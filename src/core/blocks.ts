@@ -47,6 +47,8 @@ export interface BlockKind {
   works?: boolean;
   /** The setting shown inside the block, for a kind whose result is what the creator typed or chose. */
   shows?: string;
+  /** What it shows can be typed in the block itself, on the canvas. */
+  inline?: boolean;
   /** Made by the person or their assistant (own.ts), not EDGEfactory's. */
   own?: boolean;
   /** Changes when what an own block does changes, so results made before are out of date. */
@@ -84,7 +86,7 @@ export const PICTURE_SETTINGS: Record<string, SettingSchema> = {
 /** EDGEfactory's own kinds, as they ship. */
 export const BLOCK_KINDS: BlockKind[] = [
   {
-    kind: "text", title: "Text", group: "Inputs", runner: "local", works: true, shows: "text",
+    kind: "text", title: "Text", group: "Inputs", runner: "local", works: true, shows: "text", inline: true,
     description: "Words for the blocks after it: a prompt, a description.",
     inputs: [],
     outputs: [{ id: "text", title: "Text", type: "text" }],
@@ -236,7 +238,7 @@ export const BLOCK_KINDS: BlockKind[] = [
     settings: settings(),
   },
   {
-    kind: "note", title: "Note", group: "Flow", runner: "none", shows: "text",
+    kind: "note", title: "Note", group: "Flow", runner: "none", shows: "text", inline: true,
     description: "A comment on the paper.",
     inputs: [],
     outputs: [],
