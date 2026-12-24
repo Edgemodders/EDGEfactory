@@ -74,11 +74,11 @@ Every test of EDGEfactory, with its steps for running again and each run's resul
 | 1 | On the **Blocks** view, press the folder icon (**New Group...**), type `Crates`, press Enter | **Crates** on top of the list, with "drag blocks here". EDGEfab and EDGEmat each have a group of their own |
 | 2 | Drag **Upscale** onto Crates, then a block from another group | Both are in Crates, and gone from where they were |
 | 3 | In the view's **...** menu press **Show Groups...**, take the checkmark off **Game**, then put it back | Game goes from the list at once, and comes back |
-| 4 | Point at **Upscale** and press its gear. Change the description, type a few lines on the page, choose a word and press **B** | A tab with the name, category, description and page. The preview follows as you type, and it says Saved |
-| 5 | Open a pipeline with an Upscale in it, open that block's settings and press **Guide** | The same tab, with what you wrote |
+| 4 | Point at **Upscale** and press its gear. Change the description. Type a few lines in the **Page** box, the large one at the bottom left, then select one word in it with the mouse and press **B** on the row of buttons above it | A tab with the name, category, description and page. The preview follows as you type, and it says Saved |
+| 5 | Open a pipeline with an Upscale in it, open that block's settings and press **Guide** | The same tab, with what you wrote. **Guide** shows only once the block's page has words in it (step 4) |
 | 6 | In the **...** menu press **Connect an Assistant (MCP)...**, then **Connect Claude Code**. Start a new Claude Code session and ask: "Make me an EDGEfactory block that takes a few words about a prop and gives three names for it, with a script, no online service" | It says EDGEfactory is connected. After the session made the block, it is in the Blocks view by itself |
 | 7 | In a pipeline, wire a **Text** into the new block and press **Run All** | A question whether its script may run. **Read the Script** shows it. After **Allow and Run**, three names show in the block |
-| 8 | Ask the same Claude Code session to make it give five names, then press **Run All** | The block says it is out of date. The question comes again, then five names |
+| 8 | Go back to the Claude Code session from step 6 and ask: "Change that EDGEfactory block so it gives five names". Then press **Run All** on the pipeline from step 7 | The block says it is out of date. The question comes again, then five names |
 | 9 | **Look:** is the properties tab what you had in mind? | Yes or no |
 
 | Run | By | Result |
