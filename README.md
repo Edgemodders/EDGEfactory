@@ -15,10 +15,10 @@ An AI automation and pipeline builder for Cyberpunk 2077: a concept goes in, a g
 - **A canvas of blocks**: text to image, image to views, image to 3D, EDGEfab and EDGEmat steps, the Shadow Box, wired into a graph you build by hand or an assistant builds from your description.
 - **One of the EDGE tools**: it works beside them, such as EDGEfab for props and EDGEmat for materials, rather than in place of them.
 
-**[Docs](https://edgemodders.github.io/EDGEfactory/)** &middot; [Blocks and groups](docs/blocks.md) &middot; [Design](docs/design.md) &middot; [Build plan](docs/build-plan.md) &middot; [Changelog](CHANGELOG.md) &middot; [Tests](docs/testing.md)
+**[Docs](https://edgemodders.github.io/EDGEfactory/)** &middot; [The canvas](docs/canvas.md) &middot; [Pipelines](docs/pipelines.md) &middot; [Blocks and groups](docs/blocks.md) &middot; [Design](docs/design.md) &middot; [Build plan](docs/build-plan.md) &middot; [Changelog](CHANGELOG.md) &middot; [Tests](docs/testing.md)
 
 > [!NOTE]
-> **Status: F2, running, done on 2026-12-24: its hand test passed. Nothing is released and there is nothing to install yet.** Pipelines can be laid out, and the first blocks run: words, pictures from this PC, Text to image, Pick and Upscale. Blocks can be put in groups of your own, and an assistant can make new ones over MCP (built 2026-12-24, its hand test not run). An error shows on its block, and the run goes on from there once it is put right (built 2026-12-24, its hand test not run). The design is in [docs/design.md](docs/design.md), with the phases F1 to F6 ([build plan](docs/build-plan.md)).
+> **Status: F2, running, done on 2026-12-24, and what the owner asked for since. Nothing is released and there is nothing to install yet.** On the canvas, pipelines are laid out and run: words, pictures from this PC, Text to image through OpenAI or Google Gemini, Pick and Upscale. An error shows on its block, and the run goes on from there once it is put right. A pipeline can be a block in another. An assistant can make new blocks over MCP. Two hand tests are left to run: opening a pipeline, and Google Gemini ([Tests](docs/testing.md)). Next: images to a 3D model, and blocks for EDGEfx's effects, both planned and not agreed yet ([Build plan](docs/build-plan.md)). The design, with the phases F1 to F6, is in [docs/design.md](docs/design.md).
 
 ## Repo layout
 
@@ -29,7 +29,7 @@ An AI automation and pipeline builder for Cyberpunk 2077: a concept goes in, a g
 | `test/` | Unit tests, `npm test` |
 | `docs/` | The docs site, published at https://edgemodders.github.io/EDGEfactory/ |
 | `nexus/` | The Nexus Mods page source and upload settings (no page yet) |
-| `tools/` | `smoke/` tries the packaged extension in a VS Code of its own; `brand/` renders the banner, icon and badges; `release-notes.mjs`, `nexus-zip.mjs` and `nexus-words.mjs` serve the Release workflow; `release/readme-check.mjs` is shared with the other EDGE repos |
+| `tools/` | `smoke/` tries the packaged extension in a VS Code of its own; `brand/` renders the banner, icon and badges; `package-edgekit.mjs` packages the copy for EDGEkit; `release-notes.mjs`, `nexus-zip.mjs` and `nexus-words.mjs` serve the Release workflow; `release/readme-check.mjs` is shared with the other EDGE repos |
 
 ## Build
 
