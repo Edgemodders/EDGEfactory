@@ -211,6 +211,57 @@ Asked for by the owner on 2026-12-24; the plan, agreed the same day: the block, 
 | In the blocks' place (0.10.1) | `replaceOps` in `src/core/ops.ts`, one change to undo. A port that both the blocks and the rest use is not a loose end: the new file marks it under `"exposed"`, and `pipelineKind` shows it. An input outside that takes several keeps its order; one inside gets the inner wires first |
 | Not in it | Older results of a block inside cannot be gone through on the pipeline block; open it from there to do that (0.11.0) |
 
+## F3 Images to a model: the plan (proposed 2026-12-24, not agreed yet)
+
+**Goal:** from a picture to a textured 3D model, on the canvas, the model seen turning in its block. Asked for by the owner with the EDGEfx blocks below.
+
+| Step | What is built | Hand test, and what it costs |
+|---|---|---|
+| F3a Pictures | **Edit image**: a picture and words in, the changed picture out, through OpenAI or Google Gemini. **Image to views**: a picture, and words if wanted, become one picture with the front, left, back and right of the same thing, which the block shows cut into four with their names. Edit image takes views too, and changes all four alike | A prop from Text to image, its four views, one change by words. About $0.20 |
+| F3b The model | **Image to 3D** through Tripo, from the four views. Settings: **In parts** (on), **Detail** (standard, high) | One prop. 60 Tripo credits in parts, 80 in high detail, 40 in one piece |
+| F3c Seeing it | A model shows in its block as a picture at first, and turns under the mouse once clicked, one block at a time. **Model file** gets the same | No cost |
+
+| Question | Proposed |
+|---|---|
+| Whose code calls Tripo | EDGEfab's, from npm (`@edgemodders/edgefab-core` 0.2.1: `generateModel`, `tripoCredits`, `tripoBalance`), and its prompt for the four views (`viewsPrompt`). So both tools make the same model, and a fix in one place serves both |
+| One picture without views | Not at first: EDGEfab found that four views give a truer model, and its core takes words or four views. Wire **Image to views** between |
+| What it costs | The question before a run gets credits beside dollars: how many, and the balance left. The credits are what Tripo charged EDGEfab on 2026-11-09 |
+| A model that takes minutes | About 2 to 3. Its task number is kept as soon as Tripo gives it, so closing the editor does not lose a model that was paid for: the next run fetches it |
+| Licences | Asked once: is the Tripo plan paid or free. Each result records the service, the model, the plan, the words and the date. On the free plan Tripo keeps all rights to a model (EDGEfab's docs/plan.md, from Tripo's terms), and the block says so |
+| Upscale through a service | Left out until a pipeline needs it: the one on this PC works |
+
+## EDGEfx's blocks: the plan (proposed 2026-12-24, not agreed yet)
+
+**Goal** (the owner, 2026-12-24): blocks that make effects with EDGEfx and show them live in the game, from a picture made or one of one's own, with the effect's animation to be seen.
+
+| Block | In | Out | What it does |
+|---|---|---|---|
+| **Effect picture** | Words, and a picture to go by if wanted | `sheet` | Draws 64 pictures of one motion, 8 by 8, as EDGEfx's From Words does, through OpenAI or Google Gemini. **The block plays it.** About $0.11 with OpenAI, by EDGEfx's own trial |
+| **Effect** | A `sheet`, or any `image` (from Text to image, or Image file); none: a puff of the game's smoke | `effect` | Makes the effect with EDGEfx. Settings: **Start from** (one burst, one spot again and again, scattered, rising, or one of the ten of the game's), **Colour**, **Metres across**, **Seconds**, and for a sheet of one's own its **Columns** and **Rows** |
+| **Change effect** | `effect` | `effect` | Size, how many, life, speed and colour, as EDGEfx's Change |
+| **Play in the game** | `effect` | | Plays it in the running game, in front of V or where V looks, until **Stop**. With **Live** on, each new result plays by itself: draw another picture and see it in the game |
+
+`sheet` and `effect` are new wire types. A `sheet` goes wherever a picture does. **Add to project** (F4) takes an `effect` too.
+
+**Seeing the animation**, in three steps:
+
+| Step | What is seen | Needs |
+|---|---|---|
+| 1 | The sheet plays in **Effect picture** and in **Effect**, in the effect's colour and at its speed. It is the picture's animation, not how the particles move | Nothing new: the order the game plays a sheet in is known (EDGEfx's docs/testing.md) |
+| 2 | The whole effect, live in the game, with **Play in the game** | The game running with REDnode and EDGEfx's app. A change plays without a restart |
+| 3 | A short film of it in the block, taken from the game as it plays | Unverified: REDnode gives an assistant one picture of the game at a time, and whether an editor can have several a second is to be found out. A request to REDnode if not |
+
+**What is needed from EDGEfx first.** Its functions are inside the extension: it has an MCP server for assistants, but gives other tools nothing to call, and tools do not call each other's servers (EDGEfab's docs/tools-together.md). So a `request` issue to EDGEfx, on the owner's word, for an extension API (`apiVersion` 1):
+
+| Call | For |
+|---|---|
+| `sheetPrompt(words, kind)`, `readySheet(file, kind, into)` | What to ask the image service, and the picture that comes back made into a sheet. EDGEfactory makes the paid call, so there is one cost question for a run |
+| `create({ name, start, colour, metres, seconds, picture, into })` | An effect in a folder of the caller's, not on EDGEfx's Desk, so each result keeps its own. Answers the file, and the sheet it plays with its grid and speed |
+| `change(file, changes, into)` | A changed copy |
+| `play(file, { where, ahead })`, `stop()` | Live in the game, with the reason in words when it cannot |
+
+**Order proposed:** the request to EDGEfx first, since its session needs time to build it. F3a meanwhile, then EDGEfx's blocks as soon as the API is there, else F3b and F3c.
+
 ## Later phases: what each builds on
 
 | Phase | Builds on | First steps |
