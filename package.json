@@ -456,13 +456,6 @@
           "when": "false"
         }
       ],
-      "viewContainer/title": [
-        {
-          "command": "edgefactory.openDocs",
-          "when": "viewContainer == workbench.view.extension.edgefactory",
-          "group": "navigation"
-        }
-      ],
       "webview/context": [
         {
           "command": "edgefactory.makePipeline",
@@ -517,6 +510,7 @@
     "test": "node esbuild.mjs --tests && node --test \"dist-test/*.test.cjs\"",
     "vscode:prepublish": "node esbuild.mjs --production",
     "package": "vsce package --no-dependencies --readme-path README.marketplace.md",
+    "package:edgekit": "node tools/package-edgekit.mjs",
     "nexus-zip": "node tools/nexus-zip.mjs",
     "nexus:pull": "node ../EDGErepo/tools/nexus/nexus.mjs pull",
     "nexus:status": "node ../EDGErepo/tools/nexus/nexus.mjs status",

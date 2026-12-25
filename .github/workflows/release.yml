@@ -28,7 +28,8 @@
 #                                               dev PC with the release's zip: it skips what is
 #                                               already done
 #
-# One .vsix for every platform: EDGEfactory has no native parts. The tokens are Edgemodders
+# One .vsix for every platform: EDGEfactory has no native parts. Open VSX gets a second copy, for EDGEkit
+# (tools/package-edgekit.mjs). The tokens are Edgemodders
 # organisation secrets, shared with REDnode's, REDcode's, EDGEdeck's and EDGEwave's workflows; if
 # they are limited to selected repos, EDGEfactory must be added to them (Organisation settings >
 # Secrets and variables > Actions).
@@ -139,6 +140,14 @@ jobs:
           mkdir -p dist
           node_modules/.bin/vsce package --no-dependencies --readme-path README.marketplace.md --out "${VSIX}"
 
+      # Open VSX, where EDGEkit gets its extensions, takes a copy with the book in EDGEkit's side bar header. The
+      # Marketplace, GitHub and Nexus get the plain one: VS Code reports that menu as an error of the extension.
+      - name: Package it for EDGEkit
+        run: |
+          out="${GITHUB_WORKSPACE}/dist/open-vsx/edgefactory-${VERSION}.vsix"
+          node tools/package-edgekit.mjs --out "${out}"
+          echo "OPENVSX=${out}" >> "$GITHUB_ENV"
+
       - name: Nexus zip
         run: node tools/nexus-zip.mjs
 
@@ -147,6 +156,7 @@ jobs:
           name: edgefactory-${{ env.VERSION }}
           path: |
             dist/edgefactory-${{ env.VERSION }}.vsix
+            dist/open-vsx/edgefactory-${{ env.VERSION }}.vsix
             dist/EDGEfactory-${{ env.VERSION }}-nexus.zip
           if-no-files-found: error
 
@@ -167,7 +177,7 @@ jobs:
             echo "::warning::OVSX_PAT is not set; not published to Open VSX"
             exit 0
           fi
-          node_modules/.bin/ovsx publish "${VSIX}" --pat "${OVSX_PAT}" --skip-duplicate
+          node_modules/.bin/ovsx publish "${OPENVSX:-${VSIX}}" --pat "${OVSX_PAT}" --skip-duplicate
 
       # Makes the tag too (--target: this commit).
       - name: GitHub release

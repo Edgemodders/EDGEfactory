@@ -21,10 +21,13 @@ test("every view has a page, a command and a book on its title bar, hidden from 
   assert.ok(commands.has("edgefactory.openDocs") && !hidden.has("edgefactory.openDocs"), "EDGEfactory: Open the Docs in the palette");
 });
 
-test("the side bar's own header has a book to the front page, on EDGEfactory's container only (EDGEkit shows it)", () => {
-  assert.deepEqual(pkg.contributes.menus["viewContainer/title"], [{ command: "edgefactory.openDocs", when: "viewContainer == workbench.view.extension.edgefactory", group: "navigation" }]);
+test("the book in EDGEkit's side bar header is only in the copy packaged for EDGEkit: VS Code reports its menu as an error", () => {
+  assert.equal(pkg.contributes.menus["viewContainer/title"], undefined);
+  assert.equal(pkg.enabledApiProposals, undefined, "nor asked for: the Marketplace refuses that");
+  const script = fs.readFileSync(path.resolve(__dirname, "..", "tools", "package-edgekit.mjs"), "utf8");
+  const command = /const COMMAND = "([^"]+)"/.exec(script)?.[1];
+  assert.equal(pkg.contributes.commands.find((c: { command: string }) => c.command === command)?.icon, "$(book)");
   assert.deepEqual(pkg.contributes.viewsContainers.activitybar.map((c: { id: string }) => c.id), ["edgefactory"]);
-  assert.equal(pkg.enabledApiProposals, undefined, "no proposed API asked for");
 });
 
 test("the canvas's tab and the properties tab have a book to their own page", () => {
