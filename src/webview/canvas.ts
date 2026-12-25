@@ -2,6 +2,7 @@
 // the right. Blocks are elements, wires one SVG layer. A change shows here at once and goes to the
 // extension as data (core/ops.ts), which writes it into the file and sends the file's pipeline back.
 import { BlockKind, InputPort, OutputPort, PIPELINE_PREFIX, blockKind, findKinds, pipelineKinds, setKinds, setPipelineKinds } from "../core/blocks";
+import { knowEmbedded } from "../core/embedded";
 import { Op, applyOps, clipOf, clipText, connectOps, duplicateOps, pasteOps, readClip } from "../core/ops";
 import { Block, End, GRID, Pipeline, Problem, View, Wire, checkPipeline, findBlock, highestId, nextId, outputType, sameWire, snap, titleOf } from "../core/pipeline";
 import { settingValue } from "../core/settings";
@@ -14,11 +15,17 @@ import { Panel } from "./panel";
 
 interface Kept {
   view?: View;
+  /** Those of the embedded pipelines looked at, by the way to each. */
+  views?: Record<string, View>;
 }
 declare function acquireVsCodeApi(): { postMessage(m: ToExtension): void; getState(): Kept | undefined; setState(s: Kept): void };
 const vscode = acquireVsCodeApi();
 
 let pipeline: Pipeline | undefined;
+/** The embedded pipeline shown, by the blocks on the way to it; none: the file's own pipeline. */
+let scope: string[] = [];
+/** Its ports with a wire outside it: the side, the block and the port. */
+let outside = new Set<string>();
 let problems: Problem[] = [];
 let view: View = { x: 0, y: 0, zoom: 1 };
 let viewSet = false;
@@ -110,7 +117,7 @@ function change(ops: Op[]): boolean {
     say((err as Error).message);
     return false;
   }
-  vscode.postMessage({ type: "ops", seq: ++seq, ops });
+  vscode.postMessage({ type: "ops", seq: ++seq, ops, scope });
   render();
   return true;
 }
@@ -179,14 +186,30 @@ let touched = false;
 for (const type of ["pointerdown", "wheel", "keydown"]) window.addEventListener(type, () => (touched = true), true);
 
 function load(m: Extract<ToPage, { type: "load" }>): void {
+  const to = (m.way ?? []).flatMap((w) => w.id ?? []);
+  const other = to.join() !== scope.join();
+  if (other) {
+    // What is typed belongs to the pipeline that goes.
+    flush();
+    panel.show(undefined);
+    closeSearch();
+  }
   if (m.ack < seq) return; // it does not hold the newest change yet: the answer to that one follows
+  const from = scope;
+  if (other) {
+    scope = to;
+    select([]);
+    if (m.state) runs = m.state.blocks;
+  }
+  drawWay(m.way ?? []);
   broken.hidden = !m.error;
   if (m.error) opened();
   if (m.error) {
     broken.replaceChildren(el("h2", "", "This pipeline cannot be shown"), el("p", "", m.error), button("Open as Text", "Put it right in the text editor", () => vscode.postMessage({ type: "openText" })));
   }
-  pipeline = m.pipeline;
+  pipeline = m.pipeline && knowEmbedded(m.pipeline);
   folder = m.folder ?? "";
+  outside = new Set((m.outside ?? []).map((e) => `${e.side} ${e.block}.${e.port}`));
   // A block that had results keeps its number, so a new one never shows them.
   if (pipeline) highest = Math.max(highest, highestId(pipeline), m.highest ?? 0);
   render();
@@ -197,6 +220,14 @@ function load(m: Extract<ToPage, { type: "load" }>): void {
     const kept = vscode.getState()?.view;
     if (kept) touched = true, setView(kept);
     else fit();
+  } else if (pipeline && other) {
+    const kept = scope.length ? vscode.getState()?.views?.[scope.join()] : vscode.getState()?.view;
+    touched = !!kept;
+    if (kept) setView(kept);
+    else fit();
+    showFirst();
+    // Back out of one: its block is the one selected.
+    if (from.length > scope.length && findBlock(pipeline, from[scope.length])) select([from[scope.length]]);
   }
 }
 
@@ -228,7 +259,7 @@ function render(): void {
   for (const b of p?.blocks ?? []) {
     const mine = problems.filter((x) => x.block === b.id).map((x) => x.text);
     const wired = p!.wires.filter((w) => w.from.block === b.id || w.to.block === b.id);
-    const as = JSON.stringify([edition, b.kind, b.settings, mine, wired, blockKind(b.kind)?.outputs.map((o) => outputType(p!, { block: b.id, port: o.id })), runs[b.id]]);
+    const as = JSON.stringify([edition, b.kind, b.settings, mine, wired, blockKind(b.kind)?.outputs.map((o) => outputType(p!, { block: b.id, port: o.id })), runs[b.id], [...outside].filter((x) => x.split(/[ .]/)[1] === b.id)]);
     let d = drawn.get(b.id);
     if (!d) {
       d = { element: el("section", "block"), as: "", pictures: new Map() };
@@ -299,13 +330,15 @@ function fillBlock(element: HTMLElement, b: Block, wrong: string[], wired: Wire[
       const input = side === "in" ? (port as InputPort) : undefined;
       const type = input ? (input.accepts.length === 1 ? input.accepts[0] : "any") : outputType(pipeline!, { block: b.id, port: port.id });
       const has = wired.some((w) => (input ? w.to.block === b.id && w.to.port === port.id : w.from.block === b.id && w.from.port === port.id));
-      const row = el("div", `port${has ? " wired" : ""}${port.list ? " many" : ""}${input?.optional ? " optional" : ""}`, el("i"), el("span", "", port.title));
+      const out = outside.has(`${side} ${b.id}.${port.id}`);
+      const row = el("div", `port${has || out ? " wired" : ""}${port.list ? " many" : ""}${input?.optional ? " optional" : ""}`, el("i"), el("span", "", port.title));
       row.dataset.port = port.id;
       row.dataset.side = side;
       row.dataset.type = input ? input.accepts[0] : type;
       row.title = input
-        ? `${port.title}: takes ${typeNames(input.accepts)}${input.list ? ", any number" : ""}${input.optional ? " (optional)" : has ? "" : ". It needs a wire"}`
+        ? `${port.title}: takes ${typeNames(input.accepts)}${input.list ? ", any number" : ""}${input.optional ? " (optional)" : has || out ? "" : ". It needs a wire"}`
         : `${port.title}: gives ${typeName(type)}${port.list ? ", several" : ""}`;
+      if (out) row.title += `. It has a wire outside ${wayBar.lastChild?.textContent ?? "this pipeline"}`;
       c.append(row);
     }
     return c;
@@ -640,7 +673,8 @@ function drawView(): void {
 function setView(v: View): void {
   view = v;
   drawView();
-  vscode.setState({ ...vscode.getState(), view });
+  const kept = vscode.getState();
+  vscode.setState(scope.length ? { ...kept, views: { ...kept?.views, [scope.join()]: view } } : { ...kept, view });
 }
 
 /** The part of the window with nothing over it. */
@@ -1236,7 +1270,7 @@ function makePipeline(): void {
   if (!pipeline || !selected.size) return say("Select the blocks to make a pipeline of first.");
   endNudge();
   flush();
-  vscode.postMessage({ type: "makePipeline", clip: clipText(clipOf(pipeline, [...selected]), folder) });
+  vscode.postMessage({ type: "makePipeline", clip: clipText(clipOf(pipeline, [...selected]), folder), scope });
 }
 
 /** Words are being typed or are selected: the browser's own cut, copy and paste. */
@@ -1297,7 +1331,8 @@ window.addEventListener("keydown", (e) => {
     else if (panel.open) {
       flush();
       panel.show(undefined);
-    } else select([]);
+    } else if (selected.size || selectedWire || !scope.length) select([]);
+    else enter(scope.slice(0, -1));
     return handled();
   }
   if (inField(e) || drag || !pipeline) return;
@@ -1370,6 +1405,27 @@ function drawLook(from: string | undefined): void {
   lookFrom.textContent = from ?? "";
   lookBar.title = from ? `This pipeline is a block in ${from}. What you see and run here is that block's: run there, pick there, kept there.` : "";
 }
+/** Shows another pipeline of this file: an embedded one, or one around it. */
+function enter(to: string[]): void {
+  endNudge();
+  flush();
+  vscode.postMessage({ type: "enter", scope: to });
+}
+/** The way to the embedded pipeline shown, each pipeline on it a button back to it. */
+const wayBar = el("nav");
+wayBar.id = "way";
+wayBar.hidden = true;
+wayBar.setAttribute("aria-label", "Where this pipeline is");
+function drawWay(way: { id?: string; name: string }[]): void {
+  wayBar.hidden = way.length < 2;
+  wayBar.replaceChildren(...way.flatMap((w, i) => {
+    if (i === way.length - 1) return [el("b", "", w.name)];
+    const back = button(w.name, i === way.length - 2 ? `Back to ${w.name} (Esc)` : `Back to ${w.name}`, () => enter(scope.slice(0, i)));
+    return [back, el("span", "", "›")];
+  }));
+}
+const topBars = el("div", "", wayBar, lookBar);
+topBars.id = "top";
 const topFill = el("i");
 const topLine = el("div", "", topFill);
 topLine.id = "progress";
@@ -1417,7 +1473,7 @@ document.addEventListener("click", (e) => {
   setTimeout(() => b.classList.remove("hit"), 100);
 });
 
-document.body.append(paper, pageView, palette, rail, panel.element, bar, problemList, lookBar, topLine, note, broken);
+document.body.append(paper, pageView, palette, rail, panel.element, bar, problemList, topBars, topLine, note, broken);
 drawView();
 paper.focus();
 vscode.postMessage({ type: "ready" });

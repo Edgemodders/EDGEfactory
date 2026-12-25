@@ -274,8 +274,12 @@ export function setKinds(kinds: readonly BlockKind[]): void {
 }
 
 export function blockKind(kind: string): BlockKind | undefined {
-  return byKind.get(kind) ?? pipeKinds.get(kind);
+  return byKind.get(kind) ?? pipeKinds.get(kind) ?? embeddedKinds.get(kind);
 }
+
+/** The kinds of the embedded pipelines' blocks seen (embedded.ts). One is never another thing later, so none is taken away. */
+const embeddedKinds = new Map<string, BlockKind>();
+export const addEmbeddedKind = (kind: BlockKind): void => void embeddedKinds.set(kind.kind, kind);
 
 let pipeKinds = new Map<string, BlockKind>();
 /** Puts the pipelines that can be blocks in place (pipes.ts): every one known, by its kind. */

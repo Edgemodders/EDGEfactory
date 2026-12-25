@@ -9,7 +9,7 @@ import { Catalogue } from "./catalogue";
 import { blockKind } from "./core/blocks";
 import { Op } from "./core/ops";
 import { Block, Pipeline, findBlock, newPipeline, titleOf } from "./core/pipeline";
-import { Flat, flatten } from "./core/pipes";
+import { Flat, Spot, flatten } from "./core/pipes";
 import { Progress, Take, Value, World, isPick, makesTakes } from "./core/state";
 import { SERVICES, serviceKey } from "./keys";
 import { BlockView, TakeView } from "./messages";
@@ -32,9 +32,10 @@ const PREVIEW_LIMIT = 16 * 1024 * 1024;
 export interface Canvas {
   readonly document: vscode.TextDocument;
   pipeline(): Pipeline | undefined;
-  write(ops: Op[]): Promise<void>;
+  /** Changes the file; `scope` is the way to an embedded pipeline, for blocks in one. */
+  write(ops: Op[], scope?: readonly string[]): Promise<void>;
   showState(): void;
-  reveal(block: string): void;
+  reveal(block: string, scope?: readonly string[]): void;
 }
 
 /** A place inside a pipeline's run: the pipeline block on its canvas, and the ones inside that, by id and by title; none: the canvas itself. */
@@ -52,7 +53,11 @@ export interface Watcher {
 }
 
 /** Blocks to go to once the canvas of their file is open again, by its address. */
-const wanted = new Map<string, string>();
+const wanted = new Map<string, Wanted>();
+export interface Wanted {
+  id: string;
+  scope: readonly string[];
+}
 
 export class Runs {
   private readonly open = new Map<string, Run>();
@@ -102,7 +107,7 @@ export class Run {
       allow: (kinds) => this.allow(kinds),
       agree,
       key: async (service) => (STAND_IN ? "stand-in" : serviceKey(this.context, service)),
-      newest: async (id) => this.write([{ op: "take", ...this.place(id) }]),
+      newest: async (id) => this.pick(this.flat().spots.get(id)),
       failed: (errors) => this.tell(errors),
       changed: () => this.changed(),
       atOnce: () => vscode.workspace.getConfiguration("edgefactory").get("atOnce", 2),
@@ -141,25 +146,25 @@ export class Run {
   private tell(errors: Trouble[]): void {
     const toast = (text: string, inner: string) => {
       const show = "Show Block";
-      const block = this.place(inner).id;
-      void vscode.window.showErrorMessage(text, show).then((answer) => answer === show && this.reveal(block));
+      const spot = this.flat().spots.get(inner);
+      void vscode.window.showErrorMessage(text, show).then((answer) => answer === show && spot && this.reveal(spot));
     };
     const say = (e: Trouble) => `${e.title}: ${e.why}`;
     if (errors.length <= 3) for (const e of errors) toast(say(e), e.block);
     else toast(`${errors.length} blocks have errors. The first is ${say(errors[0])}`, errors[0].block);
   }
 
-  private reveal(block: string): void {
+  private reveal({ id, scope }: Spot): void {
     const [canvas] = this.canvases;
-    if (canvas) return canvas.reveal(block);
-    this.toReveal = block;
+    if (canvas) return canvas.reveal(id, scope);
+    this.toReveal = { id, scope };
     void vscode.commands.executeCommand("vscode.openWith", this.uri, "edgefactory.canvas");
   }
 
-  get toReveal(): string | undefined {
+  get toReveal(): Wanted | undefined {
     return wanted.get(this.uri.toString());
   }
-  set toReveal(block: string | undefined) {
+  set toReveal(block: Wanted | undefined) {
     if (block) wanted.set(this.uri.toString(), block);
     else wanted.delete(this.uri.toString());
   }
@@ -200,18 +205,19 @@ export class Run {
     return flatten(this.pipeline(), this.inside);
   }
 
-  /** Where a running block is on the canvas: itself, or the pipeline block it is inside. */
-  private place(id: string): { id: string; inside?: string } {
-    const at = this.flat().owners.get(id);
-    return at ? { id: at.block, inside: at.inner } : { id };
+  /** Keeps which result goes on from a block that runs, where the file has it; none: its newest. */
+  private async pick(spot: Spot | undefined, take?: string, key?: string): Promise<void> {
+    if (!spot) return;
+    const { id, inside, scope } = spot;
+    await [...this.canvases][0]?.write([{ op: "take", id, ...(inside ? { inside } : {}), ...(take ? { take, key } : {}) }], scope);
   }
 
   /** What runs for a block of a canvas: itself, or the blocks inside a pipeline block. With no block, all there is at the place. */
   within(id: string | undefined, at = TOP, flat = this.flat()): string[] | undefined {
     if (id === undefined && !at.path.length) return undefined;
-    const full = [...at.path, ...(id === undefined ? [] : [id])].join("-");
-    const inner = [...flat.owners.keys()].filter((x) => x.startsWith(`${full}-`));
-    return inner.length ? inner : [full];
+    const path = [...at.path, ...(id === undefined ? [] : [id])];
+    const own = flat.at(path);
+    return own === undefined ? flat.under(path) : [own];
   }
 
   /**
@@ -232,15 +238,11 @@ export class Run {
     }
     const what = ids.flatMap((id) => {
       const inner = this.within(id, at, flat)!;
-      if (inner.length === 1 && inner[0] === [...at.path, id].join("-")) return findBlock(flat.pipeline, inner[0]) ? inner : [];
+      if (flat.at([...at.path, id]) !== undefined) return inner;
       const { makes, left } = undone(inner);
       return left.length ? left : makes;
     });
     return this.runner.start(what);
-  }
-
-  private async write(ops: Op[]): Promise<void> {
-    await [...this.canvases][0]?.write(ops);
   }
 
   private changed(): void {
@@ -251,26 +253,28 @@ export class Run {
 
   /** The result that goes on from a block: one of its own, or for a Pick, one of the block's before it. */
   async choose(shown: string, takeId: string, inside?: string, place = TOP): Promise<void> {
-    const id = [...place.path, shown, ...(inside === undefined ? [] : [inside])].join("-");
+    const flat = this.flat();
+    const id = inside ?? flat.at([...place.path, shown]) ?? "";
     const s = this.runner.see().get(id);
     const take = s?.takes.find((t) => t.id === takeId);
-    const block = findBlock(this.flat().pipeline, id);
-    const at = this.place(id);
+    const block = findBlock(flat.pipeline, id);
+    const spot = flat.spots.get(id);
     if (!s || !take || !block) return;
-    if (isPick(block.kind)) return this.write([{ op: "take", ...at, take: `${s.picksFrom}/${takeId}`, key: s.key }]);
+    if (isPick(block.kind)) return this.pick(spot, `${s.picksFrom}/${takeId}`, s.key);
     // The newest goes on by itself, unless it was made with other settings: then the choice is the person's.
     const plain = take === s.takes[s.takes.length - 1] && take.key === s.key;
-    await this.write([plain ? { op: "take", ...at } : { op: "take", ...at, take: takeId, key: s.key }]);
+    await (plain ? this.pick(spot) : this.pick(spot, takeId, s.key));
   }
 
   /** The picture a block shows, or the one of its takes named; for a pipeline block, one of its ports' or of a Pick's in it. */
   fileOf(id: string, which: { take?: string; port?: string; inside?: string } = {}, at = TOP): string | undefined {
     const seen = this.runner.see();
+    const flat = this.flat();
     if (which.port !== undefined) {
-      const end = portAt([...at.path, id], which.port, this.flat());
+      const end = portAt([...at.path, id], which.port, flat);
       return seen.get(end.block)?.outputs[end.port]?.file;
     }
-    const s = seen.get([...at.path, id, ...(which.inside === undefined ? [] : [which.inside])].join("-"));
+    const s = seen.get(which.inside ?? flat.at([...at.path, id]) ?? "");
     const take = which.take ? s?.takes.find((t) => t.id === which.take) : s?.take;
     return imageIn(take?.outputs ?? s?.outputs)?.file;
   }
@@ -282,10 +286,11 @@ export class Run {
     const flat = this.flat();
     const blocks = Object.fromEntries(shown.blocks.flatMap((b) => {
       const path = [...at.path, b.id];
-      const inner = this.within(b.id, at, flat)!;
-      if (inner.length > 1 || inner[0] !== path.join("-")) return [[b.id, this.pipeView(b, { path, names: [...at.names, titleOf(b)] }, inner, flat, seen, address)]];
-      const s = seen.get(inner[0]);
-      return s ? [[b.id, this.view(s, address)]] : []; // one not saved yet, on a canvas of a pipeline inside
+      const s = seen.get(flat.at(path) ?? "");
+      if (s) return [[b.id, this.view(s, address)]];
+      const inner = flat.under(path);
+      // Neither: one not saved yet, on a canvas of a pipeline inside.
+      return inner.length || b.pipeline ? [[b.id, this.pipeView(b, { path, names: [...at.names, titleOf(b)] }, inner, flat, seen, address)]] : [];
     }));
     return { blocks, ...(progress ? { progress } : {}) };
   }
@@ -315,7 +320,7 @@ export class Run {
     });
     const picks = all.filter((x) => isPick(x.block.kind) && x.s.takes.length).map((x) => {
       const v = this.view(x.s, address);
-      return { inner: x.id.slice(at.path.join("-").length + 1), title: name(x.block), takes: v.takes, ...(v.take ? { take: v.take } : {}), waits: picking(x) };
+      return { inner: x.id, title: name(x.block), takes: v.takes, ...(v.take ? { take: v.take } : {}), waits: picking(x) };
     });
     return {
       status, takes: [], results, picks,

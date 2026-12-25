@@ -5,13 +5,19 @@ import * as vscode from "vscode";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { BlockKind, blockKind, pipelineKinds, setPipelineKinds } from "./core/blocks";
-import { FILE_ENDING, Pipeline, parsePipeline } from "./core/pipeline";
-import { PIPELINE_KIND, brokenPipelineKind, fileOfKind, loopKind, pipelineKind, pipelineKindOf, pipesIn, pipesOut, sameFile, withFullPaths } from "./core/pipes";
+import { Block, FILE_ENDING, Pipeline, parsePipeline } from "./core/pipeline";
+import { PIPELINE_KIND, Paths, brokenPipelineKind, fileOfKind, loopKind, pipelineKind, pipelineKindOf, pipesIn, pipesOut, sameFile, withFullPaths } from "./core/pipes";
 import { Groups } from "./messages";
 import { canon, pathsOf } from "./paths";
 import { PipelinesView } from "./views";
 
 const key = (file: string) => file.replace(/\\/g, "/").toLowerCase();
+
+/** Its blocks, those of its embedded pipelines too. */
+const everyBlock = (p: Pipeline): Block[] => p.blocks.flatMap((b) => [b, ...(b.pipeline ? everyBlock(b.pipeline) : [])]);
+/** The pipeline files it names, in full. */
+const namedIn = (p: Pipeline, paths: Paths): string[] =>
+  everyBlock(p).flatMap((b) => (b.kind === PIPELINE_KIND && !b.pipeline && typeof b.settings.file === "string" && b.settings.file.trim() ? [paths.full(b.settings.file)] : []));
 
 interface Read {
   pipeline?: Pipeline;
@@ -62,16 +68,14 @@ export class Pipes implements vscode.Disposable {
     const file = canon(from);
     const paths = pathsOf(file);
     let added = false;
-    for (const b of p.blocks) {
-      const named = b.kind === PIPELINE_KIND && typeof b.settings.file === "string" && b.settings.file.trim() ? paths.full(b.settings.file) : undefined;
-      if (named && !this.kinds.has(key(`pipeline:${named}`))) {
-        this.named.add(named);
-        this.kindOf(named);
-        added = true;
-      }
+    for (const named of namedIn(p, paths)) {
+      if (this.kinds.has(key(`pipeline:${named}`))) continue;
+      this.named.add(named);
+      this.kindOf(named);
+      added = true;
     }
     const inside = pipesIn(p, paths, file);
-    for (const b of inside.blocks) if (b.kind.includes("|in:") && !blockKind(b.kind)) this.put(loopKind(blockKind(`pipeline:${fileOfKind(b.kind)}`)!, file), `${b.kind}`);
+    for (const b of everyBlock(inside)) if (b.kind.includes("|in:") && !blockKind(b.kind)) this.put(loopKind(blockKind(`pipeline:${fileOfKind(b.kind)}`)!, file), `${b.kind}`);
     if (added) this.changed.fire();
     return inside;
   }
@@ -93,7 +97,7 @@ export class Pipes implements vscode.Disposable {
   /** Why a pipeline cannot hold this one: it is the pipeline, or holds it. */
   refuses(kind: string, from: string): string | undefined {
     const file = canon(from);
-    const k = blockKind(kind);
+    const k = blockKind(kind); // an embedded one has no file, and holds what is in it
     if (sameFile(fileOfKind(kind), file) || k?.holds?.some((h) => sameFile(h, file))) return "A pipeline cannot hold itself, or a pipeline that holds it";
     return undefined;
   }
@@ -122,7 +126,7 @@ export class Pipes implements vscode.Disposable {
     try {
       const { pipeline, error } = parsePipeline(fs.readFileSync(file, "utf8"), name);
       const paths = pathsOf(file);
-      r = error ? { error: `${name} cannot be read: ${error}`, names: [] } : { pipeline, names: pipeline!.blocks.flatMap((b) => (b.kind === PIPELINE_KIND && typeof b.settings.file === "string" && b.settings.file.trim() ? [paths.full(b.settings.file)] : [])) };
+      r = error ? { error: `${name} cannot be read: ${error}`, names: [] } : { pipeline, names: namedIn(pipeline!, paths) };
     } catch {
       r = { error: `The pipeline "${name}" is not there`, names: [] };
     }

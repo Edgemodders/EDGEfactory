@@ -6,7 +6,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { PNG } from "pngjs";
 import { BLOCK_KINDS, blockKind, setKinds, setPipelineKinds } from "../src/core/blocks";
-import { Op, applyOps } from "../src/core/ops";
+import { Op, applyOps, applyOpsAt } from "../src/core/ops";
 import { Pipeline, newPipeline, parsePipeline, serializePipeline } from "../src/core/pipeline";
 import { flatten, insideOf, pipelineKind, withFullPaths } from "../src/core/pipes";
 import { World, evaluate } from "../src/core/state";
@@ -62,14 +62,19 @@ function bench(ops: Op[], workers: Record<string, Partial<Worker>> = {}, inside:
     },
     key: async () => box.key,
     newest: async (id) => {
-      const at = flatten(p, inside).owners.get(id);
-      change({ op: "take", ...(at ? { id: at.block, inside: at.inner } : { id }) });
+      const { scope, id: block, inside: inner } = flatten(p, inside).spots.get(id)!;
+      p = applyOpsAt(p, scope, [{ op: "take", id: block, inside: inner }]);
+      runner.pipelineChanged();
     },
     failed: (errors) => told.push(...errors.map((e) => `${e.block} ${e.title}: ${e.why}`)),
     changed: () => {}, atOnce: () => box.atOnce,
   });
   const status = (id: string) => runner.see().get(id)!.status;
-  return { dir, store, runner, ran, asked, told, box, change, status, world, get p() { return p; } };
+  const edit = (scope: string[], ...o: Op[]) => {
+    p = applyOpsAt(p, scope, o);
+    runner.pipelineChanged();
+  };
+  return { dir, store, runner, ran, asked, told, box, change, edit, status, world, get p() { return p; } };
 }
 
 const chain = [add("b1", "text", { text: "a crate" }), add("b2", "text-to-image"), add("b3", "upscale"), wire("b1", "text", "b2", "prompt"), wire("b2", "image", "b3", "image")];
@@ -524,12 +529,31 @@ test("a pipeline inside a pipeline inside a pipeline: its ports lead to the bloc
   fs.writeFileSync(path.join(t.dir, "a.png"), png());
   const flat = flatten(t.p, inside);
   assert.deepEqual(flat.end(ref), { block: "b1-b1-b2", port: "references" });
-  assert.deepEqual(flat.owners.get("b1-b1-b2"), { block: "b1", inner: "b1-b2" });
+  assert.deepEqual(flat.spots.get("b1-b1-b2"), { path: ["b1", "b1", "b2"], scope: [], id: "b1", inside: "b1-b2" });
+  assert.deepEqual([flat.at(["b1", "b1", "b2"]), flat.at(["b1", "b1"]), flat.under(["b1", "b1"])], ["b1-b1-b2", undefined, ["b1-b1-b1", "b1-b1-b2", "b1-b1-b3", "b1-b1-b4"]]);
   await t.runner.start("all");
   await until(() => t.status("b1-b1-b2") === "failed" && !t.runner.busy);
   assert.deepEqual(t.told, ["b1-b1-b2 Twice, Crate: Text to image: no credit"]);
   t.runner.clear(["b1-b1-b2"]);
   assert.equal(t.status("b1-b1-b2"), "idle");
+});
+
+test("blocks put inside an embedded pipeline keep their results, and choices made there are on them", async () => {
+  const t = bench([...chain, add("b4", "pick"), wire("b3", "image", "b4", "in"), add("b5", "upscale"), wire("b4", "out", "b5", "image")]);
+  await t.runner.start(["b3"]);
+  await until(() => t.status("b3") === "done" && !t.runner.busy);
+  t.change({ op: "take", id: "b2", take: "t1", key: t.runner.see().get("b2")!.key });
+  const before = t.runner.see();
+  t.change({ op: "embed", id: "b6", name: "Kit", ids: ["b2", "b3", "b4"] });
+  for (const id of ["b2", "b3"]) assert.deepEqual([t.status(id), t.runner.see().get(id)!.key], ["done", before.get(id)!.key]);
+  t.edit(["b6"], { op: "take", id: "b4", take: "b3/t1", key: t.runner.see().get("b4")!.key });
+  assert.equal(t.status("b4"), "done");
+  await t.runner.start("all");
+  await until(() => t.status("b5") === "done" && !t.runner.busy);
+  assert.deepEqual([t.ran, fs.readdirSync(path.join(t.dir, "t.factory")).sort()], [["text-to-image", "upscale", "upscale"], ["b2", "b3", "b5"]]);
+  await t.runner.start(["b2"]);
+  await until(() => t.store.takes("b2").length === 2 && !t.runner.busy);
+  assert.equal(t.p.blocks.find((b) => b.id === "b6")!.pipeline!.blocks[0].take, undefined, "running again goes on from the newest");
 });
 
 test("a pipeline's files are named in full when it runs in one in another folder", () => {

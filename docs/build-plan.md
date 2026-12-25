@@ -211,6 +211,21 @@ Asked for by the owner on 2026-12-24; the plan, agreed the same day: the block, 
 | In the blocks' place (0.10.1) | `replaceOps` in `src/core/ops.ts`, one change to undo. A port that both the blocks and the rest use is not a loose end: the new file marks it under `"exposed"`, and `pipelineKind` shows it. An input outside that takes several keeps its order; one inside gets the inner wires first |
 | Not in it | Older results of a block inside cannot be gone through on the pipeline block; open it from there to do that (0.11.0) |
 
+## Embedded pipelines, as built (EDGEfactory 0.13.0)
+
+Asked for by the owner on 2026-12-25: a third choice in Make Pipeline, a pipeline that is only in the one it was made in, with no file and only that pipeline's state.
+
+| Part | As built |
+|---|---|
+| In the file | `"kind": "pipeline"` with `settings.name` and `pipeline: { blocks, wires, exposed }`. An id is used once in the whole file, at any depth: `parsePipeline` refuses a file with one twice, and `nextId` counts them all |
+| In memory | `src/core/embedded.ts`: the kind is `pipeline:#` and a hash of what the block shows (name and ports), worked out by `embedded` after every change inside, and known to `blockKind` from then on, in the editor and on the page |
+| Running | `flatten` puts its blocks in with their own ids and choices, so moving blocks into one changes no key and no results folder. `spots` says where each block that runs is on the canvas, and where in the file its choice goes |
+| Making one | The change `embed` (`src/core/ops.ts`), one to undo. An input that takes several keeps the order of its wires from inside and outside, under `exposed` with `at`; a pipeline put on the Desk in the blocks' place keeps it now too |
+| Changing one | Every change comes with its `scope`, the blocks on the way to it. `changeAt` applies it there and mends each block on the way out: a wire outside follows its port, keeps it when it is wired inside too, and goes with it when it is gone |
+| The canvas | The same tab shows one pipeline of the file at a time (`scope` in `src/editor.ts` and `canvas.ts`), each with a view of its own. An undo that takes away the one shown goes to the one around it. **Show Block** on an error opens the right one |
+| Blocks that cannot be one | `heldBetween`: a block outside the selection between two in it. For a pipeline of its own in their place too, before its file is made |
+| Not in it | Turning an embedded pipeline into one of its own, or back into its blocks. For the first: open it, select all, and **Make Pipeline...** onto the Desk |
+
 ## F3 Images to a model: the plan (proposed 2026-12-24, not agreed yet)
 
 **Goal:** from a picture to a textured 3D model, on the canvas, the model seen turning in its block. Asked for by the owner with the EDGEfx blocks below.

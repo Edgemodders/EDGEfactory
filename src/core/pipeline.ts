@@ -20,6 +20,8 @@ export interface Block {
   take?: string;
   /** What the block's settings and inputs were when it was picked (state.ts): after a change, the pick is out of date. */
   takeKey?: string;
+  /** An embedded pipeline's block: the pipeline in it (embedded.ts). */
+  pipeline?: Pipeline;
   /** What a later version wrote is kept as it is. */
   [more: string]: unknown;
 }
@@ -91,11 +93,20 @@ export function parsePipeline(text: string, name = "Pipeline"): { pipeline?: Pip
   if (typeof raw.format !== "number") return bad(`The file has no "format" number, so it is not a pipeline`);
   if (raw.format !== FORMAT) return bad(`The file is in format ${raw.format}, and this EDGEfactory reads format ${FORMAT}`);
   if (raw.name !== undefined && typeof raw.name !== "string") return bad(`"name" is not text`);
+  const parts = readParts(raw, new Set());
+  if ("error" in parts) return bad(parts.error);
+  const v = raw.view;
+  if (v !== undefined && !(isObject(v) && [v.x, v.y, v.zoom].every(Number.isFinite) && (v.zoom as number) > 0)) return bad(`"view" needs the numbers "x", "y" and "zoom"`);
+  return { pipeline: { ...raw, format: FORMAT, name: raw.name ?? name, ...parts } as Pipeline };
+}
+
+/** The blocks and wires of a pipeline in the file, or of one embedded in it; `ids` are those seen so far in the file. */
+function readParts(raw: Record<string, unknown>, ids: Set<string>): { blocks: Block[]; wires: Wire[] } | { error: string } {
+  const bad = (error: string) => ({ error });
   const [blocksIn, wiresIn] = [raw.blocks ?? [], raw.wires ?? []];
   if (!Array.isArray(blocksIn)) return bad(`"blocks" is not a list`);
   if (!Array.isArray(wiresIn)) return bad(`"wires" is not a list`);
 
-  const ids = new Set<string>();
   const blocks: Block[] = [];
   for (const [i, b] of blocksIn.entries()) {
     const at = `Block ${i + 1} in the file`;
@@ -108,16 +119,22 @@ export function parsePipeline(text: string, name = "Pipeline"): { pipeline?: Pip
     if (!Number.isFinite(x) || !Number.isFinite(y)) return bad(`Block "${b.id}": "x" and "y" must be numbers`);
     if (b.settings !== undefined && !isObject(b.settings)) return bad(`Block "${b.id}": "settings" is not an object`);
     for (const k of ["take", "takeKey"]) if (b[k] !== undefined && typeof b[k] !== "string") return bad(`Block "${b.id}": "${k}" is not text`);
-    blocks.push({ ...b, id: b.id, kind: b.kind, x: x as number, y: y as number, settings: (b.settings as Settings) ?? {} });
+    const block: Block = { ...b, id: b.id, kind: b.kind, x: x as number, y: y as number, settings: (b.settings as Settings) ?? {}, pipeline: undefined };
+    delete block.pipeline;
+    if (b.pipeline !== undefined) {
+      if (!isObject(b.pipeline)) return bad(`Block "${b.id}": "pipeline" is not an object`);
+      const parts = readParts(b.pipeline, ids);
+      if ("error" in parts) return bad(`In block "${b.id}": ${parts.error}`);
+      block.pipeline = { ...b.pipeline, format: FORMAT, name: "", ...parts };
+    }
+    blocks.push(block);
   }
   const wires: Wire[] = [];
   for (const [i, w] of wiresIn.entries()) {
     if (!isObject(w) || !isEnd(w.from) || !isEnd(w.to)) return bad(`Wire ${i + 1} in the file needs "from" and "to", each with a "block" and a "port"`);
     wires.push({ ...w, from: w.from, to: w.to });
   }
-  const v = raw.view;
-  if (v !== undefined && !(isObject(v) && [v.x, v.y, v.zoom].every(Number.isFinite) && (v.zoom as number) > 0)) return bad(`"view" needs the numbers "x", "y" and "zoom"`);
-  return { pipeline: { ...raw, format: FORMAT, name: raw.name ?? name, blocks, wires } as Pipeline };
+  return { blocks, wires };
 }
 
 /** The object with these keys first, in this order, and whatever else it has after them. */
@@ -128,14 +145,22 @@ function ordered(o: Record<string, unknown>, keys: string[]): Record<string, unk
 
 /** The file's text: two spaces, a fixed order of keys, LF, and a newline at the end. */
 export function serializePipeline(p: Pipeline): string {
+  return `${JSON.stringify(written(p), null, 2)}\n`;
+}
+
+function written(p: Pipeline): Record<string, unknown> {
   const end = (e: End) => ordered({ ...e }, ["block", "port"]);
-  const out = ordered({
+  // An embedded one's format is the file's, and its name is its block's setting.
+  const inner = ({ format: _f, name: _n, ...rest }: Record<string, unknown>) => rest;
+  return ordered({
     ...p,
-    blocks: p.blocks.map((b) => ordered(b, ["id", "kind", "x", "y", "settings", "take", "takeKey"])),
+    blocks: p.blocks.map((b) => ordered({ ...b, ...(b.pipeline ? { pipeline: inner(written(b.pipeline)) } : {}) }, ["id", "kind", "x", "y", "settings", "take", "takeKey", "pipeline"])),
     wires: p.wires.map((w) => ordered({ ...w, from: end(w.from), to: end(w.to) }, ["from", "to"])),
   }, ["format", "name", "blocks", "wires", "view"]);
-  return `${JSON.stringify(out, null, 2)}\n`;
 }
+
+/** Every block's id in the file, those in embedded pipelines too. */
+export const idsIn = (p: Pipeline): string[] => p.blocks.flatMap((b) => [b.id, ...(b.pipeline ? idsIn(b.pipeline) : [])]);
 
 /** An id no block has: `b` and a number above every one in use and above `after`, the highest used before. */
 export function nextId(p: Pipeline, after = 0): string {
@@ -143,7 +168,7 @@ export function nextId(p: Pipeline, after = 0): string {
 }
 
 export function highestId(p: Pipeline): number {
-  return p.blocks.reduce((n, b) => Math.max(n, Number(/^b(\d{1,9})$/.exec(b.id)?.[1] ?? 0)), 0);
+  return idsIn(p).reduce((n, id) => Math.max(n, Number(/^b(\d{1,9})$/.exec(id)?.[1] ?? 0)), 0);
 }
 
 // ---- ports and wires
@@ -218,6 +243,11 @@ export function checkPipeline(p: Pipeline): Problem[] {
       const wrong = s ? valueProblem(s, value) : undefined;
       if (!s) out.push({ block: b.id, setting: key, text: `"${key}" is not a setting of ${kind.title}` });
       else if (wrong) out.push({ block: b.id, setting: key, text: `${s.title} ${wrong}` });
+    }
+    const [first, ...more] = b.pipeline ? checkPipeline(b.pipeline) : [];
+    if (first) {
+      const at = first.block === undefined ? undefined : findBlock(b.pipeline!, first.block);
+      out.push({ block: b.id, text: `Inside it, ${at && !first.text.startsWith(titleOf(at)) ? `${titleOf(at)}: ` : ""}${first.text}${more.length ? `, and ${more.length} more` : ""}` });
     }
   }
   const loops = loopWires(p);

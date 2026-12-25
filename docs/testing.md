@@ -12,8 +12,8 @@ Every test of EDGEfactory, with its steps for running again and each run's resul
 |---|---|
 | `npm run typecheck` | The extension's types |
 | `npm run build` | The bundle |
-| `npm test` | Unit tests in `test/` (62 at 0.12.0): the pipeline file, every check, the block catalogue, the changes, the canvas's sums; the runner (order, side by side, failures, Pick, Stop, the spend check, out of date), the results folder, Upscale, OpenAI's calls against a stand-in on this PC; the groups, a person's own blocks and their scripts, and the MCP server as an assistant's client talks to it |
-| `npm run package`, then `npm run smoke` | Three parts of about a minute each (canvas, blocks, pipes), on this PC only: the packaged extension in a VS Code of its own with the REDnode HUD theme, laying out the owner's example with the mouse and the keyboard, then saving, closing and opening it again, and running a second pipeline against a stand-in for the image service; then groups, a block's properties, and a block made and changed over MCP (`tools/smoke/smoke.mjs`). Its blocks folder is its own, never this user's. Pictures in `.vscode-test/smoke/` |
+| `npm test` | Unit tests in `test/` (71 at 0.13.0): the pipeline file, every check, the block catalogue, the changes, the canvas's sums; the runner (order, side by side, failures, Pick, Stop, the spend check, out of date), the results folder, Upscale, OpenAI's calls against a stand-in on this PC; the groups, a person's own blocks and their scripts, and the MCP server as an assistant's client talks to it |
+| `npm run package`, then `npm run smoke` | Four parts of about a minute or less each (canvas, blocks, pipes, embedded), on this PC only: the packaged extension in a VS Code of its own with the REDnode HUD theme, laying out the owner's example with the mouse and the keyboard, then saving, closing and opening it again, and running a second pipeline against a stand-in for the image service; then groups, a block's properties, and a block made and changed over MCP (`tools/smoke/smoke.mjs`). Its blocks folder is its own, never this user's. Pictures in `.vscode-test/smoke/` |
 
 ## Hand tests
 
@@ -242,6 +242,27 @@ Every test of EDGEfactory, with its steps for running again and each run's resul
 |---|---|---|
 | 2026-12-24 | Claude, by script and unit tests, with a stand-in for Google | 2 and 3 passed; the order of references, the shape and the size sent, the cost, and Google's refusals in words by unit tests. Not run: any real call to Google |
 
+### Embedded pipelines (EDGEfactory 0.13.0)
+
+**Cost:** nothing, if you use a pipeline that has run. A new picture in step 6 costs what it always does.
+
+**Before:** close the test window and press F5 again. Have a pipeline with results, such as **Text**, **Text to image**, **Pick** and **Upscale**, with a wire to another block after them.
+
+| # | Do | Should see |
+|---|---|---|
+| 1 | Select two or three wired blocks that have results. Right-click one, press **Make Pipeline...**, choose **Embed it in this pipeline**, and name it `Kit` | One block, Kit, in their place, with the wires to the rest. It shows their results, and is not out of date. Nothing new in the Pipelines view |
+| 2 | Double-click Kit | It opens in the same tab: the blocks with their results, and at the top the pipeline's name, then **Kit** |
+| 3 | In there, move a block and add another. Click the paper, then press Esc | You are back, with Kit selected |
+| 4 | Press Ctrl+Z until the blocks are out again, then Ctrl+Y until Kit is back | Each comes back with its results |
+| 5 | Open Kit's settings and change **Name** | The block has the new name, and so has the way at the top when you open it |
+| 6 | Change a setting of a block inside, go back, and press ▶ on Kit | Kit runs what is out of date in it, and shows the new result |
+| 7 | Save, close the tab and open the pipeline again | Kit is there with its results |
+| 8 | **Look:** is making and opening one as easy as you had in mind? | Yes or no |
+
+| Run | By | Result |
+|---|---|---|
+| 2026-12-25 | Claude, by script (`node tools/smoke/smoke.mjs pipes` and `embedded`) and unit tests, with a stand-in for OpenAI | 1 to 4 and 7 passed, 7 by the file saved and one opened from a file written by hand; also an error inside, **Show Block** and **Resume** in there, one embedded in another, and a pipeline from a file in one. 5 by a unit test. Not run: a real call |
+
 The owner's observations while testing and using it:
 
 | # | Date | Observation | Answer |
@@ -263,3 +284,4 @@ The owner's observations while testing and using it:
 | 15 | 2026-12-24 | On switching tabs, pipeline blocks flicker with red lines for a moment, and other blocks change their look too | Seen by filming the window by script: one picture with red in each switch and each opening. The page was made again on every switch, and since 0.8.0 the pipelines' ports came after the blocks. Since 0.10.2 a canvas keeps its page behind another tab, and a new page draws its blocks once everything is there: no red in any picture. "Running a pipeline block", step 14 |
 | 16 | 2026-12-24 | After a run, a pipeline block shows its result, but the pipeline opened from it by a double-click shows none on its blocks | The results are the outer pipeline's, and the inner canvas looked only at its own. Since 0.11.0 a pipeline opened from its block shows that block's results, runs and picks there, with a strip to go back to its own: "Running a pipeline block", step 6 |
 | 17 | 2026-12-24 | The first pipeline clicked in a new window was empty for a second or two: show that it is busy | Filmed by script: the tab is empty while VS Code makes the page. Since 0.11.1 the Pipelines view's line moves meanwhile, a message comes after a second, and the page itself has a line and words until its blocks are drawn. The canvas also no longer waits for the search of the open folder for pipelines, which only the drawer needs: "Opening a pipeline" above |
+| 18 | 2026-12-25 | Make Pipeline should also make an embedded pipeline: no file of its own, only in the pipeline it was made in and with only that one's state, for parts not meant to be used again | Built in 0.13.0: "Embedded pipelines" above. Its blocks keep their results, so it needs no switch between two sets |

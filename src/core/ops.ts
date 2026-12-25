@@ -2,12 +2,14 @@
 // F5's factory_edit takes the same ones, so a person and an assistant change a pipeline the same way.
 // A batch is made whole or not at all: applyOps never changes the pipeline it is given.
 import { blockKind } from "./blocks";
-import { Shared, pickInside } from "./pipes";
+import { Moved, Shared, bare, changeAt, embedded, knowEmbedded, renamedEnd, renamedIn, repeated, sharedOf } from "./embedded";
+import { pickInside } from "./pipes";
 import { settingOf, valueProblem } from "./settings";
-import { Block, End, FORMAT, Pipeline, Wire, findBlock, nextId, parsePipeline, sameEnd, sameWire, snap, titleOf, wireProblem } from "./pipeline";
+import { Block, End, FORMAT, Pipeline, Wire, findBlock, highestId, idsIn, nextId, parsePipeline, sameEnd, sameWire, snap, titleOf, wireProblem } from "./pipeline";
 
 export type Op =
-  | { op: "add"; kind: string; x: number; y: number; id?: string; settings?: Record<string, unknown> }
+  /** `pipeline`: the block is an embedded pipeline's, and its kind follows from what is in it. */
+  | { op: "add"; kind: string; x: number; y: number; id?: string; settings?: Record<string, unknown>; pipeline?: Pipeline }
   | { op: "remove"; ids: string[] }
   | { op: "move"; moves: { id: string; x: number; y: number }[] }
   | { op: "connect"; from: End; to: End }
@@ -17,10 +19,24 @@ export type Op =
   /** The result that goes on; no take: the newest one. `key` is the block's key at the time (state.ts); `inside` a block in this pipeline block, by its id there. */
   | { op: "take"; id: string; take?: string; key?: string; inside?: string }
   /** No value: back to the kind's default. */
-  | { op: "set"; id: string; key: string; value?: unknown };
+  | { op: "set"; id: string; key: string; value?: unknown }
+  /** Puts blocks inside an embedded pipeline, whose block takes their place: they keep their ids, and so their results. */
+  | { op: "embed"; id: string; name: string; ids: string[] };
 
 export function applyOps(p: Pipeline, ops: readonly Op[]): Pipeline {
   return ops.reduce(applyOp, p);
+}
+
+/** The changes made in an embedded pipeline, by the way to it (embedded.ts); with none, in the pipeline itself. `moved` is replaceOps's. */
+export function applyOpsAt(p: Pipeline, scope: readonly string[], ops: readonly Op[], moved?: Moved): Pipeline {
+  const into = (e: End) => {
+    const op = ops.find((o) => o.op === "embed" && o.ids.includes(e.block)) as Extract<Op, { op: "embed" }> | undefined;
+    return op && { block: op.id, port: `${e.block}.${e.port}` };
+  };
+  const next = changeAt(p, scope, (at) => applyOps(at, ops), moved ?? (ops.some((o) => o.op === "embed") ? into : undefined));
+  const [twice] = repeated(next);
+  if (twice) throw new Error(`The id "${twice}" is taken`);
+  return next;
 }
 
 function need(p: Pipeline, id: string): Block {
@@ -37,10 +53,13 @@ const place = (v: number): number => {
 function applyOp(p: Pipeline, op: Op): Pipeline {
   switch (op.op) {
     case "add": {
-      if (!blockKind(op.kind)) throw new Error(`There is no block kind "${op.kind}"`);
+      if (!op.pipeline && !blockKind(op.kind)) throw new Error(`There is no block kind "${op.kind}"`);
       const id = op.id ?? nextId(p);
-      if (!id || findBlock(p, id)) throw new Error(`The id "${id}" is taken`);
-      const block: Block = { id, kind: op.kind, x: place(op.x), y: place(op.y), settings: { ...op.settings } };
+      const has = new Set(idsIn(p));
+      const taken = [id, ...(op.pipeline ? idsIn(op.pipeline) : [])].find((x) => !x || has.has(x));
+      if (taken !== undefined) throw new Error(`The id "${taken}" is taken`);
+      const plain: Block = { id, kind: op.kind, x: place(op.x), y: place(op.y), settings: { ...op.settings } };
+      const block = op.pipeline ? embedded({ ...plain, pipeline: knowEmbedded(op.pipeline) }) : plain;
       return { ...p, blocks: [...p.blocks, block] };
     }
     case "remove": {
@@ -92,7 +111,31 @@ function applyOp(p: Pipeline, op: Op): Pipeline {
         if (wrong) throw new Error(`${s.title} ${wrong}`);
         settings[op.key] = op.value;
       }
-      return { ...p, blocks: p.blocks.map((b) => (b === block ? { ...b, settings } : b)) };
+      const next = block.pipeline ? embedded({ ...block, settings }) : { ...block, settings };
+      return { ...p, blocks: p.blocks.map((b) => (b === block ? next : b)) };
+    }
+    case "embed": {
+      const moved = op.ids.map((id) => need(p, id));
+      if (!moved.length) throw new Error("There are no blocks to make a pipeline of");
+      if (!op.id || idsIn(p).includes(op.id)) throw new Error(`The id "${op.id}" is taken`);
+      const between = heldBetween(p, op.ids);
+      if (between) throw new Error(between);
+      const has = new Set(op.ids);
+      const [left, top] = [Math.min(...moved.map((b) => b.x)), Math.min(...moved.map((b) => b.y))];
+      const exposed = sharedPorts(p, op.ids);
+      const block = embedded({
+        id: op.id, kind: "", ...middleOf(moved), settings: { name: op.name.trim() },
+        pipeline: {
+          format: FORMAT, name: "", blocks: p.blocks.filter((b) => has.has(b.id)).map((b) => ({ ...b, x: b.x - left, y: b.y - top })),
+          wires: p.wires.filter((w) => has.has(w.from.block) && has.has(w.to.block)), ...(exposed.length ? { exposed } : {}),
+        },
+      });
+      const end = (e: End): End => (has.has(e.block) ? { block: op.id, port: `${e.block}.${e.port}` } : e);
+      return {
+        ...p,
+        blocks: [...p.blocks.filter((b) => !has.has(b.id)), block],
+        wires: p.wires.filter((w) => !(has.has(w.from.block) && has.has(w.to.block))).map((w) => ({ ...w, from: end(w.from), to: end(w.to) })),
+      };
     }
   }
   throw new Error(`Unknown change "${(op as { op: unknown }).op}"`);
@@ -111,69 +154,106 @@ export function connectOps(p: Pipeline, from: End, to: End): { ops: Op[]; replac
 
 /** Blocks taken out of a pipeline to be put in again, there or in another: what they are set to, and the wires between them. Their results stay behind. */
 export interface Clip {
-  blocks: Pick<Block, "id" | "kind" | "x" | "y" | "settings">[];
+  blocks: Pick<Block, "id" | "kind" | "x" | "y" | "settings" | "pipeline">[];
   wires: Wire[];
 }
 
 export function clipOf(p: Pipeline, ids: readonly string[]): Clip {
   const has = new Set(ids);
   return {
-    blocks: p.blocks.filter((b) => has.has(b.id)).map(({ id, kind, x, y, settings }) => ({ id, kind, x, y, settings: structuredClone(settings) })),
+    blocks: p.blocks.filter((b) => has.has(b.id)).map(({ id, kind, x, y, settings, pipeline }) => ({ id, kind, x, y, settings: structuredClone(settings), ...(pipeline ? { pipeline: bare(pipeline) } : {}) })),
     wires: p.wires.filter((w) => has.has(w.from.block) && has.has(w.to.block)).map((w) => ({ from: { ...w.from }, to: { ...w.to } })),
   };
 }
 
-/** The changes that put blocks in, moved by so much, and their new ids. A kind this EDGEfactory does not know is left out. */
-export function pasteOps(p: Pipeline, clip: Clip, by: { x: number; y: number }, after = 0): { ops: Op[]; ids: string[]; renamed: Map<string, string> } {
-  let last = after;
+/**
+ * The changes that put blocks in, moved by so much, and their new ids. A kind this EDGEfactory does not know is left
+ * out. `renamed` gives a port of theirs by the new ids, the ones inside embedded pipelines too.
+ */
+export function pasteOps(p: Pipeline, clip: Clip, by: { x: number; y: number }, after = 0): { ops: Op[]; ids: string[]; renamed: (e: End) => End | undefined } {
+  let last = Math.max(after, highestId(p));
   const copies = new Map<string, string>();
   const ops: Op[] = [];
-  for (const b of clip.blocks.filter((x) => blockKind(x.kind))) {
-    const id = nextId(p, last);
-    last = Number(id.slice(1));
-    copies.set(b.id, id);
-    ops.push({ op: "add", id, kind: b.kind, x: b.x + by.x, y: b.y + by.y, settings: structuredClone(b.settings) });
+  const put = clip.blocks.filter((x) => x.pipeline || blockKind(x.kind));
+  for (const b of put) {
+    for (const id of [b.id, ...(b.pipeline ? idsIn(b.pipeline) : [])]) copies.set(id, `b${++last}`);
+    ops.push({ op: "add", id: copies.get(b.id)!, kind: b.kind, x: b.x + by.x, y: b.y + by.y, settings: structuredClone(b.settings), ...(b.pipeline ? { pipeline: renamedIn(b.pipeline, copies) } : {}) });
   }
+  const renamed = (e: End) => {
+    const b = put.find((x) => x.id === e.block);
+    return b && renamedEnd(e, b, copies);
+  };
   let made = applyOps(p, ops);
   for (const w of clip.wires) {
-    const [from, to] = [copies.get(w.from.block), copies.get(w.to.block)];
+    const [from, to] = [renamed(w.from), renamed(w.to)];
     if (!from || !to) continue;
-    const wire = { from: { block: from, port: w.from.port }, to: { block: to, port: w.to.port } };
+    const wire = { from, to };
     if (wireProblem(made, wire.from, wire.to)) continue; // a wire that was wrong already is not copied
     const op: Op = { op: "connect", ...wire };
     made = applyOps(made, [op]);
     ops.push(op);
   }
-  return { ops, ids: [...copies.values()], renamed: copies };
+  return { ops, ids: put.map((b) => copies.get(b.id)!), renamed };
 }
 
 /** The changes that copy blocks beside themselves, and the copies' ids. */
 export const duplicateOps = (p: Pipeline, ids: readonly string[], after = 0, by = 32) => pasteOps(p, clipOf(p, ids), { x: by, y: by }, after);
 
-/** The ports of some blocks that both a wire between them and a wire to the rest of the pipeline use. An input and an output may have one name. */
+/** The ports of some blocks that both a wire between them and a wire to the rest of the pipeline, or from outside it, use. An input and an output may have one name. */
 export function sharedPorts(p: Pipeline, ids: readonly string[]): Shared[] {
   const has = new Set(ids);
   const of = (side: Shared["side"]) => {
     const mine = p.wires.map((w) => (side === "out" ? { end: w.from, other: w.to } : { end: w.to, other: w.from })).filter((x) => has.has(x.end.block));
     const [inside, across] = [mine.filter((x) => has.has(x.other.block)), mine.filter((x) => !has.has(x.other.block))];
-    return across.filter((x, i) => inside.some((y) => sameEnd(y.end, x.end)) && across.findIndex((y) => sameEnd(y.end, x.end)) === i).map((x) => ({ ...x.end, side }));
+    return across.filter((x, i) => inside.some((y) => sameEnd(y.end, x.end)) && across.findIndex((y) => sameEnd(y.end, x.end)) === i).map((x): Shared => {
+      const all = mine.filter((y) => sameEnd(y.end, x.end));
+      return { ...x.end, side, ...(side === "in" ? { at: all.flatMap((y, i) => (has.has(y.other.block) ? [] : [i])) } : {}) };
+    });
   };
-  return [...of("in"), ...of("out")];
+  const here = [...of("in"), ...of("out")];
+  // One this pipeline shows itself although it is wired in here.
+  const shown = sharedOf(p).filter((e) => has.has(e.block) && !here.some((x) => x.side === e.side && sameEnd(x, e)) && p.wires.some((w) => has.has(w.from.block) && has.has(w.to.block) && sameEnd(e.side === "in" ? w.to : w.from, e)));
+  return [...here, ...shown];
 }
+
+/** Why some blocks cannot be one: another takes from them and gives to them, so the one would wait for itself. */
+export function heldBetween(p: Pipeline, ids: readonly string[]): string | undefined {
+  const has = new Set(ids);
+  const reached = (way: (w: Wire) => [End, End]) => {
+    const seen = new Set<string>();
+    const todo = [...ids];
+    while (todo.length) {
+      const at = todo.pop()!;
+      for (const [from, to] of p.wires.map(way)) if (from.block === at && !has.has(to.block) && !seen.has(to.block)) seen.add(to.block), todo.push(to.block);
+    }
+    return seen;
+  };
+  const [after, before] = [reached((w) => [w.from, w.to]), reached((w) => [w.to, w.from])];
+  const between = p.blocks.find((b) => after.has(b.id) && before.has(b.id));
+  return between && `${titleOf(between)} is between the blocks selected: it takes from one and gives to another. Select it too`;
+}
+
+const middleOf = (blocks: readonly Block[]): { x: number; y: number } => {
+  const middle = (all: number[]) => snap((Math.min(...all) + Math.max(...all)) / 2);
+  return { x: middle(blocks.map((b) => b.x)), y: middle(blocks.map((b) => b.y)) };
+};
 
 /**
  * The changes that put one pipeline block in the place of the blocks it was made of, its wires to the rest where
- * theirs were. `renamed` gives each block's id inside the pipeline.
+ * theirs were. `renamed` gives a port of theirs as it is inside the pipeline.
  */
-export function replaceOps(p: Pipeline, ids: readonly string[], kind: string, renamed: ReadonlyMap<string, string>, after = 0): { ops: Op[]; id: string } {
+export function replaceOps(p: Pipeline, ids: readonly string[], kind: string, renamed: (e: End) => End | undefined, after = 0): { ops: Op[]; id: string; moved: Moved } {
   const gone = ids.map((id) => need(p, id));
   const has = new Set(ids);
   const id = nextId(p, after);
-  const middle = (of: (b: Block) => number) => snap((Math.min(...gone.map(of)) + Math.max(...gone.map(of))) / 2);
-  const end = (e: End): End => (has.has(e.block) ? { block: id, port: `${renamed.get(e.block)}.${e.port}` } : { ...e });
+  const moved = (e: End): End | undefined => {
+    const to = has.has(e.block) ? renamed(e) : undefined;
+    return to && { block: id, port: `${to.block}.${to.port}` };
+  };
+  const end = (e: End): End => moved(e) ?? { ...e };
   const across = p.wires.filter((w) => has.has(w.from.block) !== has.has(w.to.block));
   const ops: Op[] = [
-    { op: "remove", ids: [...ids] }, { op: "add", id, kind, x: middle((b) => b.x), y: middle((b) => b.y) },
+    { op: "remove", ids: [...ids] }, { op: "add", id, kind, ...middleOf(gone) },
     ...across.map((w): Op => ({ op: "connect", from: end(w.from), to: end(w.to) })),
   ];
   // An input outside that takes several keeps their order, such as reference pictures.
@@ -181,7 +261,7 @@ export function replaceOps(p: Pipeline, ids: readonly string[], kind: string, re
     const from = p.wires.filter((w) => sameEnd(w.to, to)).map((w) => end(w.from));
     if (from.length > 1) ops.push({ op: "order", to, from });
   }
-  return { ops, id };
+  return { ops, id, moved };
 }
 
 const CLIP = "blocks";
@@ -191,16 +271,21 @@ export const clipText = (clip: Clip, folder: string): string => JSON.stringify({
 /** The blocks in a clipboard's text, for a pipeline in `folder`: from another folder, their files are named in full. */
 export function readClip(text: string, folder: string): Clip | undefined {
   if (!/"edgefactory"/.test(text)) return undefined;
-  const { pipeline: p } = parsePipeline(text);
-  if (p?.edgefactory !== CLIP || !p.blocks.length) return undefined;
-  const from = typeof p.folder === "string" ? p.folder : "";
+  const { pipeline: read } = parsePipeline(text);
+  if (read?.edgefactory !== CLIP || !read.blocks.length) return undefined;
+  const from = typeof read.folder === "string" ? read.folder : "";
+  const p = knowEmbedded(read); // it may come from another window
   const clip = clipOf(p, p.blocks.map((b) => b.id));
-  if (!from || from === folder) return clip;
-  for (const b of clip.blocks) {
+  if (from && from !== folder) inFull(clip.blocks, from);
+  return clip;
+}
+
+function inFull(blocks: Clip["blocks"], from: string): void {
+  for (const b of blocks) {
+    if (b.pipeline) inFull(b.pipeline.blocks, from);
     for (const [k, s] of Object.entries(blockKind(b.kind)?.settings.properties ?? {})) {
       const v = b.settings[k];
       if ((s.format === "file" || s.format === "folder") && typeof v === "string" && v.trim() && !/^([a-z]:)?[\\/]/i.test(v)) b.settings[k] = `${from}/${v}`;
     }
   }
-  return clip;
 }

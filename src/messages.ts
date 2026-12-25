@@ -2,6 +2,7 @@
 // it; the extension writes it into the document and answers with the whole pipeline. `ack` is the last
 // change of the page's the answer holds, so the page can leave out an answer older than what it shows.
 import { BlockKind } from "./core/blocks";
+import { Shared } from "./core/embedded";
 import { Op } from "./core/ops";
 import { Pipeline, View } from "./core/pipeline";
 import { Progress, Status } from "./core/state";
@@ -31,7 +32,7 @@ export interface BlockView {
   since?: number;
   /** The picture of a block that was given one. */
   url?: string;
-  /** A pipeline block's: what comes out of it, by its ports, and the Picks in it that have something to choose from. */
+  /** A pipeline block's: what comes out of it, by its ports, and the Picks in it that have something to choose from; `inner` is the Pick as it runs. */
   results?: { port: string; title: string; url?: string; text?: string }[];
   picks?: { inner: string; title: string; takes: TakeView[]; take?: string; waits: boolean }[];
 }
@@ -51,7 +52,8 @@ export type Groups = { name: string; kinds: string[] }[];
 
 export type ToExtension =
   | { type: "ready" }
-  | { type: "ops"; seq: number; ops: Op[] }
+  /** `scope`: the embedded pipeline they are for, by the blocks on the way to it; none for the pipeline itself. */
+  | { type: "ops"; seq: number; ops: Op[]; scope: string[] }
   | { type: "undo" | "redo" | "save" | "openText" }
   | { type: "browse"; id: string; key: string }
   /** Runs blocks again, or with none named, every block that is not done. */
@@ -68,18 +70,21 @@ export type ToExtension =
   /** A block kind's page, drawn, to read beside the drawer; and a link in it. */
   | { type: "page"; kind: string }
   | { type: "link"; url: string }
-  /** A pipeline block's pipeline, in its own tab; with the block, showing what it made there. */
+  /** A pipeline block's pipeline: an embedded one in this tab, another in its own; with the block, showing what it made there. */
   | { type: "openPipeline"; kind: string; id?: string }
+  /** Goes to an embedded pipeline, or back to one around it. */
+  | { type: "enter"; scope: string[] }
   /** The pipeline's own results again. */
   | { type: "ownResults" }
   /** The blocks selected, as the clipboard has them, to make a pipeline of. */
-  | { type: "makePipeline"; clip: string }
+  | { type: "makePipeline"; clip: string; scope: string[] }
   | { type: "drawer"; drawer: Drawer }
   /** Opens a block's picture in a tab. */
   | { type: "picture"; id: string; take?: string; port?: string; inside?: string };
 
 export type ToPage =
-  | { type: "load"; ack: number; pipeline?: Pipeline; error?: string; highest?: number; folder?: string }
+  /** `way`: the pipeline shown is an embedded one; each pipeline from the file's own to it, with the block it is in, and its ports wired `outside`. `state`: with another one shown than before, what its blocks show. */
+  | { type: "load"; ack: number; pipeline?: Pipeline; error?: string; highest?: number; folder?: string; way?: { id?: string; name: string }[]; outside?: Shared[]; state?: Extract<ToPage, { type: "state" }> }
   /** `from`: the pipeline whose run is shown, when it is not this one's own. */
   | { type: "state"; progress?: Progress; blocks: Record<string, BlockView>; from?: string }
   /** Goes to a block, such as one with an error. */

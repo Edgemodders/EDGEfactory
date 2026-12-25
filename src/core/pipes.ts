@@ -3,54 +3,24 @@
 // path, so that every canvas and the runner find its ports in one list (blocks.ts, setPipelineKinds) whichever
 // folder it is opened from. Its ports are the other pipeline's loose ends: each input with no wire into it, and
 // each output with no wire out of it, named after its block.
-import { BlockKind, InputPort, OutputPort, PIPELINE_PREFIX, blockKind } from "./blocks";
-import { Block, End, Pipeline, findBlock, inputPort, outputType, titleOf } from "./pipeline";
+// A pipeline embedded in this one has no file: embedded.ts.
+import { BlockKind, PIPELINE_PREFIX, blockKind } from "./blocks";
+import { LOOP, embedded, fileOfKind, portsOf, sharedOf } from "./embedded";
+import { Block, End, Pipeline, Wire, findBlock, sameEnd, titleOf } from "./pipeline";
 import { settingValue } from "./settings";
+
+export { fileOfKind };
 
 /** In the file. */
 export const PIPELINE_KIND = "pipeline";
-/** Marks a block that holds the pipeline it is in, which cannot run. */
-const LOOP = "|in:";
 
 export const pipelineKindOf = (file: string): string => `${PIPELINE_PREFIX}${file}`;
-/** The full path a pipeline block's kind names. */
-export const fileOfKind = (kind: string): string => kind.slice(PIPELINE_PREFIX.length).split(LOOP)[0];
-
-/** A port shown on a pipeline's block although it is wired inside, kept in the pipeline's file under `exposed`. */
-export interface Shared extends End {
-  side: "in" | "out";
-}
-
-/** A port's id on the block: the inner block's and its port's. */
-const portId = (block: string, port: string) => `${block}.${port}`;
 
 /** The block another pipeline makes: its loose ends as ports. `holds` is every pipeline it uses, at any depth. */
 export function pipelineKind(p: Pipeline, file: string, folder: string, holds: readonly string[]): BlockKind {
-  const inputs: InputPort[] = [];
-  const outputs: OutputPort[] = [];
-  // Make Pipeline marks the ports the blocks left behind use too: they show although they are wired inside.
-  const marked = new Set((Array.isArray(p.exposed) ? p.exposed : []).flatMap((e: Partial<Shared> | null) => (typeof e?.block === "string" && typeof e.port === "string" ? [`${e.side} ${portId(e.block, e.port)}`] : [])));
-  // Two blocks of one name are told apart by their ids.
-  const names = p.blocks.map((b) => titleOf(b));
-  for (const b of p.blocks) {
-    const kind = blockKind(b.kind);
-    if (!kind) continue;
-    const name = names.filter((n) => n === titleOf(b)).length > 1 ? `${titleOf(b)} (${b.id})` : titleOf(b);
-    for (const port of kind.inputs) {
-      if (p.wires.some((w) => w.to.block === b.id && w.to.port === port.id) && !(port.list && marked.has(`in ${portId(b.id, port.id)}`))) continue;
-      inputs.push({ ...port, id: portId(b.id, port.id), title: `${name}: ${port.title}` });
-    }
-    for (const port of kind.outputs) {
-      if (p.wires.some((w) => w.from.block === b.id && w.from.port === port.id) && !marked.has(`out ${portId(b.id, port.id)}`)) continue;
-      const followed = port.follows && inputPort(kind, port.follows);
-      const loose = followed && !p.wires.some((w) => w.to.block === b.id && w.to.port === port.follows);
-      const { follows: _f, ...rest } = port;
-      outputs.push({ ...rest, id: portId(b.id, port.id), title: `${name}: ${port.title}`, type: outputType(p, { block: b.id, port: port.id }), ...(loose ? { follows: portId(b.id, port.follows!) } : {}) });
-    }
-  }
   return {
     kind: pipelineKindOf(file), title: p.name, group: "Pipelines", description: `A pipeline, from ${folder}. Double-click it to open it.`,
-    inputs, outputs, settings: { type: "object", properties: {} }, runner: "pipeline", works: true, holds: [...holds],
+    ...portsOf(p), settings: { type: "object", properties: {} }, runner: "pipeline", works: true, holds: [...holds],
   };
 }
 
@@ -78,6 +48,7 @@ export function pipesIn(p: Pipeline, paths: Paths, self?: string): Pipeline {
     ...p,
     blocks: p.blocks.map((b) => {
       if (b.kind !== PIPELINE_KIND) return b;
+      if (b.pipeline) return embedded({ ...b, pipeline: pipesIn(b.pipeline, paths, self) });
       const { file, ...settings } = b.settings;
       const full = typeof file === "string" && file.trim() ? paths.full(file) : "";
       let kind = pipelineKindOf(full);
@@ -95,6 +66,7 @@ export function pipesOut(p: Pipeline, paths: Paths): Pipeline {
     ...p,
     blocks: p.blocks.map((b) => {
       if (!b.kind.startsWith(PIPELINE_PREFIX)) return b;
+      if (b.pipeline) return { ...b, kind: PIPELINE_KIND, pipeline: pipesOut(b.pipeline, paths) };
       const full = fileOfKind(b.kind);
       return { ...b, kind: PIPELINE_KIND, settings: { file: full ? paths.relative(full) : "", ...b.settings } };
     }),
@@ -117,52 +89,96 @@ export function insideOf(b: Block): Record<string, Inside> {
   return Object.fromEntries(raw.filter((e): e is [string, Inside] => typeof e[1]?.take === "string" && typeof e[1].key === "string"));
 }
 
+/** Where a block that runs is. */
+export interface Spot {
+  /** Its way from the canvas: each pipeline block it is in, by its id there, and its own. */
+  path: string[];
+  /** Where in the file its choice is kept: the embedded pipelines on the way, the block, and for one from another file, its id under `inside`. */
+  scope: string[];
+  id: string;
+  inside?: string;
+}
+
 export interface Flat {
   pipeline: Pipeline;
-  /** Each block inside a pipeline block: the block it is in on the canvas, and its id in there. */
-  owners: ReadonlyMap<string, { block: string; inner: string }>;
+  /** Every block that runs, by its id in `pipeline`. */
+  spots: ReadonlyMap<string, Spot>;
+  /** The block that runs at the end of a way from the canvas; none for a pipeline block. */
+  at(path: readonly string[]): string | undefined;
+  /** The blocks that run in the pipeline block at the end of a way. */
+  under(path: readonly string[]): string[];
   /** A port of the canvas's as the port of the block that has it. */
   end(e: End): End;
 }
 
 /**
- * The pipeline as it runs: each pipeline block replaced by the blocks in it, at any depth, their ids after its own
- * (`b5-b2`), its wires going to the blocks whose loose ends they are. A block that cannot be used stays as it is
- * and says why. `inside` gives a pipeline block's pipeline, as it is in memory.
+ * The pipeline as it runs: each pipeline block replaced by the blocks in it, at any depth, its wires going to the
+ * blocks whose loose ends they are. A block from another file has an id after its pipeline block's (`b5-b2`), and
+ * its choice is on that block, under `inside`; one of an embedded pipeline has its own id and its own choice. A
+ * block that cannot be used stays as it is and says why. `inside` gives a pipeline from a file, as it is in memory.
  */
 export function flatten(p: Pipeline, inside: (kind: string) => Pipeline | undefined): Flat {
-  const owners = new Map<string, { block: string; inner: string }>();
-  const parts = new Map<string, Flat>();
+  const spots = new Map<string, Spot>();
+  const parts = new Map<string, { flat: Flat; named: (id: string) => string }>();
   const blocks: Block[] = [];
-  const wires = [];
+  let wires: Wire[] = [];
   for (const b of p.blocks) {
     const kind = b.kind.startsWith(PIPELINE_PREFIX) ? blockKind(b.kind) : undefined;
-    const held = kind && !kind.problem ? inside(b.kind) : undefined;
+    const held = kind && !kind.problem ? b.pipeline ?? inside(b.kind) : undefined;
     if (!held) {
       blocks.push(b);
+      spots.set(b.id, { path: [b.id], scope: [], id: b.id });
       continue;
     }
-    const part = flatten(held, inside);
-    parts.set(b.id, part);
+    const flat = flatten(held, inside);
+    const named = (id: string) => (b.pipeline ? id : `${b.id}-${id}`);
+    parts.set(b.id, { flat, named });
     const picked = insideOf(b);
-    const named = (id: string) => `${b.id}-${id}`;
-    for (const x of part.pipeline.blocks) {
-      const { take: _t, takeKey: _k, within, ...rest } = x;
+    for (const x of flat.pipeline.blocks) {
+      const within = `${titleOf(b)}${typeof x.within === "string" ? `, ${x.within}` : ""}`;
+      const spot = flat.spots.get(x.id)!;
+      const path = [b.id, ...spot.path];
+      if (b.pipeline) {
+        blocks.push({ ...x, within });
+        spots.set(x.id, { ...spot, path, scope: [b.id, ...spot.scope] });
+        continue;
+      }
+      const { take: _t, takeKey: _k, ...rest } = x;
       const own = picked[x.id];
-      blocks.push({ ...rest, id: named(x.id), within: `${titleOf(b)}${typeof within === "string" ? `, ${within}` : ""}`, ...(own ? { take: own.take, takeKey: own.key } : {}) } as Block);
-      owners.set(named(x.id), { block: b.id, inner: x.id });
+      blocks.push({ ...rest, id: named(x.id), within, ...(own ? { take: own.take, takeKey: own.key } : {}) } as Block);
+      spots.set(named(x.id), { path, scope: [], id: b.id, inside: x.id });
     }
-    for (const w of part.pipeline.wires) wires.push({ from: { ...w.from, block: named(w.from.block) }, to: { ...w.to, block: named(w.to.block) } });
+    for (const w of flat.pipeline.wires) wires.push({ from: { ...w.from, block: named(w.from.block) }, to: { ...w.to, block: named(w.to.block) } });
   }
   const end = (e: End): End => {
     const part = parts.get(e.block);
     const dot = e.port.indexOf(".");
     if (!part || dot < 0) return e;
-    const to = part.end({ block: e.port.slice(0, dot), port: e.port.slice(dot + 1) });
-    return { block: `${e.block}-${to.block}`, port: to.port };
+    const to = part.flat.end({ block: e.port.slice(0, dot), port: e.port.slice(dot + 1) });
+    return { block: part.named(to.block), port: to.port };
   };
-  for (const w of p.wires) wires.push({ ...w, from: end(w.from), to: end(w.to) });
-  return { pipeline: { ...p, blocks, wires }, owners, end };
+  const outer = p.wires.map((w) => ({ ...w, from: end(w.from), to: end(w.to) }));
+  // Wires from inside and outside into one input that takes several, such as pictures the words name by number.
+  for (const [id] of parts) {
+    const b = findBlock(p, id)!;
+    for (const e of sharedOf(b.pipeline ?? inside(b.kind)!)) {
+      if (e.side !== "in" || !Array.isArray(e.at)) continue;
+      const to = end({ block: id, port: `${e.block}.${e.port}` });
+      const [mine, others] = [wires, outer].map((all) => all.filter((w) => sameEnd(w.to, to)));
+      if (!mine.length || !others.length) continue;
+      const all = [...mine];
+      others.forEach((w, i) => all.splice(e.at![i] ?? all.length, 0, w));
+      wires = [...wires.filter((w) => !mine.includes(w)), ...all];
+      for (const w of others) outer.splice(outer.indexOf(w), 1);
+    }
+  }
+  wires.push(...outer);
+  const starts = (s: Spot, path: readonly string[]) => path.every((id, i) => s.path[i] === id);
+  return {
+    pipeline: { ...p, blocks, wires }, spots, end,
+    at: (path) => [...spots].find(([, s]) => s.path.length === path.length && starts(s, path))?.[0],
+    under: (path) => [...spots].filter(([, s]) => s.path.length > path.length && starts(s, path)).map(([id]) => id),
+  };
 }
 
 /** A pipeline whose files and folders are named in full, so that it can run inside one in another folder. */
@@ -170,6 +186,7 @@ export function withFullPaths(p: Pipeline, paths: Paths): Pipeline {
   return {
     ...p,
     blocks: p.blocks.map((b) => {
+      if (b.pipeline) return { ...b, pipeline: withFullPaths(b.pipeline, paths) };
       const schema = blockKind(b.kind)?.settings;
       if (!schema) return b;
       const files = Object.entries(schema.properties).filter(([, s]) => s.format === "file" || s.format === "folder").flatMap(([k]) => {

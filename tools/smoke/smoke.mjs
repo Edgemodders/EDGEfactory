@@ -8,8 +8,8 @@
 // block, changes it, and puts pipelines in a group. Never the installed VS Code, and never this
 // user's own blocks. From EDGEfx's tools/smoke/smoke.mjs.
 //
-//   npm run package && npm run smoke              both parts
-//   node tools/smoke/smoke.mjs blocks             one of them (canvas, blocks, pipes), each about a minute
+//   npm run package && npm run smoke              every part
+//   node tools/smoke/smoke.mjs blocks             one of them (canvas, blocks, pipes, embedded), each about a minute or less
 //
 // Environment: EFT_CODE (a Code.exe that is not the one in use; default the newest build in .vscode-test/
 // here or in the EDGEdeck repo beside this one). Everything it writes is in .vscode-test/smoke
@@ -32,7 +32,7 @@ const vsix = path.join(repo, `${pkg.name}-${pkg.version}.vsix`);
 if (!fs.existsSync(vsix)) throw new Error(`${path.basename(vsix)} is missing: run npm run package first.`);
 
 const PART = process.argv[2];
-if (!['canvas', 'blocks', 'pipes'].includes(PART)) throw new Error('Which part: canvas, blocks or pipes? npm run smoke runs them all.');
+if (!['canvas', 'blocks', 'pipes', 'embedded'].includes(PART)) throw new Error('Which part: canvas, blocks, pipes or embedded? npm run smoke runs them all.');
 const T = path.join(repo, '.vscode-test', 'smoke', PART);
 fs.rmSync(T, { recursive: true, force: true });
 const work = path.join(T, 'work');
@@ -98,7 +98,7 @@ check(installed(`edgemodders.edgefactory-${pkg.version}`), `the .vsix installs (
 try { install('edgemodders.rednode-hud-theme'); } catch { /* checked below */ }
 check(installed('edgemodders.rednode-hud-theme-'), 'the REDnode HUD theme installs, for the pictures');
 
-const PORT = { canvas: 9341, blocks: 9343, pipes: 9345 }[PART]; // one each: two parts may run side by side
+const PORT = { canvas: 9341, blocks: 9343, pipes: 9345, embedded: 9347 }[PART]; // one each: two parts may run side by side
 const code = spawn(CODE, [work, '--new-window', ...dirs, `--remote-debugging-port=${PORT}`, '--skip-welcome', '--skip-release-notes', '--disable-workspace-trust',
   '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows'], { env, stdio: 'ignore' });
 
@@ -714,6 +714,8 @@ try {
   check(await until(async () => (await count('.block.failed')) === 0 && (await ask(`${inBar('Clear Errors')}.hidden && ${inBar('Resume')}.hidden`))) && (await state('b2')) === 'done', 'its ✕ takes the error away; its older result holds');
   service.refuse = '';
   }
+  const pipesPane = "[...document.querySelectorAll('.sidebar .pane')].find((p) => /^pipelines$/i.test(p.querySelector('.pane-header .title')?.innerText ?? ''))";
+  const pipeRow = (name) => `[...${pipesPane}.querySelectorAll('.monaco-list-row')].find((e) => e.querySelector('.label-name')?.innerText === '${name}')`;
   if (PART === 'pipes') {
   // A pipeline as a block: the Pipelines drawer, its ports, and the file it is written as.
   const innerFile = path.join(work, 'inner.factory.json');
@@ -721,8 +723,6 @@ try {
   fs.writeFileSync(innerFile, innerOf());
   const outerFile = path.join(work, 'outer.factory.json');
   fs.writeFileSync(outerFile, JSON.stringify({ format: 1, name: 'outer', blocks: [], wires: [] }));
-  const pipesPane = "[...document.querySelectorAll('.sidebar .pane')].find((p) => /^pipelines$/i.test(p.querySelector('.pane-header .title')?.innerText ?? ''))";
-  const pipeRow = (name) => `[...${pipesPane}.querySelectorAll('.monaco-list-row')].find((e) => e.querySelector('.label-name')?.innerText === '${name}')`;
   const hover = async (find) => { const p = await until(() => boxOf(find)); if (p) await mouse('mouseMoved', p.x, p.y); await wait(300); };
   // The first canvas of a window, from the press on: how long it is empty.
   await until(() => boxOf(pipeRow('inner')));
@@ -920,6 +920,56 @@ try {
   await shoot('pasted.png');
   await key('z', 2);
   check(await until(async () => (await count('.block')) === 2), 'Ctrl+Z takes it back');
+  const asked = () => win.run("document.querySelector('.quick-input-widget')?.innerText ?? ''");
+  /** Chooses the nth thing the blocks become, and gives it a name. */
+  const makes = async (nth, name) => {
+    await until(async () => /Embed it in this pipeline/.test(await asked()) && /use it here/.test(await asked()) && /keep the blocks/.test(await asked()));
+    await wait(300);
+    if (!(await win.run("!!document.activeElement?.closest('.quick-input-widget')"))) { log('note', 'the list did not have the focus'); await press("document.querySelector('.quick-input-widget input[type=text], .quick-input-widget input')"); }
+    for (let i = 1; i < nth; i++) await key('ArrowDown');
+    if (nth === 3) await shoot('make-pipeline.png');
+    await key('Enter');
+    const named = await until(async () => /2 of 2/.test(await asked()));
+    await win.send('Input.insertText', { text: name });
+    await wait(300);
+    await key('Enter');
+    return named;
+  };
+  // Embedded: only in this file, with the results.
+  const calls = service.calls.length;
+  const desk = () => (fs.existsSync(path.join(env.LOCALAPPDATA, 'EDGEfactory', 'desk')) ? fs.readdirSync(path.join(env.LOCALAPPDATA, 'EDGEfactory', 'desk')).length : 0);
+  const onDesk = desk();
+  await until(async () => (await state(pipeId)) === 'done');
+  await fromMenu(await at("[...d.querySelectorAll('.block header')].find((h) => /inner/.test(h.innerText))", 0.2, 0.5), 'Make Pipeline...');
+  await makes(1, 'Case');
+  const caseId = await until(() => ask("[...d.querySelectorAll('.block')].find((b) => b.querySelector('.title')?.innerText === 'Case')?.dataset.id"));
+  check(await until(async () => (await titles()) === 'Case, Image file' && (await count('.wire:not(.loose)')) === 1 && (await count('.block.wrong')) === 0 && (await state(caseId)) === 'done' && (await ask(`${block(caseId, '.picture img')}?.naturalWidth`)) === 384), 'embedded, one block is in their place with the wire, and it has their results');
+  await shoot('embedded.png');
+  await double(...Object.values(await at(block(caseId, '.title'))));
+  const way = () => ask(`${q('#way')}.hidden ? '' : ${q('#way')}.innerText.replace(/\\s+/g, ' ')`);
+  check(await until(async () => /outer › Case/.test(await way()) && (await titles()) === 'inner' && (await state(pipeId)) === 'done' && (await loaded(pipeId, 384))) && (await win.run("/^outer/.test(document.querySelector('.tab.active')?.innerText ?? '')")), `a double-click opens it in the same tab, its blocks with their results, and the way to it above: ${await way()}`);
+  check(await ask(`${block(pipeId, '[data-side="in"]')}.classList.contains('wired') && /outside Case/.test(${block(pipeId, '[data-side="in"]')}.title)`), 'a port with its wire outside shows as wired, and says so');
+  await shoot('embedded-inside.png');
+  await click(...Object.values(await at(block(pipeId, '.title'))));
+  await key('d', 2);
+  check(await until(async () => (await titles()) === 'inner, inner'), 'a change there');
+  await key('s', 2);
+  await until(async () => !(await dirty()));
+  const inCase = JSON.parse(fs.readFileSync(outerFile, 'utf8')).blocks.find((b) => b.id === caseId);
+  check(inCase?.settings.name === 'Case' && inCase.pipeline.blocks.length === 2 && inCase.pipeline.blocks[0].settings.file === 'inner.factory.json' && !!inCase.pipeline.blocks[0].inside?.b5, 'is in this file, inside its block');
+  await double(...Object.values(await at(block(pipeId, '.title'))));
+  await until(() => win.run("/^inner/.test(document.querySelector('.tab.active')?.innerText ?? '')"));
+  check(await until(async () => { await openPage(); return (await loaded('b3', 384)) && /Results from outer › Case/.test(await ask(`${q('#look')}.innerText`)); }, 12, 400), 'a pipeline from a file in it opens in a tab of its own, with its results there');
+  await key('w', 2);
+  await openPage();
+  await until(async () => (await titles()) === 'inner, inner');
+  await click(...Object.values(await at(q('#paper'), 0.35, 0.2)));
+  await key('Escape');
+  check(await until(async () => (await titles()) === 'Case, Image file' && (await way()) === '' && (await ask(`${block(caseId)}.classList.contains('selected')`))), 'Esc goes back, with its block selected');
+  check(service.calls.length === calls && desk() === onDesk, 'nothing was asked of the service, and nothing went on the Desk');
+  await key('z', 2);
+  await key('z', 2);
+  check(await until(async () => (await titles()) === 'Image file, inner' && (await state(pipeId)) === 'done'), 'Ctrl+Z takes the blocks out again');
   await click(...Object.values(await at(block(fileId, '.title'))));
   await click(...Object.values(await at(block(pipeId, '.title'))), { modifiers: 8 });
   await key('x', 2);
@@ -928,16 +978,8 @@ try {
   check(await until(async () => (await titles()) === 'Image file, inner' && (await count('.wire:not(.loose)')) === 1), 'and Ctrl+V puts them back in, with the wire between them');
   // Both are selected: a pipeline of them, on the Desk.
   const chosen = await fromMenu(await at("[...d.querySelectorAll('.block.selected .title')].find((t) => t.innerText === 'Image file')"), 'Make Pipeline...');
-  check(chosen && await until(() => win.run("(() => { const w = document.querySelector('.quick-input-widget'); return !!w && w.style.display !== 'none' && /Make Pipeline/.test(w.innerText); })()")), 'Make Pipeline... is in the menu, and asks for a name');
-  await shoot('make-pipeline.png');
-  if (!(await win.run("!!document.activeElement?.closest('.quick-input-widget')"))) { log('note', 'the name box did not have the focus'); await press("document.querySelector('.quick-input-widget input[type=text], .quick-input-widget input')"); }
-  await win.send('Input.insertText', { text: 'Kit' });
-  await wait(300);
-  await key('Enter');
-  const asked = () => win.run("document.querySelector('.quick-input-widget')?.innerText ?? ''");
-  check(await until(async () => /Keep the blocks here/.test(await asked()) && /Replace them/.test(await asked())), 'then whether to keep the blocks or replace them');
-  await wait(300);
-  await key('Enter');
+  check(chosen && await until(() => win.run("(() => { const w = document.querySelector('.quick-input-widget'); return !!w && w.style.display !== 'none' && /Make Pipeline/.test(w.innerText); })()")), 'Make Pipeline... is in the menu');
+  check(await makes(3, 'Kit'), 'it asks what the blocks become, and for a name');
   check(await until(async () => /^Desk, Kit, Kits, inner, outer/.test(await pipeRows())), `Make Pipeline... asks for a name and puts it on the Desk, in the Pipelines view: ${await pipeRows()}`);
   const kit = JSON.parse(fs.readFileSync(path.join(env.LOCALAPPDATA, 'EDGEfactory', 'desk', 'Kit.factory.json'), 'utf8'));
   const same = (a, b) => a.toLowerCase() === b.toLowerCase(); // the drive's letter
@@ -951,14 +993,7 @@ try {
   await click(...Object.values(await at(q('#paper'), 0.35, 0.2)));
   const innerAt = await at("[...d.querySelectorAll('.block header')].find((h) => /inner/.test(h.innerText))", 0.2, 0.5);
   await fromMenu(innerAt, 'Make Pipeline...');
-  await until(() => win.run("!!document.activeElement?.closest('.quick-input-widget')"));
-  await win.send('Input.insertText', { text: 'Second' });
-  await wait(300);
-  await key('Enter');
-  await until(async () => /Replace them/.test(await asked()));
-  await wait(300);
-  await key('ArrowDown');
-  await key('Enter');
+  await makes(2, 'Second');
   check(await until(async () => (await titles()) === 'Image file, Second' && (await count('.wire:not(.loose)')) === 1 && (await count('.block.wrong')) === 0), `replaced, the new pipeline is in their place with the wire: ${await titles()}`);
   await shoot('replaced.png');
   await click(...Object.values(await at(q('#paper'), 0.35, 0.2)));
@@ -1016,6 +1051,37 @@ try {
   const google = await goes('Make It');
   check(/1 call to Google Gemini, about \$0\.03/.test(google) && /thinks/.test(google), `the cost question names it: ${google.replaceAll('\n', ' ').slice(0, 200)}`);
   check(await until(async () => (await state('b2')) === 'done') && service.calls.at(-1).url === '/v1beta/interactions' && service.calls.at(-1).key === 'stand-in', 'and it makes the picture');
+  }
+  if (PART === 'embedded') {
+  // An error inside an embedded pipeline: its message goes to the block in there.
+  service.refuse = 'rejected by the safety system';
+  fs.writeFileSync(path.join(work, 'nest.factory.json'), JSON.stringify({ format: 1, name: 'nest', blocks: [{ id: 'b1', kind: 'text', x: 0, y: 0, settings: { text: 'a crate' } }, { id: 'b3', kind: 'pipeline', x: 320, y: 0, settings: { name: 'Shell' }, pipeline: { blocks: [{ id: 'b2', kind: 'text-to-image', x: 0, y: 0, settings: {} }], wires: [] } }], wires: [{ from: ends('b1.text'), to: { block: 'b3', port: 'b2.prompt' } }] }));
+  await until(() => boxOf(pipeRow('nest')));
+  await press(pipeRow('nest'));
+  await openPage();
+  await until(async () => (await count('.block')) === 2);
+  await pressIn(inBar('Run All'));
+  await goes('Make It');
+  const nestToast = "[...document.querySelectorAll('.notification-toast')].find((t) => /Shell: Text to image: OpenAI will not draw that/.test(t.innerText))";
+  check(await until(() => win.run(`!!${nestToast}`)) && (await state('b3')) === 'failed', 'an error inside an embedded pipeline shows on its block, and the message says where');
+  await press(`[...${nestToast}.querySelectorAll('.monaco-button')].find((b) => b.innerText === 'Show Block')`);
+  check(await until(async () => /nest › Shell/.test(await ask(`${q('#way')}.innerText.replace(/\\s+/g, ' ')`)) && (await ask(`${block('b2')}?.classList.contains('selected')`)) && (await state('b2')) === 'failed'), 'and Show Block goes to the block in there');
+  await shoot('embedded-error.png');
+  service.refuse = '';
+  await pressIn(block('b2', '.resume'));
+  await goes('Make It');
+  check(await until(async () => (await state('b2')) === 'done') && fs.existsSync(path.join(work, 'nest.factory', 'b2', 't1.json')), 'it runs from there, and its result is kept under its own id');
+  // One put inside while the canvas shows the pipeline around it, then opened, and undone from in there.
+  await pressIn("[...d.querySelectorAll('#way button')][0]");
+  check(await until(async () => (await count('.block')) === 2 && (await ask(`${q('#way')}.hidden`))), 'a name on the way goes back to it');
+  await click(...Object.values(await at(block('b3', '.title'))));
+  await key('d', 2);
+  await until(async () => (await count('.block')) === 3);
+  const copyId = await ask(`${q('.block.selected')}.dataset.id`);
+  await double(...Object.values(await at(block(copyId, 'header'), 0.4)));
+  await until(async () => (await count('.block')) === 1);
+  await key('z', 2);
+  check(await until(async () => (await ask(`${q('#way')}.hidden`)) && (await count('.block')) === 2 && (await state('b3')) === 'done'), 'an undo that takes away the one shown goes to the one around it');
   }
   // The page of VS Code's own webview logs some of its own; only what names our script counts.
   check(!errors.length, `no errors on the page${errors.length ? `: ${errors.join(' | ')}` : ''}`);

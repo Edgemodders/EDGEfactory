@@ -26,6 +26,7 @@ How to keep it (the Edgemodders convention):
 - **New Group...** on the Pipelines view: drag pipelines into groups of your own. The Pipelines drawer shows the same groups.
 - Cut, Copy and Paste on the canvas, from the right-click menu or with Ctrl+X, Ctrl+C and Ctrl+V: the blocks selected, with the wires between them, into the same pipeline or another.
 - **Make Pipeline...** in the canvas's right-click menu makes a pipeline of the blocks selected, under a name you give it. It goes on the **Desk**, your own place for pipelines outside any project, at the top of the Pipelines view. The blocks on the canvas stay as they are, or the new pipeline takes their place as one block, with the wires to the rest.
+- **Embedded pipelines**: **Make Pipeline...** can also put the blocks selected inside one block that is only in this pipeline, with no file of its own. They keep their results. A double-click opens it in the same tab, with the way back above it.
 - Each block's settings slide out from the right. Undo, redo and save are the editor's own.
 - The side bar lists the pipelines in the open folder and those you made or opened elsewhere, with **New Pipeline...**, and every block, with **Expand All** and **Collapse All**.
 - **Run** on a block, **Run All** and **Stop**. Branches run side by side, an error stops only its own branch, and a change marks what comes after it out of date.

@@ -28,6 +28,7 @@ As of 2026-12-24. Each phase ends with a hand test by the owner.
 | The drawer of blocks | Done 2026-12-24 (EDGEfactory 0.5.0, a block's page beside it in 0.7.0), asked for by the owner; the hand test passed ([Tests](testing.html)) |
 | Properties view and books | Done 2026-12-24 (EDGEfactory 0.6.0), asked for by the owner while testing; the hand test passed ([Tests](testing.html)) |
 | Pipelines as blocks | Done 2026-12-24 (EDGEfactory 0.8.0 the block, its drawer and pipeline groups; 0.9.0 running; 0.10.0 Make Pipeline and the Desk; 0.11.0 opened from its block), asked for by the owner; the hand tests passed ([Tests](testing.html)) |
+| Embedded pipelines | Built 2026-12-25 (EDGEfactory 0.13.0), asked for by the owner; the hand test not run ([Tests](testing.html)) |
 | Google Gemini | Built 2026-12-24 (EDGEfactory 0.12.0), Text to image's second service; the hand test not run ([Tests](testing.html)) |
 | F3 to F6 | Planned: images to a model, into the game, the rest of agents, other tools' blocks |
 

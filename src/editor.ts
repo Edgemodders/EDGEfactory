@@ -7,15 +7,16 @@ import * as crypto from "node:crypto";
 import * as path from "node:path";
 import { Catalogue } from "./catalogue";
 import { PIPELINE_PREFIX, blockKind } from "./core/blocks";
+import { Moved, embedded, knowEmbedded, outsideOf, pipelineAt } from "./core/embedded";
 import { fileOfKind, sameFile } from "./core/pipes";
 import { deskNameProblem, putOnDesk } from "./desk";
 import { Pipes } from "./pipes";
-import { Op, applyOps, readClip, replaceOps, sharedPorts } from "./core/ops";
-import { FILE_ENDING, findBlock, newPipeline, parsePipeline, serializePipeline, titleOf } from "./core/pipeline";
+import { Op, applyOpsAt, heldBetween, readClip, replaceOps, sharedPorts } from "./core/ops";
+import { FILE_ENDING, Pipeline, findBlock, highestId, nextId, parsePipeline, serializePipeline, titleOf } from "./core/pipeline";
 import { settingOf } from "./core/settings";
 import { Groups, ToExtension, ToPage } from "./messages";
 import { resultsFolder } from "./run/store";
-import { Canvas, Place, Run, Runs } from "./running";
+import { Canvas, Place, Run, Runs, Wanted } from "./running";
 
 export const CANVAS_VIEW_TYPE = "edgefactory.canvas";
 const DRAWER_KEY = "edgefactory.drawer";
@@ -133,6 +134,7 @@ class CanvasSession implements Canvas {
   blocksChanged(): void {
     this.queue(async () => {
       await this.showBlocks();
+      this.load(); // an embedded pipeline's ports are its blocks'
       this.showState();
     });
   }
@@ -147,6 +149,31 @@ class CanvasSession implements Canvas {
     });
   }
 
+  // ---- the embedded pipeline shown
+
+  /** The way to it, by the ids of the blocks on it; none: the file's own pipeline. */
+  private scope: readonly string[] = [];
+
+  /** The blocks on the way, each in the pipeline around it. One that is gone (an undo) ends it: what is around it is shown. */
+  private way(whole: Pipeline | undefined): { id: string; name: string }[] {
+    if (!whole) return this.scope.map((id) => ({ id, name: "" }));
+    while (this.scope.length && !pipelineAt(whole, this.scope)) this.scope = this.scope.slice(0, -1);
+    return this.scope.map((id, i) => ({ id, name: titleOf(findBlock(pipelineAt(whole, this.scope.slice(0, i))!, id)!) }));
+  }
+
+  /** What the canvas shows, as a place in the run whose results it shows. */
+  private place(whole = this.pipeline()): Look {
+    const { run, path, names } = this.look;
+    const way = this.way(whole);
+    return { run, path: [...path, ...way.map((w) => w.id)], names: [...names, ...way.map((w) => w.name)] };
+  }
+
+  private enter(scope: readonly string[]): void {
+    this.scope = scope;
+    this.load(this.state());
+    this.showState();
+  }
+
   /** Sent before the pipeline whenever both are: a block whose ports the page does not know yet is drawn as wrong. */
   private async showBlocks(): Promise<void> {
     // The pipelines the page knows go with the blocks, in one message, so it never has a block without its ports.
@@ -159,11 +186,17 @@ class CanvasSession implements Canvas {
   }
 
   showState(): void {
+    this.post(this.state());
+  }
+
+  private state(): Extract<ToPage, { type: "state" }> {
     const { webview } = this.panel;
     const address = (file: string) => webview.asWebviewUri(vscode.Uri.file(file)).toString();
     const { run, path, names } = this.look;
-    if (!path.length) return this.post({ type: "state", ...run.views(address) });
-    this.post({ type: "state", ...run.views(address, { path, names }, this.pipeline()), from: [run.name, ...names.slice(0, -1)].join(" › ") });
+    const whole = this.pipeline();
+    const place = this.place(whole);
+    const from = path.length ? { from: [run.name, ...names.slice(0, -1)].join(" › ") } : {};
+    return { type: "state", ...run.views(address, place, whole && pipelineAt(whole, this.scope)), ...from };
   }
 
   /** Whose results the canvas shows and runs: its own, or a pipeline block's in the run of the pipeline that holds it. */
@@ -193,14 +226,21 @@ class CanvasSession implements Canvas {
       await this.document.save();
       await this.pipes.refresh();
     }
-    return this.look.run.start(ids, this.look);
+    return this.look.run.start(ids, this.place());
   }
 
   /** Brings the canvas to the front, at a block. A page that is not there yet asks for it (ready). */
-  reveal(id: string): void {
-    if (this.shown) this.post({ type: "reveal", id });
-    else this.run.toReveal = id;
+  reveal(id: string, scope: readonly string[] = []): void {
+    if (this.shown) this.show({ id, scope });
+    else this.run.toReveal = { id, scope };
     this.panel.reveal();
+  }
+
+  private show({ id, scope }: Wanted): void {
+    this.queue(() => {
+      if (scope.join() !== this.scope.join()) this.enter(scope);
+      this.post({ type: "reveal", id });
+    });
   }
 
   post(m: ToPage): void {
@@ -212,8 +252,13 @@ class CanvasSession implements Canvas {
     return { pipeline: pipeline && this.pipes.inDocument(pipeline, this.document.uri.fsPath), error };
   }
 
-  load(): void {
-    this.post({ type: "load", ack: this.ack, ...this.read(), highest: this.run.store.highestBlock(), ...(this.document.uri.scheme === "file" ? { folder: path.dirname(this.document.uri.fsPath).split(path.sep).join("/") } : {}) });
+  load(state?: Extract<ToPage, { type: "state" }>): void {
+    const { pipeline: whole, error } = this.read();
+    const was = this.scope;
+    const way = this.way(whole);
+    if (this.scope !== was) state = this.state(); // the one shown is gone, by an undo
+    const highest = Math.max(this.run.store.highestBlock(), whole ? highestId(whole) : 0);
+    this.post({ type: "load", ack: this.ack, pipeline: whole && pipelineAt(whole, this.scope), error, highest, ...(way.length ? { way: [{ name: whole?.name ?? "" }, ...way], ...(whole ? { outside: outsideOf(whole, this.scope) } : {}) } : {}), ...(state ? { state } : {}), ...(this.document.uri.scheme === "file" ? { folder: path.dirname(this.document.uri.fsPath).split(path.sep).join("/") } : {}) });
   }
 
   private queue(work: () => PromiseLike<unknown> | void): void {
@@ -235,9 +280,9 @@ class CanvasSession implements Canvas {
           this.load();
           this.shown = true;
           this.isDrawn();
-          const id = this.run.toReveal;
+          const block = this.run.toReveal;
           this.run.toReveal = undefined;
-          if (id) this.post({ type: "reveal", id });
+          if (block) this.show(block);
           this.queue(() => this.showBlocks());
         });
         return;
@@ -245,7 +290,7 @@ class CanvasSession implements Canvas {
         this.queue(async () => {
           this.ack = m.seq;
           try {
-            if (!(await this.edit(m.ops))) this.load();
+            if (!(await this.edit(m.ops, m.scope))) this.load();
           } catch (err) {
             this.load(); // the page goes back to what the file holds
             throw err;
@@ -269,16 +314,16 @@ class CanvasSession implements Canvas {
         }));
         return;
       case "resume":
-        this.queue(() => void this.look.run.runner.resume(this.look.run.within(m.id, this.look)));
+        this.queue(() => void this.look.run.runner.resume(this.look.run.within(m.id, this.place())));
         return;
       case "clear":
-        this.look.run.runner.clear(this.look.run.within(m.id, this.look));
+        this.look.run.runner.clear(this.look.run.within(m.id, this.place()));
         return;
       case "stop":
-        this.look.run.runner.stop(this.look.run.within(m.id, this.look));
+        this.look.run.runner.stop(this.look.run.within(m.id, this.place()));
         return;
       case "choose":
-        void this.look.run.choose(m.id, m.take, m.inside, this.look).catch((err: Error) => this.post({ type: "refused", text: err.message }));
+        void this.look.run.choose(m.id, m.take, m.inside, this.place()).catch((err: Error) => this.post({ type: "refused", text: err.message }));
         return;
       case "guide":
         void vscode.commands.executeCommand("edgefactory.blockProperties", blockKind(m.kind));
@@ -287,10 +332,13 @@ class CanvasSession implements Canvas {
         void this.page(m.kind);
         return;
       case "makePipeline":
-        void this.makePipeline(m.clip).catch((err: Error) => vscode.window.showErrorMessage(`The pipeline was not made: ${err.message}`));
+        void this.makePipeline(m.clip, m.scope).catch((err: Error) => vscode.window.showErrorMessage(`The pipeline was not made: ${err.message}`));
         return;
       case "openPipeline":
         void this.openInside(m.kind, m.id);
+        return;
+      case "enter":
+        this.queue(() => this.enter(m.scope));
         return;
       case "ownResults":
         this.lookAt();
@@ -302,7 +350,7 @@ class CanvasSession implements Canvas {
         void this.context.globalState.update(DRAWER_KEY, m.drawer);
         return;
       case "picture": {
-        const file = this.look.run.fileOf(m.id, m, this.look);
+        const file = this.look.run.fileOf(m.id, m, this.place());
         if (file) void vscode.commands.executeCommand("vscode.open", vscode.Uri.file(file), { preview: true });
         return;
       }
@@ -313,24 +361,33 @@ class CanvasSession implements Canvas {
   }
 
   /** Makes changes of the extension's own, after the ones under way. */
-  write(ops: Op[] | (() => Op[])): Promise<void> {
-    const done = this.tail.then(() => this.edit(typeof ops === "function" ? ops() : ops));
+  write(ops: Op[] | ((p: Pipeline) => { ops: Op[]; moved?: Moved }), scope: readonly string[] = []): Promise<void> {
+    const done = this.tail.then(() => {
+      if (typeof ops !== "function") return this.edit(ops, scope);
+      const whole = this.pipeline();
+      const p = whole && pipelineAt(whole, scope);
+      if (!p) throw new Error("The pipeline changed meanwhile. Try again");
+      const made = ops(p);
+      return this.edit(made.ops, scope, made.moved);
+    });
     this.tail = done.then(() => undefined, () => undefined);
     return done.then(() => undefined);
   }
 
   /**
-   * Makes the changes in the document; false when they change nothing. VS Code may turn an edit down for a
+   * Makes the changes in the document, in the embedded pipeline at `scope`; false when they change nothing. VS Code may turn an edit down for a
    * moment (such as while it reads the file again), so it is asked again, on the document as it is by then.
    */
-  private async edit(ops: Op[], tries = 3): Promise<boolean> {
+  private async edit(ops: Op[], scope: readonly string[] = [], moved?: Moved, tries = 3): Promise<boolean> {
     const { pipeline, error } = this.read();
     if (!pipeline) throw new Error(error);
     for (const op of ops) {
-      const no = op.op === "add" && op.kind.startsWith(PIPELINE_PREFIX) ? this.pipes.refuses(op.kind, this.document.uri.fsPath) : undefined;
+      if (op.op !== "add" || !(op.pipeline || op.kind.startsWith(PIPELINE_PREFIX))) continue;
+      const kind = op.pipeline ? embedded({ id: "", kind: "", x: 0, y: 0, settings: {}, pipeline: knowEmbedded(op.pipeline) }).kind : op.kind;
+      const no = this.pipes.refuses(kind, this.document.uri.fsPath);
       if (no) throw new Error(no);
     }
-    const text = serializePipeline(this.pipes.outDocument(applyOps(pipeline, ops), this.document.uri.fsPath));
+    const text = serializePipeline(this.pipes.outDocument(applyOpsAt(pipeline, scope, ops, moved), this.document.uri.fsPath));
     if (text === this.document.getText().replace(/\r\n/g, "\n")) return false;
     const edit = new vscode.WorkspaceEdit();
     const edits = [vscode.TextEdit.replace(new vscode.Range(0, 0, this.document.lineCount, 0), text)];
@@ -339,48 +396,71 @@ class CanvasSession implements Canvas {
     if (await vscode.workspace.applyEdit(edit)) return true;
     if (tries <= 1) throw new Error("VS Code did not take the change to the file");
     await new Promise((r) => setTimeout(r, 100));
-    return this.edit(ops, tries - 1);
+    return this.edit(ops, scope, moved, tries - 1);
   }
 
-  /** Opens a pipeline block's pipeline, showing what the block made in the run shown here. */
+  /** Opens a pipeline block's pipeline, showing what the block made in the run shown here. An embedded one opens in this tab. */
   private async openInside(kind: string, id?: string): Promise<void> {
-    const b = id === undefined ? undefined : findBlock(this.pipeline() ?? newPipeline(""), id);
-    const { run, path, names } = this.look;
+    const whole = this.pipeline();
+    const { run, path, names } = this.place();
+    const p = whole && pipelineAt(whole, this.scope);
+    const b = p && id !== undefined ? findBlock(p, id) : undefined;
+    if (b?.pipeline) return this.queue(() => this.enter([...this.scope, b.id]));
     const there = b && { run, path: [...path, b.id], names: [...names, titleOf(b)] };
     const file = vscode.Uri.file(fileOfKind(kind));
     await vscode.commands.executeCommand("vscode.openWith", file, CANVAS_VIEW_TYPE);
-    if (there) this.canvasOf(file)?.lookAt(there);
+    const canvas = this.canvasOf(file);
+    if (!there || !canvas) return;
+    if (canvas.scope.length) canvas.enter([]);
+    canvas.lookAt(there);
   }
 
-  /** Asks for a name, and whether the new pipeline takes the blocks' place here, and puts them on the Desk as a pipeline of their own. */
-  private async makePipeline(clip: string): Promise<void> {
+  /** Asks what kind of pipeline the blocks become, and its name: one embedded in their place, or one of its own on the Desk. */
+  private async makePipeline(clip: string, scope: readonly string[]): Promise<void> {
     const title = "Make Pipeline";
     const ignoreFocusOut = true; // the menu it is chosen from gives the focus back to the canvas a moment later
-    const name = await vscode.window.showInputBox({
-      title: `${title} (1 of 2)`, prompt: "The name of the new pipeline. It goes on the Desk, in the Pipelines view", ignoreFocusOut,
-      validateInput: (v) => (v.trim() ? deskNameProblem(v) : undefined),
-    });
-    if (!name?.trim()) return;
-    const [keep, replace] = [
-      { label: "Keep the blocks here", detail: "The canvas stays as it is." },
-      { label: "Replace them with the new pipeline", detail: "One block takes their place, with the wires to the rest. It starts without their results. Ctrl+Z brings the blocks back." },
+    const [embed, use, keep] = [
+      { label: "Embed it in this pipeline", detail: "One block with them inside, only in this pipeline's file. Their results stay." },
+      { label: "Make a pipeline of its own, and use it here", detail: "A file on the Desk, to use again. Its block here starts without results." },
+      { label: "Make a pipeline of its own, and keep the blocks", detail: "A file on the Desk, to use again. The canvas stays as it is." },
     ];
-    const answer = await vscode.window.showQuickPick([keep, replace], { title: `${title} (2 of 2)`, placeHolder: `The blocks you made "${name.trim()}" of`, ignoreFocusOut });
+    const answer = await vscode.window.showQuickPick([embed, use, keep], { title: `${title} (1 of 2)`, placeHolder: "What the blocks selected become", ignoreFocusOut });
     if (!answer) return;
     const ids = readClip(clip, "")?.blocks.map((b) => b.id) ?? [];
+    const check = (p: Pipeline) => {
+      if (ids.some((id) => !findBlock(p, id))) throw new Error("The blocks changed meanwhile. Try again");
+      const between = heldBetween(p, ids);
+      if (between) throw new Error(between);
+    };
+    if (answer !== keep) {
+      // Before a name is asked for.
+      const whole = this.pipeline();
+      const p = whole && pipelineAt(whole, scope);
+      if (p) check(p);
+    }
+    const name = (await vscode.window.showInputBox({
+      title: `${title} (2 of 2)`, prompt: answer === embed ? "The name on its block" : "The name of the new pipeline. It goes on the Desk, in the Pipelines view", ignoreFocusOut,
+      validateInput: (v) => (v.trim() && answer !== embed ? deskNameProblem(v) : undefined),
+    }))?.trim();
+    if (!name) return;
+    const highest = () => Math.max(this.run.store.highestBlock(), highestId(this.pipeline()!));
+    if (answer === embed) {
+      return this.write((p) => {
+        check(p);
+        return { ops: [{ op: "embed", id: nextId(p, highest()), name, ids }] };
+      }, scope);
+    }
     let made!: ReturnType<typeof putOnDesk>;
-    const replacing = answer === replace && this.write(() => {
-      const p = this.read().pipeline;
-      if (!p || ids.some((id) => !findBlock(p, id))) throw new Error("The blocks changed meanwhile. Try again");
+    if (answer === keep) made = putOnDesk(name, clip);
+    else await this.write((p) => {
+      check(p);
       if (ids.some((id) => !blockKind(findBlock(p, id)!.kind))) throw new Error("One of the blocks is of a kind this EDGEfactory does not know");
       made = putOnDesk(name, clip, sharedPorts(p, ids));
-      return replaceOps(p, ids, this.pipes.know(made.file), made.renamed, this.run.store.highestBlock()).ops;
-    });
-    if (replacing) await replacing;
-    else made = putOnDesk(name, clip);
+      return replaceOps(p, ids, this.pipes.know(made.file), made.renamed, highest());
+    }, scope);
     await vscode.commands.executeCommand("edgefactory.refreshPipelines");
     const open = "Open";
-    if ((await vscode.window.showInformationMessage(`"${name.trim()}" is on the Desk.`, open)) === open) await vscode.commands.executeCommand("vscode.openWith", vscode.Uri.file(made.file), CANVAS_VIEW_TYPE);
+    if ((await vscode.window.showInformationMessage(`"${name}" is on the Desk.`, open)) === open) await vscode.commands.executeCommand("vscode.openWith", vscode.Uri.file(made.file), CANVAS_VIEW_TYPE);
   }
 
   private async page(kind: string): Promise<void> {
@@ -390,7 +470,9 @@ class CanvasSession implements Canvas {
   }
 
   private async browse(id: string, key: string): Promise<void> {
-    const block = this.read().pipeline?.blocks.find((b) => b.id === id);
+    const { scope } = this;
+    const at = (whole = this.pipeline()) => whole && pipelineAt(whole, scope);
+    const block = at()?.blocks.find((b) => b.id === id);
     const kind = block && blockKind(block.kind);
     const setting = kind && settingOf(kind.settings, key);
     if (!setting) return;
@@ -405,8 +487,8 @@ class CanvasSession implements Canvas {
     if (!picked?.[0]) return;
     const value = this.relative(picked[0].fsPath);
     this.queue(async () => {
-      const now = this.read().pipeline;
-      if (now && findBlock(now, id)) await this.edit([{ op: "set", id, key, value }]);
+      const now = at();
+      if (now && findBlock(now, id)) await this.edit([{ op: "set", id, key, value }], scope);
     });
   }
 

@@ -29,13 +29,29 @@ The groups are yours, on this PC. They change nothing in the files, and the Pipe
 
 ## The Desk
 
-The Desk is your own place for pipelines outside any project, on this PC: `%LOCALAPPDATA%\EDGEfactory\desk`. **Make Pipeline...**, in the canvas's right-click menu, puts a pipeline of the blocks selected there. A pipeline block among them stays one block, naming the same file. The new pipeline takes the wires between the blocks, not their results, and the files it names in the folder it came from are named in full.
+The Desk is your own place for pipelines outside any project, on this PC: `%LOCALAPPDATA%\EDGEfactory\desk`. **Make Pipeline...**, in the canvas's right-click menu, can put a pipeline of the blocks selected there. A pipeline block among them stays one block, naming the same file. The new pipeline takes the wires between the blocks, not their results, and the files it names in the folder it came from are named in full.
 
 The Desk is the first group in the Pipelines view while something is on it. Right-click a pipeline there and choose **Delete Pipeline...** to move it, with its results, to the Recycle Bin.
 
 ## Results
 
 What a pipeline makes is kept beside it, in the folder `<name>.factory`, with a folder for each block and a note of how each result was made. Nothing there is deleted or written over. Move the two together.
+
+## Embedded pipelines
+
+An embedded pipeline is one block that holds others, only in the pipeline it was made in. Use it to tidy a large pipeline, when you do not mean to use the part again elsewhere. Select the blocks, right-click one, press **Make Pipeline...** and choose **Embed it in this pipeline**.
+
+| What | How |
+|---|---|
+| Its blocks' results | Stay as they are: nothing runs again. There is one set of results, this pipeline's |
+| Open it | Double-click its block. It opens in the same tab, and the way to it is at the top, such as "Crate › Kit". Click a name there to go back, or press Esc with nothing selected |
+| Change it | As any pipeline: its changes are this file's, with one undo for all of it. A port with a wire outside shows as wired in there |
+| Rename it | **Name**, in its block's settings |
+| Its ports | As those of a pipeline from a file, below. An output with a wire outside stays a port when you wire it on inside too |
+| Copy it | Copy and paste its block, in this pipeline or into another. Each copy is its own, with no results yet |
+| One in another | Works, to any depth. So does a pipeline from a file inside an embedded one |
+| Blocks that cannot be one | When a block you did not select takes from one of them and gives to another. The message names it: select it too |
+| In the file | `"kind": "pipeline"`, with the name in `settings.name` and its blocks and wires under `pipeline`. Its blocks' ids are used nowhere else in the file |
 
 ## Pipelines as blocks
 
