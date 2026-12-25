@@ -4,7 +4,7 @@
 // No VS Code in here: the host brings the pipeline, the question and the keys.
 import { blockKind } from "../core/blocks";
 import { Pipeline, findBlock, titleOf } from "../core/pipeline";
-import { settingValue } from "../core/settings";
+import { settingKeys, settingValue } from "../core/settings";
 import { BlockState, Progress, Status, Value, World, evaluate, isInput, isPick, makesTakes } from "../core/state";
 import { Made, Store } from "./store";
 
@@ -269,7 +269,7 @@ export class Runner {
   private settings(p: Pipeline, id: string): Record<string, unknown> {
     const b = findBlock(p, id)!;
     const schema = blockKind(b.kind)!.settings;
-    return Object.fromEntries(Object.keys(schema.properties).map((k) => [k, settingValue(schema, b.settings, k)]));
+    return Object.fromEntries(settingKeys(schema, b.settings).map((k) => [k, settingValue(schema, b.settings, k)]));
   }
 
   private wiresInto(p: Pipeline, id: string): number {

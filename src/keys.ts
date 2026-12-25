@@ -8,6 +8,7 @@ const REDCODE = "edgemodders.redcode-cyberpunk";
 const CALLER = "EDGEfactory";
 export const SERVICES: Record<string, { name: string; env: string; from: string }> = {
   openai: { name: "OpenAI", env: "OPENAI_API_KEY", from: "platform.openai.com" },
+  gemini: { name: "Google Gemini", env: "GEMINI_API_KEY", from: "aistudio.google.com" },
 };
 
 interface KeysApi {

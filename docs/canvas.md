@@ -39,6 +39,21 @@ A call to a paid service asks first, with how many calls and about what they cos
 
 The block with the error turns red, with the reason below it, and a message has **Show Block**. Put it right and press **Resume**, on the block or in the bar at the bottom: what is done does not run again. The ✕ on the block, or **Clear Errors**, takes the red away.
 
+## Text to image's services
+
+**Provider**, in the block's settings, says whose image model is asked. Each needs a key of your own, kept in REDcode's Keys when REDcode is installed.
+
+| | OpenAI | Google Gemini |
+|---|---|---|
+| Model | `gpt-image-2.6-sunburst` | `gemini-nano-banana-3` |
+| Shape | Square, wide or tall | The same |
+| Its own setting | **Quality**, from low to maximum | **Resolution**: 1K, 2K or 4K |
+| One picture costs about | $0.04 at medium quality | $0.03 at 1K, $0.05 at 2K, $0.11 at 4K, and usually a cent or less for what the model thinks first |
+| Free tier | None | None for pictures: the key's project needs billing turned on |
+| Reference pictures | Any number the service takes | 14 at most |
+
+The prices are the services' own, read in December 2026, and may change. The question before a run gives the estimate, and a result's settings panel says what it cost by what the service counted. EDGEfactory asks Google not to store what is sent. Google puts an invisible mark (SynthID) in each picture it makes.
+
 ## The order of reference pictures
 
 **Text to image** takes any number of pictures at **References**. Its settings list them as Image 1, Image 2 and so on, in the order they are sent, so the words can name them. Drag them to change the order.

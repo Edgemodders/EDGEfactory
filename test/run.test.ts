@@ -11,7 +11,7 @@ import { Pipeline, newPipeline, parsePipeline, serializePipeline } from "../src/
 import { flatten, insideOf, pipelineKind, withFullPaths } from "../src/core/pipes";
 import { World, evaluate } from "../src/core/state";
 import { upscale } from "../src/run/local";
-import { textToImage } from "../src/run/openai";
+import { textToImage } from "../src/run/images";
 import { pictureOf } from "../src/run/pictures";
 import { enlarge } from "../src/run/resize";
 import { Runner, Worker } from "../src/run/runner";
@@ -355,6 +355,64 @@ test("a larger picture: flat colour stays, see-through edges keep their colour, 
   assert.match(t.runner.see().get("b2")!.failure!, /not a PNG or a JPEG/);
 });
 
+test("text to image through Gemini: its own settings, the pictures sent along in order, the last picture kept, and refusals in words", async (c) => {
+  const calls: { url: string; key: string; body: any }[] = [];
+  const b64 = (side: number) => png(side).toString("base64");
+  const made = (side: number) => ({ status: "completed", steps: [{ type: "thought", summary: [{ type: "image", data: b64(9) }] }, { type: "model_output", content: [{ type: "text", text: "Here:" }, { type: "image", data: b64(side), mime_type: "image/png" }] }], usage: { total_input_tokens: 1000, total_thought_tokens: 200, output_tokens_by_modality: [{ modality: "image", tokens: 1680 }, { modality: "text", tokens: 0 }] } });
+  let answer: [number, object] = [200, made(3)];
+  const server = http.createServer((req, res) => {
+    let body = "";
+    req.on("data", (d) => (body += d)).on("end", () => {
+      calls.push({ url: req.url!, key: String(req.headers["x-goog-api-key"]), body: JSON.parse(body) });
+      res.writeHead(answer[0], { "Content-Type": "application/json" }).end(JSON.stringify(answer[1]));
+    });
+  });
+  await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+  c.after(() => server.close());
+  const worker = textToImage(`http://127.0.0.1:${(server.address() as { port: number }).port}`);
+  const t = bench([
+    add("b1", "text", { text: "put Image 2 on Image 1" }), add("b2", "text-to-image", { provider: "gemini", resolution: "2K", size: "1536x1024", quality: "max" }), wire("b1", "text", "b2", "prompt"),
+    add("b3", "image-file", { file: "one.png" }), add("b4", "image-file", { file: "two.png" }), wire("b3", "image", "b2", "references"), wire("b4", "image", "b2", "references"),
+  ], { "text-to-image": worker });
+  fs.writeFileSync(path.join(t.dir, "one.png"), png(4));
+  fs.writeFileSync(path.join(t.dir, "two.png"), png(5));
+  await t.runner.start("all");
+  await until(() => t.status("b2") === "done" && !t.runner.busy);
+  assert.deepEqual(t.asked, [0.0504]);
+  assert.deepEqual([calls[0].url, calls[0].key], ["/v1beta/interactions", "k"]);
+  assert.deepEqual(calls[0].body, {
+    model: "gemini-nano-banana-3", store: false,
+    input: [{ type: "text", text: "put Image 2 on Image 1" }, { type: "image", mime_type: "image/png", data: b64(4) }, { type: "image", mime_type: "image/png", data: b64(5) }],
+    response_format: { type: "image", mime_type: "image/png", aspect_ratio: "3:2", image_size: "2K" },
+  });
+  const [take] = t.store.takes("b2");
+  assert.equal(pictureOf(fs.readFileSync(take.outputs.image.file!))!.width, 3, "the finished picture, not a draft");
+  assert.deepEqual([take.service, take.model, take.usd], ["gemini", "gemini-nano-banana-3", 0.0534]);
+  assert.deepEqual(Object.keys(take.settings), ["provider", "size", "resolution", "count"], "OpenAI's own setting is not said to have made it");
+  t.change({ op: "set", id: "b2", key: "quality", value: "low" });
+  assert.equal(t.status("b2"), "done", "nor does changing it put the picture out of date");
+
+  for (const [status, body, says] of [
+    [400, { error: { code: "image_safety", message: "Unsafe." } }, /will not draw that: Unsafe/],
+    [401, { error: { code: "authentication", message: "The API key AIza-1 is invalid." } }, /refused the key\. Set another/],
+    [400, { error: { code: "failed_precondition", message: "Billing is disabled." } }, /no pictures on its free tier/],
+    [429, { error: { code: "quota_exceeded", message: "Check your plan and billing details." } }, /too many requests, or its limit/],
+    [200, { status: "failed", steps: [], errors: [{ code: "image_prohibited_content", message: "Not allowed." }] }, /will not draw that: Not allowed/],
+    [200, { status: "completed", steps: [{ type: "model_output", content: [{ type: "text", text: "Which crate?" }] }] }, /answered in words, not with a picture: Which crate/],
+  ] as [number, object, RegExp][]) {
+    answer = [status, body];
+    await t.runner.start(["b2"]);
+    await until(() => t.status("b2") === "failed" && !t.runner.busy);
+    assert.match(t.runner.see().get("b2")!.failure!, says);
+    assert.doesNotMatch(t.runner.see().get("b2")!.failure!, /AIza/);
+  }
+});
+
+test("a picture made through OpenAI before Gemini came is still up to date", () => {
+  const t = bench(chain);
+  assert.match(t.runner.see().get("b2")!.key, /^\["text-to-image",\[\["provider","openai"\],\["size","1024x1024"\],\["quality","medium"\]\],/);
+});
+
 test("text to image: each picture a call, kept as it comes, with its cost; and OpenAI's refusals in words", async (c) => {
   const calls: { url: string; auth: string; body: string }[] = [];
   let answer = (n: number): [number, object] => [200, { data: [{ b64_json: png().toString("base64") }], usage: { output_tokens: 1000 + n, input_tokens: 100 } }];
@@ -371,7 +429,7 @@ test("text to image: each picture a call, kept as it comes, with its cost; and O
   const worker = textToImage(`http://127.0.0.1:${(server.address() as { port: number }).port}`);
   const t = bench([add("b1", "text", { text: "a crate" }), add("b2", "text-to-image", { count: 3 }), wire("b1", "text", "b2", "prompt"), add("b3", "image-file", { file: "in.png" })], { "text-to-image": worker });
   fs.writeFileSync(path.join(t.dir, "in.png"), png());
-  assert.equal(worker.estimate!({ count: 3, quality: "medium", size: "1024x1024" }, 1).usd.toFixed(4), "0.1304");
+  assert.equal(worker.estimate!({ provider: "openai", count: 3, quality: "medium", size: "1024x1024" }, 1).usd.toFixed(4), "0.1304");
   await t.runner.start("all");
   await until(() => !t.runner.busy);
   assert.equal(t.store.takes("b2").length, 3);

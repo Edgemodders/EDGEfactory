@@ -14,7 +14,7 @@ import { Progress, Take, Value, World, isPick, makesTakes } from "./core/state";
 import { SERVICES, serviceKey } from "./keys";
 import { BlockView, TakeView } from "./messages";
 import { upscale } from "./run/local";
-import { textToImage } from "./run/openai";
+import { textToImage } from "./run/images";
 import { ownWorker } from "./run/own";
 import { pictureOf } from "./run/pictures";
 import { Estimate, Runner, Seen, Trouble, Worker } from "./run/runner";
@@ -129,7 +129,8 @@ export class Run {
         modal: true,
         detail: "This block runs a script of its own on this PC, with your rights: it can read and change your files and use the internet. Allow it if you trust who wrote it. You are asked again only if the script changes.",
       }, run, look);
-      if (answer === look) await vscode.window.showTextDocument(vscode.Uri.file(path.join(this.blocks.files.folder, kind, "run.mjs")), { preview: true });
+      // Not waited for: until this answers, the runner is still asking, and takes no other press.
+      if (answer === look) void vscode.window.showTextDocument(vscode.Uri.file(path.join(this.blocks.files.folder, kind, "run.mjs")), { preview: true });
       if (answer !== run) return false;
       await this.context.globalState.update(ALLOWED_KEY, [...this.allowed().slice(-499), codeHash(does.code)]);
     }
@@ -376,7 +377,10 @@ function aboutTake(t: Take): string[] {
     `Made ${new Date(t.date).toLocaleString()}, in ${t.seconds} s`,
     ...(t.model ? [`By ${SERVICES[t.service ?? ""]?.name ?? t.service ?? ""} ${t.model}${t.usd !== undefined ? `, ${dollars(t.usd)}` : ""}`] : []),
     ...(words.length ? [`From: ${words.join("; ")}`] : []),
-    ...Object.entries(t.settings).filter(([k]) => k !== "count" && k !== "provider").map(([k, v]) => `${k}: ${v}`),
+    ...Object.entries(t.settings).filter(([k]) => k !== "count" && k !== "provider").map(([k, v]) => {
+      const s = blockKind(t.kind)?.settings.properties[k];
+      return `${s?.title ?? k}: ${s?.enumTitles?.[s.enum?.indexOf(String(v)) ?? -1] ?? v}`;
+    }),
   ];
 }
 

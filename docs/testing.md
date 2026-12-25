@@ -12,7 +12,7 @@ Every test of EDGEfactory, with its steps for running again and each run's resul
 |---|---|
 | `npm run typecheck` | The extension's types |
 | `npm run build` | The bundle |
-| `npm test` | Unit tests in `test/` (60 at 0.10.1): the pipeline file, every check, the block catalogue, the changes, the canvas's sums; the runner (order, side by side, failures, Pick, Stop, the spend check, out of date), the results folder, Upscale, OpenAI's calls against a stand-in on this PC; the groups, a person's own blocks and their scripts, and the MCP server as an assistant's client talks to it |
+| `npm test` | Unit tests in `test/` (62 at 0.12.0): the pipeline file, every check, the block catalogue, the changes, the canvas's sums; the runner (order, side by side, failures, Pick, Stop, the spend check, out of date), the results folder, Upscale, OpenAI's calls against a stand-in on this PC; the groups, a person's own blocks and their scripts, and the MCP server as an assistant's client talks to it |
 | `npm run package`, then `npm run smoke` | Three parts of about a minute each (canvas, blocks, pipes), on this PC only: the packaged extension in a VS Code of its own with the REDnode HUD theme, laying out the owner's example with the mouse and the keyboard, then saving, closing and opening it again, and running a second pipeline against a stand-in for the image service; then groups, a block's properties, and a block made and changed over MCP (`tools/smoke/smoke.mjs`). Its blocks folder is its own, never this user's. Pictures in `.vscode-test/smoke/` |
 
 ## Hand tests
@@ -222,6 +222,24 @@ Every test of EDGEfactory, with its steps for running again and each run's resul
 | Run | By | Result |
 |---|---|---|
 | 2026-12-24 | Claude, by script (`node tools/smoke/smoke.mjs pipes`) | 1 passed for the line, in a small folder: blocks after 0.4 to 0.9 s from the click. Not seen: the message, which no opening there took long enough for |
+
+### Google Gemini (EDGEfactory 0.12.0)
+
+**Cost:** about $0.15 of your Google credit, by the published prices (steps 3, 4 and 5, 3 pictures).
+
+**Before:** close the test window and press F5 again. You need a Google Gemini key whose project has billing turned on (aistudio.google.com): Google makes no pictures on its free tier. Have a pipeline with **Text** wired into **Text to image**, already run with OpenAI.
+
+| # | Do | Should see |
+|---|---|---|
+| 1 | Open that pipeline | Text to image's result from OpenAI is still there, and not out of date |
+| 2 | Open **Text to image**'s settings and set **Provider** to **Google Gemini** | **Resolution** takes **Quality**'s place, and the block is out of date. Setting it back to OpenAI makes the result good again |
+| 3 | Set Google Gemini again, 1K, and press **Run All** | A question naming Google Gemini, about $0.03. After a yes, and the key if it has none yet, a picture |
+| 4 | Wire two **Image file** blocks into **References**, change the words to `put Image 2 on Image 1`, and run it | A picture that uses the two in that order |
+| 5 | Set **Shape** to Wide and **Resolution** to 2K, and run it | A wide picture. The settings panel says how it was made, with Google Gemini and what it cost |
+
+| Run | By | Result |
+|---|---|---|
+| 2026-12-24 | Claude, by script and unit tests, with a stand-in for Google | 2 and 3 passed; the order of references, the shape and the size sent, the cost, and Google's refusals in words by unit tests. Not run: any real call to Google |
 
 The owner's observations while testing and using it:
 

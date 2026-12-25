@@ -3,7 +3,7 @@
 // so undoing a change makes the result up to date again. No VS Code, no page and no disk in here.
 import { blockKind } from "./blocks";
 import { Block, Pipeline, checkPipeline, findBlock, titleOf } from "./pipeline";
-import { settingValue } from "./settings";
+import { settingKeys, settingValue } from "./settings";
 import { PortType } from "./types";
 
 /** What goes along a wire: words, or a file or folder by its full path. */
@@ -152,7 +152,7 @@ export function evaluate(p: Pipeline, world: World): Map<string, BlockState> {
       });
     }
 
-    const settings = Object.entries(kind.settings.properties).filter(([, s]) => !s.runOnly).map(([k]) => [k, settingValue(kind.settings, b.settings, k)]);
+    const settings = settingKeys(kind.settings, b.settings).filter((k) => !kind.settings.properties[k].runOnly).map((k) => [k, settingValue(kind.settings, b.settings, k)]);
     const key = world.hash(JSON.stringify([b.kind, ...(kind.version ? [kind.version] : []), settings, sources.map(({ port, from }) => [port.id, from.map(({ w, s }) => [w.from.port, s.identity === "none" ? `none:${s.key}` : s.identity])])]));
     const takes = world.takes(b.id).filter((t) => t.kind === b.kind);
     const picked = b.take ? takes.find((t) => t.id === b.take) : undefined;

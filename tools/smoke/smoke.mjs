@@ -56,8 +56,10 @@ const service = { calls: [], wait: 1500, refuse: '' };
 const standIn = http.createServer((req, res) => {
   let body = '';
   req.on('data', (d) => (body += d)).on('end', () => {
-    const n = service.calls.push({ key: req.headers.authorization, body });
-    const answer = service.refuse ? [400, { error: { message: service.refuse } }] : [200, { data: [{ b64_json: picture(128, n).toString('base64') }], usage: { output_tokens: 1449, input_tokens: 20 } }];
+    const google = req.url === '/v1beta/interactions';
+    const n = service.calls.push({ key: req.headers.authorization ?? req.headers['x-goog-api-key'], body, url: req.url });
+    const answer = service.refuse ? [400, { error: { message: service.refuse } }] : google ? [200, { status: 'completed', steps: [{ type: 'model_output', content: [{ type: 'image', data: picture(128, n).toString('base64') }] }] }]
+      : [200, { data: [{ b64_json: picture(128, n).toString('base64') }], usage: { output_tokens: 1449, input_tokens: 20 } }];
     setTimeout(() => res.writeHead(answer[0], { 'Content-Type': 'application/json' }).end(JSON.stringify(answer[1])), service.wait);
   });
 });
@@ -73,7 +75,8 @@ const KEY = 'HKCU\\Software\\Classes\\vscode\\shell\\open\\command';
 const handler = () => {
   try { return /REG_(?:EXPAND_)?SZ\s+(.*)$/m.exec(execFileSync('reg', ['query', KEY, '/ve'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }))?.[1].trim() ?? null; } catch { return null; }
 };
-const isTest = (h) => !!h && /[\\/]\.vscode-test[\\/]/.test(h);
+// A test copy is one unpacked from an archive, wherever: another repo's test may run at the same time.
+const isTest = (h) => !!h && /[\\/]\.vscode-test[\\/]|vscode-win32-[^\\/]*archive/i.test(h);
 const KEPT = path.join(repo, '.vscode-test', 'vscode-link-handler.txt');
 const putBack = (value, why) => {
   try { execFileSync('reg', ['add', KEY, '/ve', '/t', 'REG_SZ', '/d', value, '/f'], { stdio: 'ignore' }); log(`note the vscode:// link handler was put back${why}`); } catch (err) { log('FAIL', `the vscode:// link handler could not be put back (${err.message}): open the installed VS Code once`); }
@@ -155,7 +158,24 @@ try {
     await wait(120);
   };
   const boxOf = (find) => win.run(`(() => { const e = ${find}; const r = e?.getBoundingClientRect(); return r?.width ? { x: r.x + r.width / 2, y: r.y + r.height / 2 } : null; })()`);
-  const press = async (find) => { const p = await until(() => boxOf(find)); if (p) await click(p.x, p.y); return !!p; };
+  /**
+   * Presses what `find` finds. What it is after may move between the look and the press (views settle, rows come
+   * in): a press that did not reach it did nothing, so it is looked for and pressed again, and told.
+   */
+  const surely = async (run, find, at, more) => {
+    for (let i = 0; i < 4; i++) {
+      const p = await at();
+      if (!p) return false;
+      const listens = await run(`(() => { const e = ${find}; if (!e) return false; const w = e.ownerDocument.defaultView; w.reached = false; e.addEventListener('pointerdown', () => (w.reached = true), { capture: true, once: true }); return true; })()`).catch(() => false);
+      await click(p.x, p.y, more);
+      // What a press takes away (a menu, a page) cannot be asked any more: it was reached.
+      if (!listens || (await run(`(() => { const e = ${find}; return !e || e.ownerDocument.defaultView.reached !== false; })()`).catch(() => true))) return true;
+      log('note', `a press missed, and is made again: ${find.slice(-70)}`);
+      await wait(250);
+    }
+    return false;
+  };
+  const press = (find) => surely(win.run, find, () => until(() => boxOf(find)));
   const shoot = async (name) => {
     const shot = (await win.send('Page.captureScreenshot', { format: 'png' })).result?.data;
     if (shot) { fs.writeFileSync(path.join(T, name), Buffer.from(shot, 'base64')); log('picture', path.join(T, name)); }
@@ -198,7 +218,7 @@ try {
   const saved = () => JSON.parse(fs.readFileSync(file, 'utf8'));
   const ends = (s) => { const [b, p] = s.split('.'); return { block: b, port: p }; };
   const inBar = (words) => `[...d.querySelectorAll('#bar button')].find((b) => b.innerText === '${words}')`;
-  const pressIn = async (find) => click(...Object.values(await at(find)));
+  const pressIn = (find, more) => surely(ask, find, () => at(find), more);
   const state = (id) => ask(`${block(id, '.made')}?.dataset.status`);
   const dialog = () => win.run("document.querySelector('.monaco-dialog-box')?.innerText ?? ''");
   const answer = (words) => press(`[...document.querySelectorAll('.monaco-dialog-box .monaco-button')].find((b) => b.innerText === '${words}')`);
@@ -876,8 +896,12 @@ try {
   check(await until(async () => (await state(pipeId)) === 'pick' && (await takesIn()) === 4), 'Resume on the block goes on from there');
   await pressIn(block(pipeId, '.take[data-take="t4"]'));
   check(await until(async () => (await state(pipeId)) === 'done'), 'to the end');
-  await double(...Object.values(await at(block(pipeId, '.picture'))));
-  check(await until(() => win.run("/t\\d-image\\.png/.test(document.querySelector('.tab.active')?.innerText ?? '')")), 'a double-click on what came out opens it');
+  // The block is drawn again as its run ends: a double-click then may fall between two drawings.
+  const openedResult = await until(async () => {
+    await double(...Object.values(await at(block(pipeId, '.picture'))));
+    return until(() => win.run("/t\\d-image\\.png/.test(document.querySelector('.tab.active')?.innerText ?? '')"), 8);
+  }, 3);
+  check(openedResult, 'a double-click on what came out opens it');
 
   // Cut, copy and paste: VS Code's own menu on a right-click, and its keys. (It uses the clipboard of the desktop it runs on.)
   await key('w', 2);
@@ -973,6 +997,25 @@ try {
   await key('w', 2);
   await wait(500);
   check(await film('open', () => press(pipeRow('outer'))), 'nor does opening one');
+
+  // The other image service: its own settings show in place of OpenAI's, and it is the one asked.
+  await key('w', 2);
+  await until(() => win.run("!document.querySelector('.tab')"));
+  fs.writeFileSync(path.join(work, 'google.factory.json'), JSON.stringify({ format: 1, name: 'google', blocks: [{ id: 'b1', kind: 'text', x: 0, y: 0, settings: { text: 'a crate' } }, { id: 'b2', kind: 'text-to-image', x: 320, y: 0, settings: {} }], wires: [{ from: ends('b1.text'), to: ends('b2.prompt') }] }));
+  await until(() => boxOf(pipeRow('google')));
+  await press(pipeRow('google'));
+  await openPage();
+  await until(async () => (await count('.block')) === 2);
+  await pressIn(block('b2', '.gear'));
+  const fieldsShown = () => ask("[...d.querySelectorAll('#panel .field:not([hidden]) > label')].map((l) => l.innerText).join(', ')");
+  check(await until(async () => (await fieldsShown()) === 'Provider, Shape, Quality, Pictures per run'), `Text to image's settings for OpenAI: ${await fieldsShown()}`);
+  await ask(`(() => { const s = ${q('#set-provider')}; s.value = 'gemini'; for (const t of ['input', 'change']) s.dispatchEvent(new Event(t)); })()`);
+  check(await until(async () => (await fieldsShown()) === 'Provider, Shape, Resolution, Pictures per run'), `and for Google Gemini: ${await fieldsShown()}`);
+  await shoot('gemini.png');
+  await pressIn(inBar('Run All')); // the panel is over the block's own button
+  const google = await goes('Make It');
+  check(/1 call to Google Gemini, about \$0\.03/.test(google) && /thinks/.test(google), `the cost question names it: ${google.replaceAll('\n', ' ').slice(0, 200)}`);
+  check(await until(async () => (await state('b2')) === 'done') && service.calls.at(-1).url === '/v1beta/interactions' && service.calls.at(-1).key === 'stand-in', 'and it makes the picture');
   }
   // The page of VS Code's own webview logs some of its own; only what names our script counts.
   check(!errors.length, `no errors on the page${errors.length ? `: ${errors.join(' | ')}` : ''}`);

@@ -74,11 +74,11 @@ const settings = (properties: Record<string, SettingSchema> = {}): SettingsSchem
 
 const imageProvider: SettingSchema = {
   type: "string", title: "Provider", description: "Whose image model to ask, with your own key.",
-  enum: ["openai", "gemini"], enumTitles: ["OpenAI", "Google Gemini (not yet)"], default: "openai",
+  enum: ["openai", "gemini"], enumTitles: ["OpenAI", "Google Gemini"], default: "openai",
 };
 const imageSize: SettingSchema = {
-  type: "string", title: "Size", enum: ["1024x1024", "1536x1024", "1024x1536"],
-  enumTitles: ["Square (1024 x 1024)", "Wide (1536 x 1024)", "Tall (1024 x 1536)"], default: "1024x1024",
+  type: "string", title: "Shape", enum: ["1024x1024", "1536x1024", "1024x1536"],
+  enumTitles: ["Square", "Wide (3 to 2)", "Tall (2 to 3)"], default: "1024x1024",
 };
 
 /** What every block that asks the image service for pictures can be set to. */
@@ -129,7 +129,14 @@ export const BLOCK_KINDS: BlockKind[] = [
       { id: "references", title: "References", accepts: ["image"], list: true, optional: true },
     ],
     outputs: [{ id: "image", title: "Image", type: "image" }],
-    settings: settings({ provider: imageProvider, ...PICTURE_SETTINGS }),
+    settings: settings({
+      provider: imageProvider, size: PICTURE_SETTINGS.size, quality: { ...PICTURE_SETTINGS.quality, when: { setting: "provider", is: ["openai"] } },
+      resolution: {
+        type: "string", title: "Resolution", description: "Pixels on a side, about. Larger costs more and takes longer.", enum: ["1K", "2K", "4K"],
+        enumTitles: ["1K (1024)", "2K (2048)", "4K (4096)"], default: "1K", when: { setting: "provider", is: ["gemini"] },
+      },
+      count: PICTURE_SETTINGS.count,
+    }),
   },
   {
     kind: "edit-image", title: "Edit image", group: "Images", runner: "remote",

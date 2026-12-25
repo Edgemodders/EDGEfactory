@@ -17,6 +17,8 @@ export interface SettingSchema {
   extensions?: string[];
   /** How much to run, not what comes out: changing it leaves the results made before up to date. */
   runOnly?: boolean;
+  /** Only while another setting has one of these values: a service's own setting. Else it is not shown, sent, or counted. */
+  when?: { setting: string; is: string[] };
 }
 
 export interface SettingsSchema {
@@ -35,6 +37,11 @@ export function settingOf(schema: SettingsSchema, key: string): SettingSchema | 
 /** What a setting is: the block's own value, else the kind's default. */
 export function settingValue(schema: SettingsSchema, settings: Settings, key: string): unknown {
   return has(settings, key) ? settings[key] : settingOf(schema, key)?.default;
+}
+
+/** The settings that count for a block set so, in order: all but another choice's own. */
+export function settingKeys(schema: SettingsSchema, settings: Settings): string[] {
+  return Object.entries(schema.properties).filter(([, s]) => !s.when || s.when.is.includes(String(settingValue(schema, settings, s.when.setting)))).map(([k]) => k);
 }
 
 /** What is wrong with a value, in words that follow the setting's name; undefined when it is right. */
@@ -66,6 +73,7 @@ export function schemaProblems(schema: SettingsSchema): string[] {
     if (s.enum && (s.type !== "string" || !s.enum.length)) out.push(`${key}: choices need text and at least one`);
     if (s.enumTitles && s.enumTitles.length !== s.enum?.length) out.push(`${key}: a name for each choice, no more and no less`);
     if (s.format && s.type !== "string") out.push(`${key}: ${s.format} needs text`);
+    if (s.when && !s.when.is.every((v) => settingOf(schema, s.when!.setting)?.enum?.includes(v))) out.push(`${key}: it waits for a choice that is not there`);
     if (s.default !== undefined) {
       const p = valueProblem(s, s.default);
       if (p) out.push(`${key}: its default ${p}`);

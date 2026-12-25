@@ -35,7 +35,7 @@ How to keep it (the Edgemodders convention):
 - A click in an **Image file**, **Model file** or **Project** block chooses its file or folder. A double-click on a picture still opens it. A checkbox in the block's properties turns the click off.
 - **Text to image** lists its reference pictures as Image 1, Image 2 and so on, in the order they are sent. Drag them into another order.
 - Every result is kept beside the pipeline and shown in its block. Arrows go through them, and the one shown goes on. **Pick** shows them side by side and waits for your choice.
-- **Text to image** through OpenAI, with your own key: REDcode's Keys when REDcode is installed. Before a paid call it says how many calls and about what they cost, and waits for a yes.
+- **Text to image** through OpenAI or Google Gemini, with your own key: REDcode's Keys when REDcode is installed. Before a paid call it says how many calls and about what they cost, and waits for a yes.
 - **Upscale** makes a picture 2 to 4 times larger on this PC.
 - Blocks and buttons have the EDGE look: cut corners, and a yellow title bar on the block selected.
 - Groups in the block list: one for each EDGE tool, and your own with **New Group...**. Drag blocks into them from any group, and show or hide groups with **Show Groups...**.

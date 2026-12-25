@@ -137,7 +137,8 @@ The hand test passes, `npm test` and the Check workflow pass, docs/testing.md ha
 | Pick | Waits, and asks again when the block before it changes. **Allow several** is taken out of its settings until several can go on side by side |
 | Spending | Asked once for a whole run, before its first call. A block that would cost more by the time it starts does not start. `edgefactory.spendWithoutAsking` (US dollars, 0 by default) lets small runs go on; it and `edgefactory.atOnce` (2) are the person's settings, never a folder's |
 | Closing the canvas | What runs ends and is kept. What waits does not start |
-| Not yet | Google Gemini, Upscale through a service, a budget for a pipeline, licence records (F3) |
+| Google Gemini (0.12.0) | `src/run/gemini.ts`, the Interactions API; `src/run/images.ts` asks the service the block names; `src/run/service.ts` has what the two share. A setting may belong to one provider (`when` in `src/core/settings.ts`): for another it is not shown, sent or part of the result's key, so OpenAI's results from before stay up to date. From Google's docs and not yet seen in a real call: a PNG when asked for one, the token counts, the refusals' codes |
+| Not yet | Upscale through a service, a budget for a pipeline, licence records (F3) |
 | Tests | `EDGEFACTORY_IMAGES=http://127.0.0.1:<port>` puts a stand-in in OpenAI's place. Only that address is taken, and no real key is sent to it |
 
 Not checked against OpenAI's docs, taken from EDGEfab's working code: the multipart name `image[]` and the names of the token counts. The hand test's reference step is the first real call with a picture.

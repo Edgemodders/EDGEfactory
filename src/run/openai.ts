@@ -1,9 +1,9 @@
 // Text to image through OpenAI, with the person's own key, sent only to OpenAI. Each picture is a call of its
 // own, so each is kept as soon as it is there. The calls' shape is EDGEfab's (its core/picture.ts); models and
 // prices are from OpenAI's docs, read on 2026-12-23.
-import * as fs from "node:fs";
 import { Worker } from "./runner";
 import { pictureOf } from "./pictures";
+import { call, eachPicture, readReferences } from "./service";
 
 export const OPENAI_MODEL = "gpt-image-2.6-sunburst";
 /** US dollars for a million tokens. */
@@ -32,9 +32,8 @@ function costOf(u: Usage | undefined, settings: Record<string, unknown>, referen
 }
 
 /** `base` is OpenAI's address; the tests give a stand-in's on this PC. */
-export function textToImage(base = "https://api.openai.com"): Worker {
+export function openai(base = "https://api.openai.com"): Worker {
   return {
-    refuses: (s) => (s.provider === "openai" ? undefined : "Google Gemini comes in a later version: choose OpenAI"),
     estimate: (s, wires) => ({
       service: "openai",
       calls: Number(s.count),
@@ -43,30 +42,22 @@ export function textToImage(base = "https://api.openai.com"): Worker {
     }),
     async run({ settings, inputs, signal, key, keep }) {
       const prompt = inputs.prompt[0].text!;
-      const references = await Promise.all((inputs.references ?? []).map(async (v, i) => {
-        const bytes = await fs.promises.readFile(v.file!);
-        const is = pictureOf(bytes);
-        if (!is) throw new Error(`Reference ${i + 1} is not a PNG or a JPEG`);
-        return { blob: new Blob([new Uint8Array(bytes)], { type: `image/${is.type}` }), name: `reference-${i + 1}.${is.type === "png" ? "png" : "jpg"}` };
-      }));
+      const references = await readReferences(inputs.references);
       const asked = { model: OPENAI_MODEL, prompt, size: String(settings.size), quality: String(settings.quality), output_format: "png" };
-      const one = async () => {
+      await eachPicture(Number(settings.count), async () => {
         let body: FormData | string;
         if (references.length) {
           body = new FormData();
           for (const [k, v] of Object.entries({ ...asked, n: "1" })) body.append(k, v);
-          for (const r of references) body.append("image[]", r.blob, r.name);
+          for (const [n, r] of references.entries()) body.append("image[]", new Blob([r.bytes], { type: `image/${r.type}` }), `reference-${n + 1}.${r.type === "png" ? "png" : "jpg"}`);
         } else body = JSON.stringify({ ...asked, n: 1 });
-        const res = await fetch(`${base}/v1/images/${references.length ? "edits" : "generations"}`, {
+        const { ok, status, said } = await call("OpenAI", `${base}/v1/images/${references.length ? "edits" : "generations"}`, {
           method: "POST",
           headers: { Authorization: `Bearer ${key}`, ...(typeof body === "string" ? { "Content-Type": "application/json" } : {}) },
           body,
           signal,
-        }).catch((err: Error & { cause?: Error }) => {
-          throw signal.aborted ? err : new Error(`OpenAI could not be reached: ${err.cause?.message ?? err.message}`);
         });
-        const said = (await res.json().catch(() => ({}))) as { data?: { b64_json?: string }[]; usage?: Usage; error?: { message?: string; code?: string } };
-        if (!res.ok) throw new Error(refusal(res.status, said.error?.message ?? `it answered ${res.status}`));
+        if (!ok) throw new Error(refusal(status, said.error?.message ?? `it answered ${status}`));
         const bytes = Buffer.from(said.data?.[0]?.b64_json ?? "", "base64");
         const is = pictureOf(bytes);
         if (!is) throw new Error("OpenAI sent no picture");
@@ -74,13 +65,7 @@ export function textToImage(base = "https://api.openai.com"): Worker {
           outputs: { image: { type: "image", bytes, ending: is.type === "png" ? "png" : "jpg" } },
           service: "openai", model: OPENAI_MODEL, usd: costOf(said.usage, settings, references.length),
         });
-      };
-      const count = Number(settings.count);
-      const ends = await Promise.allSettled(Array.from({ length: count }, one));
-      const bad = ends.filter((e) => e.status === "rejected");
-      if (!bad.length) return;
-      const why = (bad[0].reason as Error).message;
-      throw new Error(count > 1 && bad.length < count ? `${bad.length} of ${count} pictures failed. ${why}` : why);
+      });
     },
   };
 }

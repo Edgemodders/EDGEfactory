@@ -2,7 +2,7 @@
 // A choice applies at once; typing applies when it pauses or the field is left, one undo step each.
 import { BlockKind, InputPort, RUNNER_NAMES, blockKind } from "../core/blocks";
 import { Block, End, Problem, sameEnd } from "../core/pipeline";
-import { SettingSchema, settingValue, valueProblem } from "../core/settings";
+import { SettingSchema, settingKeys, settingValue, valueProblem } from "../core/settings";
 import { button, el } from "./dom";
 
 const PAUSE = 900;
@@ -33,6 +33,8 @@ interface Field {
   error: HTMLElement;
   /** Typed and not applied yet. */
   typed: boolean;
+  /** Its whole row. */
+  element: HTMLElement;
 }
 
 export class Panel {
@@ -70,6 +72,10 @@ export class Panel {
     }
     if (!same) this.build(block, blockKind(block.kind));
     for (const f of this.fields) if (!f.typed) this.fill(f, block);
+    // Another choice's own settings are out of sight, and keep what they were set to.
+    const schema = blockKind(block.kind)?.settings;
+    const shown = schema ? settingKeys(schema, block.settings) : [];
+    for (const f of this.fields) f.element.hidden = !shown.includes(f.key);
     this.showProblems(block, problems);
     if (!this.dragging) for (const l of this.lists) this.fillList(l, block);
     this.about.replaceChildren(...(about.length ? [el("h3", "", "This result"), ...about.map((x) => el("p", "", x))] : []));
@@ -202,7 +208,7 @@ export class Panel {
     }
     input.id = `set-${key}`;
     input.spellcheck = false;
-    const f: Field = { key, schema, input, error: el("div", "error"), typed: false };
+    const f: Field = { key, schema, input, error: el("div", "error"), element: el("div"), typed: false };
     this.fields.push(f);
     input.addEventListener("input", () => {
       f.typed = true;
@@ -222,6 +228,7 @@ export class Panel {
     const out = el("div", "field", ...(schema.type === "boolean" ? [row] : [label, row]));
     if (schema.description) out.append(el("div", "hint", schema.description));
     out.append(f.error);
+    f.element = out;
     return out;
   }
 
