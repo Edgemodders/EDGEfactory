@@ -738,6 +738,8 @@ try {
   await until(() => ask("d.querySelectorAll('.block').length > 0"), 400, 20);
   const blocksAt = Date.now() - pressed;
   check((await until(() => ask('!d.getElementById("opening")'))) && (await count('.block')) > 0, 'the line that says it opens is gone once the blocks are there');
+  const opens = await ask(`(() => { const o = d.createElement('div'); o.id = 'opening'; d.body.append(o); const s = d.defaultView.getComputedStyle(o, '::after'); const is = [s.backgroundColor, ...d.getAnimations().filter((a) => a.effect.target === o).map((a) => Object.keys(a.effect.getKeyframes()[0]).find((k) => ['transform', 'opacity', 'left'].includes(k)))].join(' '); o.remove(); return is; })()`);
+  check(/^rgb\(252, 238, 10\)/.test(opens) && /transform/.test(opens) && !/left/.test(opens), `while it opens a yellow line moves, by what goes on while the page is busy: ${opens}`);
   await win.send('Page.stopScreencast');
   frames.forEach((f, i) => fs.writeFileSync(path.join(T, `first-${String(i).padStart(2, '0')}.png`), Buffer.from(f, 'base64')));
   check((await win.run('window.lines')) > 0, `the Pipelines view's line moved while it opened (${await win.run('window.lines')} frames)`);
@@ -919,7 +921,7 @@ try {
   await fromMenu(there, 'Paste');
   check(await until(async () => (await titles()) === 'Image file, Image file, inner'), `Copy on a block and Paste on the paper, from the right-click menu: ${await titles()}`);
   const pasted = await at(q('.block.selected header'), 0, 0);
-  check(Math.abs(pasted.x - there.x) < 20 && Math.abs(pasted.y - there.y) < 20 && (await ask(`${q('.block.selected .picture img')}?.naturalWidth`)) === 64, 'the copy is where the menu was, with its picture');
+  check(Math.abs(pasted.x - there.x) < 20 && Math.abs(pasted.y - there.y) < 20 && (await until(async () => (await ask(`${q('.block.selected .picture img')}?.naturalWidth`)) === 64)), 'the copy is where the menu was, with its picture');
   await shoot('pasted.png');
   await key('z', 2);
   check(await until(async () => (await count('.block')) === 2), 'Ctrl+Z takes it back');

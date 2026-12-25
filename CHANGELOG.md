@@ -48,4 +48,5 @@ How to keep it (the Edgemodders convention):
 - **Open the Docs** opens in a tab of the editor's own browser. Each view has a book of its own, the last on its title bar, that opens its own page, and so do the canvas tab and a block's properties tab.
 - A **Properties** view in the side bar shows the block chosen in the Blocks view: its name, category and description, with **Edit the Page...** for its page.
 - A pipeline opened again shows every block, as **Fit** does.
+- While a pipeline opens, a yellow line moves along the top of its tab, with words below it.
 - A block with an error has a red title bar when it is selected, not a yellow one.

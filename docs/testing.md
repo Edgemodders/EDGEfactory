@@ -208,7 +208,7 @@ Every test of EDGEfactory, with its steps for running again and each run's resul
 | 2026-12-24 | Claude, by script (0.10.0) | Steps 9 and 11 passed, 10 within one pipeline, and 12 by the file. 13 in 0.10.1, with one block. Not run: into another pipeline in the editor (a unit test does it) |
 | 2026-12-24 | The owner, in 0.11.0 | **Passed**, all 14 steps, with real calls to OpenAI from inside a pipeline block |
 
-### Opening a pipeline (EDGEfactory 0.11.1)
+### Opening a pipeline (EDGEfactory 0.11.1, the tab's line 0.14.1)
 
 **Cost:** nothing.
 
@@ -217,12 +217,15 @@ Every test of EDGEfactory, with its steps for running again and each run's resul
 | # | Do | Should see |
 |---|---|---|
 | 1 | As soon as the Pipelines view lists it, click the pipeline | A line moves at the top of the **Pipelines** view until the blocks show. If it takes over a second, a message says what is opening |
-| 2 | **Look:** is it plain that it is opening, and does it come up faster than before? | Yes or no |
+| 2 | **Look:** in the pipeline's tab, is the yellow line that moves along the top, with the words, plain to see while it opens? It shows only when opening takes longer than about a fifth of a second | Yes or no |
+| 3 | **Look:** does it come up fast enough now? | Yes or no |
 
 | Run | By | Result |
 |---|---|---|
 | 2026-12-24 | Claude, by script (`node tools/smoke/smoke.mjs pipes`) | 1 passed for the line, in a small folder: blocks after 0.4 to 0.9 s from the click. Not seen: the message, which no opening there took long enough for |
 | 2026-12-24 | EDGEweb's nightly run, by script, on 0.12.0 (e1c237e) in EDGEkit | 1 passed. Blocks 0.19 to 0.35 s after the click, in a small folder and in one of 30,000 files, 9 s after the start and at once; the line moved each time. With the page's processor slowed 20 times on purpose, 7.4 s, and the message came 1.5 s after the line and went as the blocks showed. Not tried: a cold disk after a restart. Step 2 is the owner's |
+| 2026-12-25 | The owner, step 2, then one question ("is it plain that it is opening, and does it come up faster than before?"), by a picture of an earlier build on EDGEweb's results page | "We should add the usual yellow moving line indicator while it is opening in addition to the text." Changed in 0.14.1. Nothing said on the speed: now step 3, still open |
+| 2026-12-25 | Claude, by script, on 0.14.1's style | A page kept busy for 2 s, filmed: the old line, which was cyan, stopped, and with the page busy from the start neither it nor the words showed. The new one is yellow and moves all the time, with the words. Not run: steps 2 and 3, the owner's |
 
 ### Google Gemini (EDGEfactory 0.12.0)
 
@@ -305,3 +308,4 @@ The owner's observations while testing and using it:
 | 16 | 2026-12-24 | After a run, a pipeline block shows its result, but the pipeline opened from it by a double-click shows none on its blocks | The results are the outer pipeline's, and the inner canvas looked only at its own. Since 0.11.0 a pipeline opened from its block shows that block's results, runs and picks there, with a strip to go back to its own: "Running a pipeline block", step 6 |
 | 17 | 2026-12-24 | The first pipeline clicked in a new window was empty for a second or two: show that it is busy | Filmed by script: the tab is empty while VS Code makes the page. Since 0.11.1 the Pipelines view's line moves meanwhile, a message comes after a second, and the page itself has a line and words until its blocks are drawn. The canvas also no longer waits for the search of the open folder for pipelines, which only the drawer needs: "Opening a pipeline" above |
 | 18 | 2026-12-25 | Make Pipeline should also make an embedded pipeline: no file of its own, only in the pipeline it was made in and with only that one's state, for parts not meant to be used again | Built in 0.13.0: "Embedded pipelines" above. Its blocks keep their results, so it needs no switch between two sets |
+| 19 | 2026-12-25 | The usual yellow moving line while a pipeline opens, in addition to the text | The tab had a line since 0.11.1, but cyan, and it stood still or did not show while the page was busy. Yellow and always moving since 0.14.1: "Opening a pipeline", step 2 |
