@@ -222,6 +222,7 @@ Every test of EDGEfactory, with its steps for running again and each run's resul
 | Run | By | Result |
 |---|---|---|
 | 2026-12-24 | Claude, by script (`node tools/smoke/smoke.mjs pipes`) | 1 passed for the line, in a small folder: blocks after 0.4 to 0.9 s from the click. Not seen: the message, which no opening there took long enough for |
+| 2026-12-24 | EDGEweb's nightly run, by script, on 0.12.0 (e1c237e) in EDGEkit | 1 passed. Blocks 0.19 to 0.35 s after the click, in a small folder and in one of 30,000 files, 9 s after the start and at once; the line moved each time. With the page's processor slowed 20 times on purpose, 7.4 s, and the message came 1.5 s after the line and went as the blocks showed. Not tried: a cold disk after a restart. Step 2 is the owner's |
 
 ### Google Gemini (EDGEfactory 0.12.0)
 
