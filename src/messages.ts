@@ -11,6 +11,8 @@ export interface TakeView {
   id: string;
   /** Its picture. */
   url?: string;
+  /** The picture has four views (core/views.ts). */
+  views?: boolean;
   /** Its words, or its file's name, when it is no picture. */
   text?: string;
   /** How it was made, a line each. */
@@ -33,7 +35,7 @@ export interface BlockView {
   /** The picture of a block that was given one. */
   url?: string;
   /** A pipeline block's: what comes out of it, by its ports, and the Picks in it that have something to choose from; `inner` is the Pick as it runs. */
-  results?: { port: string; title: string; url?: string; text?: string }[];
+  results?: { port: string; title: string; url?: string; views?: boolean; text?: string }[];
   picks?: { inner: string; title: string; takes: TakeView[]; take?: string; waits: boolean }[];
 }
 

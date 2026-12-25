@@ -12,7 +12,7 @@ Every test of EDGEfactory, with its steps for running again and each run's resul
 |---|---|
 | `npm run typecheck` | The extension's types |
 | `npm run build` | The bundle |
-| `npm test` | Unit tests in `test/` (71 at 0.13.0): the pipeline file, every check, the block catalogue, the changes, the canvas's sums; the runner (order, side by side, failures, Pick, Stop, the spend check, out of date), the results folder, Upscale, OpenAI's calls against a stand-in on this PC; the groups, a person's own blocks and their scripts, and the MCP server as an assistant's client talks to it |
+| `npm test` | Unit tests in `test/` (73 at 0.14.0): the pipeline file, every check, the block catalogue, the changes, the canvas's sums; the runner (order, side by side, failures, Pick, Stop, the spend check, out of date), the results folder, Upscale, OpenAI's calls against a stand-in on this PC; the groups, a person's own blocks and their scripts, and the MCP server as an assistant's client talks to it |
 | `npm run package`, then `npm run smoke` | Four parts of about a minute or less each (canvas, blocks, pipes, embedded), on this PC only: the packaged extension in a VS Code of its own with the REDnode HUD theme, laying out the owner's example with the mouse and the keyboard, then saving, closing and opening it again, and running a second pipeline against a stand-in for the image service; then groups, a block's properties, and a block made and changed over MCP (`tools/smoke/smoke.mjs`). Its blocks folder is its own, never this user's. Pictures in `.vscode-test/smoke/` |
 
 ## Hand tests
@@ -262,6 +262,26 @@ Every test of EDGEfactory, with its steps for running again and each run's resul
 | Run | By | Result |
 |---|---|---|
 | 2026-12-25 | Claude, by script (`node tools/smoke/smoke.mjs pipes` and `embedded`) and unit tests, with a stand-in for OpenAI | 1 to 4 and 7 passed, 7 by the file saved and one opened from a file written by hand; also an error inside, **Show Block** and **Resume** in there, one embedded in another, and a pipeline from a file in one. 5 by a unit test. Not run: a real call |
+
+### Pictures for a model (EDGEfactory 0.14.0)
+
+**Cost:** about $0.26 of your OpenAI credit by the estimates (steps 1, 2 and 4), and the pictures sent, which the estimates leave out. Step 6 is about $0.05 more, of your Google credit.
+
+**Before:** close the test window and press F5 again. Make a new pipeline.
+
+| # | Do | Should see |
+|---|---|---|
+| 1 | Wire a **Text** into **Text to image**, write a prop, such as `a rusty blue oil drum with a dented lid`, and run it | A picture of it |
+| 2 | Wire its picture into **Image to views** and press ▶ on that block | A question about 1 picture, about $0.11. Then, in a minute or two, one picture cut into four: **Front**, **Left**, **Back** and **Right** |
+| 3 | **Look:** double-click it. Is it the same thing from four sides, each side where its name says? | Yes or no |
+| 4 | Wire the views into **Edit image**, and a **Text** into **Edit** with a change, such as `the lid is bright red`. Press ▶ on Edit image | The four views again, named, with that change on every side where it shows |
+| 5 | **Look:** is the rest of it as it was? | Yes or no |
+| 6 | Set Edit image's **Provider** to **Google Gemini** and run it again (leave it out if you have no Google key) | The same change by Google, as its second result; the arrows go between the two |
+| 7 | Change the words in the first **Text**, and press **Run All**. Read the question, then press **Cancel** | Three pictures. For Edit image it says "up to": the picture it changes is still to be made. Nothing runs |
+
+| Run | By | Result |
+|---|---|---|
+| 2026-12-25 | Claude, by script (`node tools/smoke/smoke.mjs embedded`) and unit tests, with a stand-in for both services | 2, 4 and 7 passed with the stand-in's pictures: the names on their quarters, in a Pick too, the words and sizes sent, the prices, a views picture that stays one. Google's change by a unit test. Not run: any real call, so 1, 3, 5 and 6 |
 
 The owner's observations while testing and using it:
 

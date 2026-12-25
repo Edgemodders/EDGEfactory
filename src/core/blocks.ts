@@ -91,6 +91,13 @@ export const PICTURE_SETTINGS: Record<string, SettingSchema> = {
   count: { type: "integer", title: "Pictures per run", minimum: 1, maximum: 4, default: 1, runOnly: true },
 };
 
+/** For a block that draws from a picture: its size and shape go by the picture. */
+const CHANGE_SETTINGS: Record<string, SettingSchema> = {
+  provider: imageProvider,
+  quality: { ...PICTURE_SETTINGS.quality, default: "high", when: { setting: "provider", is: ["openai"] } },
+  count: PICTURE_SETTINGS.count,
+};
+
 /** EDGEfactory's own kinds, as they ship. */
 export const BLOCK_KINDS: BlockKind[] = [
   {
@@ -139,14 +146,14 @@ export const BLOCK_KINDS: BlockKind[] = [
     }),
   },
   {
-    kind: "edit-image", title: "Edit image", group: "Images", runner: "remote",
-    description: "Changes a picture by a described edit.",
+    kind: "edit-image", title: "Edit image", group: "Images", runner: "remote", works: true,
+    description: "Changes a picture as your words say. A views picture is changed on every side.",
     inputs: [
       { id: "image", title: "Image", accepts: ["image"] },
       { id: "edit", title: "Edit", accepts: ["text"] },
     ],
     outputs: [{ id: "image", title: "Image", type: "image", follows: "image" }],
-    settings: settings({ provider: imageProvider }),
+    settings: settings(CHANGE_SETTINGS),
   },
   {
     kind: "upscale", title: "Upscale", group: "Images", runner: "remote", works: true,
@@ -161,20 +168,14 @@ export const BLOCK_KINDS: BlockKind[] = [
     }),
   },
   {
-    kind: "image-to-views", title: "Image to views", group: "Images", runner: "remote",
-    description: "Turns one picture into several views of the same thing on one sheet, as image to 3D needs.",
+    kind: "image-to-views", title: "Image to views", group: "Images", runner: "remote", works: true,
+    description: "Draws the thing in a picture from the front, left, back and right, in one picture, as image to 3D needs.",
     inputs: [
       { id: "image", title: "Image", accepts: ["image"] },
       { id: "notes", title: "Notes", accepts: ["text"], optional: true },
     ],
     outputs: [{ id: "views", title: "Views", type: "views" }],
-    settings: settings({
-      provider: imageProvider,
-      views: {
-        type: "string", title: "Views", enum: ["front-side-back", "front-left-back-right", "front-side-back-top"],
-        enumTitles: ["Three: front, side, back", "Four: front, left, back, right", "Four: front, side, back, top"], default: "front-left-back-right",
-      },
-    }),
+    settings: settings(CHANGE_SETTINGS),
   },
   {
     kind: "image-to-3d", title: "Image to 3D", group: "3D", runner: "remote",

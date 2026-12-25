@@ -25,13 +25,18 @@ export interface Estimate {
   usd: number;
   /** What the figure leaves out. */
   besides?: string;
+  /** It is the most it can be: what comes in is still to be made. */
+  upTo?: boolean;
 }
+
+/** What comes into each input, as far as it is known before a run: nothing for what is still to be made. */
+export type Coming = Record<string, (Value | undefined)[]>;
 
 export interface Worker {
   /** Why these settings cannot run in this version. */
   refuses?(settings: Record<string, unknown>): string | undefined;
   /** For a block that calls a paid service. */
-  estimate?(settings: Record<string, unknown>, inputs: number): Estimate;
+  estimate?(settings: Record<string, unknown>, coming: Coming): Estimate;
   run(work: Work): Promise<void>;
 }
 
@@ -209,7 +214,7 @@ export class Runner {
     const costs = [...next].flatMap((id) => {
       const b = findBlock(p, id)!;
       const worker = this.host.worker(b.kind);
-      return worker?.estimate ? [{ id, title: titleOf(b), estimate: worker.estimate(this.settings(p, id), this.wiresInto(p, id)) }] : [];
+      return worker?.estimate ? [{ id, title: titleOf(b), estimate: worker.estimate(this.settings(p, id), this.coming(p, id, states, next)) }] : [];
     });
     this.asking = true;
     try {
@@ -272,8 +277,11 @@ export class Runner {
     return Object.fromEntries(settingKeys(schema, b.settings).map((k) => [k, settingValue(schema, b.settings, k)]));
   }
 
-  private wiresInto(p: Pipeline, id: string): number {
-    return p.wires.filter((w) => w.to.block === id).length;
+  private coming(p: Pipeline, id: string, states: ReadonlyMap<string, BlockState>, next: ReadonlySet<string>): Coming {
+    const made = (from: string): boolean => next.has(from) || p.wires.some((w) => w.to.block === from && made(w.from.block));
+    const out: Coming = {};
+    for (const w of p.wires) if (w.to.block === id) (out[w.to.port] ??= []).push(made(w.from.block) ? undefined : states.get(w.from.block)?.outputs[w.from.port]);
+    return out;
   }
 
   /** Starts what can start, and lets go of what no longer can. */
@@ -357,7 +365,7 @@ export class Runner {
       const agreed = this.agreed.get(id);
       this.agreed.delete(id);
       if (worker.estimate) {
-        const now = worker.estimate(settings, this.wiresInto(p, id));
+        const now = worker.estimate(settings, inputs);
         if (!agreed || now.service !== agreed.service || now.calls > agreed.calls || now.usd > agreed.usd + 1e-9) throw new Error("Its settings changed after you agreed to the cost. Run it again");
       }
       // A result is kept even when the run was stopped or the block is gone by now.

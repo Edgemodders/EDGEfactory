@@ -226,7 +226,7 @@ Asked for by the owner on 2026-12-25: a third choice in Make Pipeline, a pipelin
 | Blocks that cannot be one | `heldBetween`: a block outside the selection between two in it. For a pipeline of its own in their place too, before its file is made |
 | Not in it | Turning an embedded pipeline into one of its own, or back into its blocks. For the first: open it, select all, and **Make Pipeline...** onto the Desk |
 
-## F3 Images to a model: the plan (proposed 2026-12-24, not agreed yet)
+## F3 Images to a model: the plan (agreed with the owner 2026-12-25)
 
 **Goal:** from a picture to a textured 3D model, on the canvas, the model seen turning in its block. Asked for by the owner with the EDGEfx blocks below.
 
@@ -245,7 +245,19 @@ Asked for by the owner on 2026-12-25: a third choice in Make Pipeline, a pipelin
 | Licences | Asked once: is the Tripo plan paid or free. Each result records the service, the model, the plan, the words and the date. On the free plan Tripo keeps all rights to a model (EDGEfab's docs/plan.md, from Tripo's terms), and the block says so |
 | Upscale through a service | Left out until a pipeline needs it: the one on this PC works |
 
-## EDGEfx's blocks: the plan (proposed 2026-12-24, not agreed yet)
+### F3a Pictures, as built (EDGEfactory 0.14.0)
+
+| Part | How |
+|---|---|
+| One way to ask | `src/run/images.ts`: Text to image, Edit image and Image to views each say what is sent, how large and in which words, and OpenAI or Google Gemini (`ImageService` in `src/run/service.ts`) draws it |
+| The four views | `src/core/views.ts`: EDGEfab's layout (front and left above, back and right below) and most of its words, which start from a description where these start from a picture. EDGEfab's package comes in with F3b, for Tripo; its `viewsPrompt` takes words only |
+| No choice of views | Every views picture has the same four: Tripo takes these, and the block can name them. The other layouts F1 listed are gone |
+| How large a change is | As the picture given (`sizeLike`), between 1024 and 2048 on a side. Google takes a shape by name, so it gets the nearest of its 14 |
+| Its price before the picture is there | The runner tells a block what comes in, as far as it is known. While it is still to be made, the price is that of the largest, said as "up to", so what is agreed is never less than what is paid for the picture |
+| OpenAI's price at 2048 by 2048 | Not in its docs. EDGEfab's 5 pictures of that size took 3,568 tokens each at high quality, so $0.107. The other qualities are taken to grow alike: unverified |
+| Not seen in a real call yet | Edit image and Image to views, with either service: the hand test makes the first |
+
+## EDGEfx's blocks: the plan (agreed with the owner 2026-12-25)
 
 **Goal** (the owner, 2026-12-24): blocks that make effects with EDGEfx and show them live in the game, from a picture made or one of one's own, with the effect's animation to be seen.
 
@@ -266,7 +278,7 @@ Asked for by the owner on 2026-12-25: a third choice in Make Pipeline, a pipelin
 | 2 | The whole effect, live in the game, with **Play in the game** | The game running with REDnode and EDGEfx's app. A change plays without a restart |
 | 3 | A short film of it in the block, taken from the game as it plays | Unverified: REDnode gives an assistant one picture of the game at a time, and whether an editor can have several a second is to be found out. A request to REDnode if not |
 
-**What is needed from EDGEfx first.** Its functions are inside the extension: it has an MCP server for assistants, but gives other tools nothing to call, and tools do not call each other's servers (EDGEfab's docs/tools-together.md). So a `request` issue to EDGEfx, on the owner's word, for an extension API (`apiVersion` 1):
+**What is needed from EDGEfx first**, asked for on 2026-12-25 as [EDGEfx #1](https://github.com/Edgemodders/EDGEfx/issues/1). Its functions are inside the extension: it has an MCP server for assistants, but gives other tools nothing to call, and tools do not call each other's servers (EDGEfab's docs/tools-together.md). So an extension API (`apiVersion` 1):
 
 | Call | For |
 |---|---|
@@ -275,7 +287,7 @@ Asked for by the owner on 2026-12-25: a third choice in Make Pipeline, a pipelin
 | `change(file, changes, into)` | A changed copy |
 | `play(file, { where, ahead })`, `stop()` | Live in the game, with the reason in words when it cannot |
 
-**Order proposed:** the request to EDGEfx first, since its session needs time to build it. F3a meanwhile, then EDGEfx's blocks as soon as the API is there, else F3b and F3c.
+**Order agreed:** the request to EDGEfx first, since its session needs time to build it. F3a meanwhile, then EDGEfx's blocks as soon as the API is there, else F3b and F3c.
 
 ## Later phases: what each builds on
 

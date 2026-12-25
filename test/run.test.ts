@@ -9,12 +9,13 @@ import { BLOCK_KINDS, blockKind, setKinds, setPipelineKinds } from "../src/core/
 import { Op, applyOps, applyOpsAt } from "../src/core/ops";
 import { Pipeline, newPipeline, parsePipeline, serializePipeline } from "../src/core/pipeline";
 import { flatten, insideOf, pipelineKind, withFullPaths } from "../src/core/pipes";
-import { World, evaluate } from "../src/core/state";
+import { Value, World, evaluate } from "../src/core/state";
 import { upscale } from "../src/run/local";
-import { textToImage } from "../src/run/images";
+import { editImage, imageToViews, textToImage } from "../src/run/images";
 import { pictureOf } from "../src/run/pictures";
 import { enlarge } from "../src/run/resize";
 import { Runner, Worker } from "../src/run/runner";
+import { sizeLike } from "../src/run/service";
 import { Store, resultsFolder } from "../src/run/store";
 
 const add = (id: string, kind: string, settings = {}): Op => ({ op: "add", id, kind, x: 0, y: 0, settings });
@@ -413,6 +414,72 @@ test("text to image through Gemini: its own settings, the pictures sent along in
   }
 });
 
+test("a picture changed by words, and its four views: what is asked, how large, and what it costs before and after the picture is there", async (c) => {
+  const calls: { url: string; body: string }[] = [];
+  const server = http.createServer((req, res) => {
+    let body = "";
+    req.setEncoding("latin1").on("data", (d) => (body += d)).on("end", () => {
+      calls.push({ url: req.url!, body });
+      const data = png(2048).toString("base64");
+      res.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify(req.url!.startsWith("/v1beta")
+        ? { status: "completed", steps: [{ type: "model_output", content: [{ type: "image", data }] }] } : { data: [{ b64_json: data }] }));
+    });
+  });
+  await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+  c.after(() => server.close());
+  const base = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
+  const sent = (n: number, field: string) => new RegExp(`name="${field}"\r\n\r\n([^\r]*)`).exec(calls[n].body)?.[1];
+  const t = bench([
+    add("b1", "image-file", { file: "crate.png" }), add("b2", "image-to-views"), wire("b1", "image", "b2", "image"),
+    add("b3", "text", { text: "the handles are red." }), add("b4", "edit-image"), wire("b2", "views", "b4", "image"), wire("b3", "text", "b4", "edit"),
+    add("b5", "edit-image", { quality: "medium" }), wire("b1", "image", "b5", "image"), wire("b3", "text", "b5", "edit"),
+  ], { "image-to-views": imageToViews(base), "edit-image": editImage(base) });
+  fs.writeFileSync(path.join(t.dir, "crate.png"), png(1024));
+
+  await t.runner.start(["b4"]);
+  await until(() => t.status("b4") === "done" && !t.runner.busy);
+  assert.equal(t.asked[0].toFixed(3), "0.214", "two pictures of 2048 by 2048");
+  assert.deepEqual(calls.map((x) => x.url), ["/v1/images/edits", "/v1/images/edits"]);
+  assert.deepEqual([sent(0, "size"), sent(0, "quality"), sent(1, "size")], ["2048x2048", "high", "2048x2048"]);
+  assert.match(sent(0, "prompt")!, /Draw that same object from four sides, as a 2 by 2 grid.*top right from its left side/);
+  assert.doesNotMatch(sent(0, "prompt")!, /About it/, "no notes, nothing about them");
+  assert.match(sent(1, "prompt")!, /Change the object: the handles are red\. .*same way in every view/);
+  assert.equal(t.store.takes("b2")[0].outputs.views.type, "views");
+  assert.equal(t.store.takes("b4")[0].outputs.image.type, "views", "a views picture changed is still one");
+
+  await t.runner.start(["b5"]);
+  await until(() => t.status("b5") === "done" && !t.runner.busy);
+  assert.deepEqual([sent(2, "size"), sent(2, "prompt")], ["1024x1024", "Change the picture: the handles are red. What these words do not name stays exactly as it is."]);
+  assert.equal(t.asked[1].toFixed(5), "0.04347", "its size is known, so its price is");
+  assert.equal(t.store.takes("b5")[0].outputs.image.type, "image");
+
+  t.change({ op: "set", id: "b5", key: "provider", value: "gemini" });
+  await t.runner.start(["b5"]);
+  await until(() => t.status("b5") === "done" && !t.runner.busy);
+  assert.deepEqual(JSON.parse(calls[3].body).response_format, { type: "image", mime_type: "image/png", aspect_ratio: "1:1", image_size: "1K" });
+
+  // While the picture is still to be made, the most it can cost is what is asked.
+  const estimate = (image: Value | undefined) => editImage(base).estimate!({ provider: "openai", quality: "high", count: 1 }, { image: [image] });
+  assert.equal(estimate(undefined).upTo, true);
+  assert.ok(estimate(undefined).usd >= estimate({ type: "image", file: path.join(t.dir, "crate.png") }).usd);
+
+  fs.writeFileSync(path.join(t.dir, "crate.png"), "not a picture");
+  await t.runner.start(["b5"]);
+  await until(() => t.status("b5") === "failed" && !t.runner.busy);
+  assert.match(t.runner.see().get("b5")!.failure!, /^The picture is not a PNG or a JPEG/);
+});
+
+test("the size asked for is like the picture given, within what the services take", () => {
+  for (const [given, is] of [[[1024, 1024], [1024, 1024]], [[1536, 1024], [1536, 1024]], [[2048, 2048], [2048, 2048]], [[4096, 4096], [2048, 2048]], [[128, 128], [1024, 1024]]]) {
+    assert.deepEqual(Object.values(sizeLike({ width: given[0], height: given[1] })), is);
+  }
+  for (const [width, height] of [[5000, 200], [200, 5000], [1920, 1080], [333, 777], [8000, 6000]]) {
+    const s = sizeLike({ width, height });
+    assert.ok(s.width % 16 === 0 && s.height % 16 === 0 && Math.max(s.width, s.height) <= 3840, `${width}x${height}`);
+    assert.ok(Math.max(s.width, s.height) / Math.min(s.width, s.height) <= 3 && s.width * s.height >= 655360 && s.width * s.height <= 8294400, `${width}x${height}`);
+  }
+});
+
 test("a picture made through OpenAI before Gemini came is still up to date", () => {
   const t = bench(chain);
   assert.match(t.runner.see().get("b2")!.key, /^\["text-to-image",\[\["provider","openai"\],\["size","1024x1024"\],\["quality","medium"\]\],/);
@@ -434,7 +501,7 @@ test("text to image: each picture a call, kept as it comes, with its cost; and O
   const worker = textToImage(`http://127.0.0.1:${(server.address() as { port: number }).port}`);
   const t = bench([add("b1", "text", { text: "a crate" }), add("b2", "text-to-image", { count: 3 }), wire("b1", "text", "b2", "prompt"), add("b3", "image-file", { file: "in.png" })], { "text-to-image": worker });
   fs.writeFileSync(path.join(t.dir, "in.png"), png());
-  assert.equal(worker.estimate!({ provider: "openai", count: 3, quality: "medium", size: "1024x1024" }, 1).usd.toFixed(4), "0.1304");
+  assert.equal(worker.estimate!({ provider: "openai", count: 3, quality: "medium", size: "1024x1024" }, {}).usd.toFixed(4), "0.1304");
   await t.runner.start("all");
   await until(() => !t.runner.busy);
   assert.equal(t.store.takes("b2").length, 3);

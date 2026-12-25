@@ -4,7 +4,7 @@
 
 <p align="center">
   <a href="https://edgemodders.github.io/EDGEfactory/"><img src="docs/assets/brand/badges/docs.svg" alt="docs: read the docs"></a>
-  <img src="docs/assets/brand/badges/status.svg" alt="status: F2 done, more in test">
+  <img src="docs/assets/brand/badges/status.svg" alt="status: F3 in progress">
   <img src="docs/assets/brand/badges/game.svg" alt="game: Cyberpunk 2077">
   <img src="docs/assets/brand/badges/vscode.svg" alt="runs in: VS Code">
   <a href="LICENSE"><img src="docs/assets/brand/badges/license.svg" alt="license: MIT"></a>
@@ -18,7 +18,7 @@ An AI automation and pipeline builder for Cyberpunk 2077: a concept goes in, a g
 **[Docs](https://edgemodders.github.io/EDGEfactory/)** &middot; [The canvas](docs/canvas.md) &middot; [Pipelines](docs/pipelines.md) &middot; [Blocks and groups](docs/blocks.md) &middot; [Design](docs/design.md) &middot; [Build plan](docs/build-plan.md) &middot; [Changelog](CHANGELOG.md) &middot; [Tests](docs/testing.md)
 
 > [!NOTE]
-> **Status: F2, running, done on 2026-12-24, and what the owner asked for since. Nothing is released and there is nothing to install yet.** On the canvas, pipelines are laid out and run: words, pictures from this PC, Text to image through OpenAI or Google Gemini, Pick and Upscale. An error shows on its block, and the run goes on from there once it is put right. A pipeline can be a block in another. An assistant can make new blocks over MCP. Two hand tests are left to run: opening a pipeline, and Google Gemini ([Tests](docs/testing.md)). Next: images to a 3D model, and blocks for EDGEfx's effects, both planned and not agreed yet ([Build plan](docs/build-plan.md)). The design, with the phases F1 to F6, is in [docs/design.md](docs/design.md).
+> **Status: F3, images to a model, in progress since 2026-12-25; F2, running, is done. Nothing is released and there is nothing to install yet.** On the canvas, pipelines are laid out and run: words, pictures from this PC, Text to image, changes to a picture and four views of it through OpenAI or Google Gemini, Pick and Upscale. An error shows on its block, and the run goes on from there once it is put right. A pipeline can be a block in another, with a file of its own or only in that one. An assistant can make new blocks over MCP. Four hand tests are left to run: opening a pipeline, Google Gemini, embedded pipelines, and pictures for a model ([Tests](docs/testing.md)). Next: the 3D model from the four views, and blocks for EDGEfx's effects ([Build plan](docs/build-plan.md)). The design, with the phases F1 to F6, is in [docs/design.md](docs/design.md).
 
 ## Repo layout
 

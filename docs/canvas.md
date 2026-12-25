@@ -55,6 +55,22 @@ The block with the error turns red, with the reason below it, and a message has 
 
 The prices are the services' own, read in December 2026, and may change. The question before a run gives the estimate, and a result's settings panel says what it cost by what the service counted. EDGEfactory asks Google not to store what is sent. Google puts an invisible mark (SynthID) in each picture it makes.
 
+## Edit image and Image to views
+
+Both send a picture to the service in **Provider**, with the same keys as Text to image.
+
+| | Edit image | Image to views |
+|---|---|---|
+| In | A picture, and words that say what to change | A picture, and **Notes** if you want: what the thing is, or what the picture does not show |
+| Out | The changed picture. What the words do not name should stay as it is | One picture of the same thing from the **Front**, **Left**, **Back** and **Right**, each named in the block. Left and right are the thing's own |
+| How large | As the picture given, between 1024 and 2048 on a side | 2048 by 2048, so 1024 for each view |
+| One costs about, with OpenAI at high quality | $0.05, or $0.11 for a large one such as a views picture | $0.11 |
+| One costs about, with Google Gemini | $0.03, or $0.05 for a large one, and what the model thinks first | $0.05, and the same |
+
+A views picture wired into **Edit image** is changed on all four sides alike, and is a views picture still. Before a run, the cost of a change to a picture that is still to be made is said as the most it can be: "up to".
+
+OpenAI lists no price for a picture of 2048 by 2048. The figure is what EDGEfab's own pictures of that size took at high quality; for the other qualities it is worked out from that.
+
 ## The order of reference pictures
 
 **Text to image** takes any number of pictures at **References**. Its settings list them as Image 1, Image 2 and so on, in the order they are sent, so the words can name them. Drag them to change the order.

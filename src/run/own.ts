@@ -16,14 +16,14 @@ export function ownWorker(kind: BlockKind, does: Behaviour, pictures: Worker, al
     };
   }
   const asked = (settings: Record<string, unknown>) => ({ ...settings, provider: "openai" });
-  const takesPictures = kind.inputs.some((i) => !i.accepts.includes("text"));
+  const pictureInputs = kind.inputs.filter((i) => !i.accepts.includes("text"));
   return {
-    estimate: (settings) => pictures.estimate!(asked(settings), takesPictures ? 2 : 1),
+    estimate: (settings, coming) => pictures.estimate!(asked(settings), { references: pictureInputs.flatMap((i) => coming[i.id] ?? []) }),
     async run(work) {
       const words = Object.fromEntries(kind.inputs.filter((i) => i.accepts.includes("text")).map((i) => [i.id, (work.inputs[i.id] ?? []).map((v) => v.text ?? "")]));
       const text = fillPrompt(does.prompt, words, work.settings);
       if (!text) throw new Error("Its prompt came out empty");
-      const references = kind.inputs.filter((i) => !i.accepts.includes("text")).flatMap((i) => work.inputs[i.id] ?? []);
+      const references = pictureInputs.flatMap((i) => work.inputs[i.id] ?? []);
       const [port] = kind.outputs;
       await pictures.run({
         ...work, settings: asked(work.settings), inputs: { prompt: [{ type: "text", text }], references },

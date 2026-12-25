@@ -14,7 +14,7 @@ import { Progress, Take, Value, World, isPick, makesTakes } from "./core/state";
 import { SERVICES, serviceKey } from "./keys";
 import { BlockView, TakeView } from "./messages";
 import { upscale } from "./run/local";
-import { textToImage } from "./run/images";
+import { editImage, imageToViews, textToImage } from "./run/images";
 import { ownWorker } from "./run/own";
 import { pictureOf } from "./run/pictures";
 import { Estimate, Runner, Seen, Trouble, Worker } from "./run/runner";
@@ -23,7 +23,7 @@ import { Store, resultsFolder } from "./run/store";
 /** A stand-in for the image services, for the tests: on this PC only, and no real key goes to it. */
 const STAND_IN = /^http:\/\/127\.0\.0\.1:\d+$/.exec(process.env.EDGEFACTORY_IMAGES ?? "")?.[0];
 const PICTURES = textToImage(STAND_IN);
-const WORKERS: Record<string, Worker> = { upscale, "text-to-image": PICTURES };
+const WORKERS: Record<string, Worker> = { upscale, "text-to-image": PICTURES, "edit-image": editImage(STAND_IN), "image-to-views": imageToViews(STAND_IN) };
 const ALLOWED_KEY = "edgefactory.allowedScripts";
 /** The largest picture from outside the results folder shown in its block. */
 const PREVIEW_LIMIT = 16 * 1024 * 1024;
@@ -316,7 +316,7 @@ export class Run {
       if (!v) return [];
       const picture = v.file && (v.type === "image" || v.type === "views") ? (this.store.holds(v.file) ? address(v.file) : this.preview(v.file)) : undefined;
       const text = picture ? undefined : v.text ?? (v.file && path.basename(v.file));
-      return [{ port: o.id, title: o.title, ...(picture ? { url: picture } : {}), ...(text ? { text: text.slice(0, 2000) } : {}) }];
+      return [{ port: o.id, title: o.title, ...(picture ? { url: picture, ...(v.type === "views" ? { views: true } : {}) } : {}), ...(text ? { text: text.slice(0, 2000) } : {}) }];
     });
     const picks = all.filter((x) => isPick(x.block.kind) && x.s.takes.length).map((x) => {
       const v = this.view(x.s, address);
@@ -336,7 +336,7 @@ export class Run {
       const image = imageIn(t.outputs);
       const first = Object.values(t.outputs)[0];
       const text = image ? undefined : first?.text ?? (first?.file && path.basename(first.file));
-      return { id: t.id, ...(image ? { url: address(image.file!) } : {}), ...(text ? { text: text.slice(0, 2000) } : {}), about: aboutTake(t) };
+      return { id: t.id, ...(image ? { url: address(image.file!), ...(image.type === "views" ? { views: true } : {}) } : {}), ...(text ? { text: text.slice(0, 2000) } : {}), about: aboutTake(t) };
     });
     const own = s.takes.length || s.picksFrom ? undefined : imageIn(s.outputs);
     const url = own && this.preview(own.file!);
@@ -374,7 +374,7 @@ const portAt = ([block, ...inside]: readonly string[], port: string, flat: Flat)
 
 const imageIn = (outputs: Record<string, Value> | undefined): Value | undefined => Object.values(outputs ?? {}).find((v) => (v.type === "image" || v.type === "views") && v.file);
 
-const dollars = (usd: number): string => (usd < 0.01 ? "less than $0.01" : `about $${usd.toFixed(2)}`);
+const dollars = (usd: number, upTo?: boolean): string => (usd < 0.01 ? "less than $0.01" : `${upTo ? "up to" : "about"} $${usd.toFixed(2)}`);
 
 function aboutTake(t: Take): string[] {
   const words = Object.values(t.inputs).flat().filter((x) => !/^[\w-]+\/t\d+$/.test(x));
@@ -397,10 +397,10 @@ async function agree(costs: { title: string; estimate: Estimate }[]): Promise<bo
   const services = [...new Set(costs.map((c) => SERVICES[c.estimate.service]?.name ?? c.estimate.service))].join(" and ");
   const besides = [...new Set(costs.flatMap((c) => c.estimate.besides ?? []))];
   const yes = calls === 1 ? "Make It" : `Make ${calls} Pictures`;
-  const answer = await vscode.window.showInformationMessage(`${calls === 1 ? "1 call" : `${calls} calls`} to ${services}, ${dollars(usd)}`, {
+  const answer = await vscode.window.showInformationMessage(`${calls === 1 ? "1 call" : `${calls} calls`} to ${services}, ${dollars(usd, costs.some((c) => c.estimate.upTo))}`, {
     modal: true,
     detail: [
-      ...costs.map((c) => `${c.title}: ${c.estimate.calls === 1 ? "1 picture" : `${c.estimate.calls} pictures`}, ${dollars(c.estimate.usd)}`),
+      ...costs.map((c) => `${c.title}: ${c.estimate.calls === 1 ? "1 picture" : `${c.estimate.calls} pictures`}, ${dollars(c.estimate.usd, c.estimate.upTo)}`),
       "",
       `Paid from your own ${services} account. The figure is an estimate; it leaves out ${besides.length ? besides.join(" and ") : "the words sent, which add very little"}.`,
     ].join("\n"),

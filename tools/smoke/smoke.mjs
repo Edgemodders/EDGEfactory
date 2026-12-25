@@ -52,6 +52,9 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(VSCODE_|ELECTRON_)|_API_KEY$/.test(k)));
 // The stand-in for the image service: a flat picture of another colour each time.
 const picture = (side, n) => { const p = new PNG({ width: side, height: side }); for (let i = 0; i < p.data.length; i += 4) p.data.set([(n * 90) % 256, 140, 220 - ((n * 60) % 200), 255], i); return PNG.sync.write(p); };
+/** Four quarters, for a views picture. */
+const quarters = (side) => { const p = new PNG({ width: side, height: side }); for (let i = 0; i < p.data.length; i += 4) { const n = i / 4; p.data.set([[90, 150, 60, 190][(n % side >= side / 2) + 2 * (n >= side * side / 2)], 150, 170, 255], i); } return PNG.sync.write(p); };
+const VIEWS = quarters(2048);
 const service = { calls: [], wait: 1500, refuse: '' };
 const standIn = http.createServer((req, res) => {
   let body = '';
@@ -59,7 +62,7 @@ const standIn = http.createServer((req, res) => {
     const google = req.url === '/v1beta/interactions';
     const n = service.calls.push({ key: req.headers.authorization ?? req.headers['x-goog-api-key'], body, url: req.url });
     const answer = service.refuse ? [400, { error: { message: service.refuse } }] : google ? [200, { status: 'completed', steps: [{ type: 'model_output', content: [{ type: 'image', data: picture(128, n).toString('base64') }] }] }]
-      : [200, { data: [{ b64_json: picture(128, n).toString('base64') }], usage: { output_tokens: 1449, input_tokens: 20 } }];
+      : [200, { data: [{ b64_json: (/2 by 2 grid/.test(body) ? VIEWS : picture(128, n)).toString('base64') }], usage: { output_tokens: 1449, input_tokens: 20 } }];
     setTimeout(() => res.writeHead(answer[0], { 'Content-Type': 'application/json' }).end(JSON.stringify(answer[1])), service.wait);
   });
 });
@@ -1071,6 +1074,28 @@ try {
   await pressIn(block('b2', '.resume'));
   await goes('Make It');
   check(await until(async () => (await state('b2')) === 'done') && fs.existsSync(path.join(work, 'nest.factory', 'b2', 't1.json')), 'it runs from there, and its result is kept under its own id');
+  // A picture, its four views, and a change to them, with a Pick of views between.
+  fs.writeFileSync(path.join(work, 'crate.png'), picture(1024, 1));
+  fs.writeFileSync(path.join(work, 'views.factory.json'), JSON.stringify({ format: 1, name: 'views', blocks: [{ id: 'b1', kind: 'image-file', x: 0, y: 0, settings: { file: 'crate.png' } }, { id: 'b2', kind: 'image-to-views', x: 320, y: 0, settings: {} }, { id: 'b3', kind: 'text', x: 320, y: 420, settings: { text: 'the handles are red' } }, { id: 'b4', kind: 'edit-image', x: 640, y: 0, settings: {} }, { id: 'b5', kind: 'pick', x: 960, y: 0, settings: {} }], wires: [['b1.image', 'b2.image'], ['b2.views', 'b4.image'], ['b3.text', 'b4.edit'], ['b4.image', 'b5.in']].map(([from, to]) => ({ from: ends(from), to: ends(to) })) }));
+  await until(() => boxOf(pipeRow('views')));
+  await press(pipeRow('views'));
+  await openPage();
+  await until(async () => (await count('.block')) === 5);
+  await pressIn(inBar('Run All'));
+  const views = await goes('Make 2 Pictures');
+  check(/2 calls to OpenAI, up to \$0\.21/.test(views) && /Image to views: 1 picture, about \$0\.11/.test(views) && /Edit image: 1 picture, up to \$0\.11/.test(views), `the cost of a picture still to be made is said as the most: ${views.replaceAll('\n', ' ').slice(0, 260)}`);
+  check(await until(async () => (await state('b4')) === 'done' && (await state('b5')) === 'pick'), 'a picture becomes four views, and they are changed by words');
+  const named = (id) => ask(`[...${block(id)}.querySelectorAll('.views span')].map((s) => s.innerText).join(' ')`);
+  const placed = (id) => ask(`(() => { const v = ${block(id)}.querySelector('.views'), i = v.querySelector('img').getBoundingClientRect(); return [...v.querySelectorAll('span')].map((s) => { const r = s.getBoundingClientRect(); return [2 * (r.left - i.left) / i.width, 2 * (r.top - i.top) / i.height].map(Math.round) + ''; }).join(' '); })()`);
+  check((await placed('b2')) === '0,0 1,0 0,1 1,1', `each name is on its quarter: ${await placed('b2')}`);
+  check((await named('b2')) === 'Front Left Back Right' && (await named('b4')) === 'Front Left Back Right' && (await named('b5')) === 'Front Left Back Right', `each view is named, in a Pick too: ${await named('b4')}`);
+  check(service.calls.slice(-2).every((c) => c.url === '/v1/images/edits' && /2048x2048/.test(c.body)), 'both are asked for at 2048 by 2048');
+  await shoot('views.png');
+  await key('w', 2);
+  await until(async () => boxOf(pipeRow('nest')));
+  await press(pipeRow('nest'));
+  await openPage();
+  await until(async () => (await count('.block')) >= 1);
   // One put inside while the canvas shows the pipeline around it, then opened, and undone from in there.
   await pressIn("[...d.querySelectorAll('#way button')][0]");
   check(await until(async () => (await count('.block')) === 2 && (await ask(`${q('#way')}.hidden`))), 'a name on the way goes back to it');

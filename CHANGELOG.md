@@ -20,7 +20,7 @@ How to keep it (the Edgemodders convention):
 **New**
 
 - The canvas: a pipeline file (`<name>.factory.json`) opens as graph paper. Drag blocks from the list, or double-click the paper to search for one, and wire them from output to input. A wire that does not fit is refused, with the reason.
-- 16 blocks to lay a pipeline out with, from words and pictures to a 3D model, a prop with game materials and the Shadow Box. Those that run today: Text, Image file, Model file, Project, Text to image, Pick and Upscale. The rest say that they come later.
+- 16 blocks to lay a pipeline out with, from words and pictures to a 3D model, a prop with game materials and the Shadow Box. Those that run today: Text, Image file, Model file, Project, Text to image, Edit image, Image to views, Pick and Upscale. The rest say that they come later.
 - The blocks are in a drawer that slides out from the canvas's left edge, with the **Blocks** button there. A click on a group closes or opens it; **Expand All** and **Collapse All** do them all. Every canvas keeps it as you left it. A click on a block in it slides its page out beside it, over the paper.
 - A pipeline can be a block in another: drag it from the **Pipelines** drawer, on the canvas's left toolbar, onto the paper. Its loose ends, each input with no wire into it and each output with no wire out of it, are the block's ports, and they follow changes to it. A double-click on the block opens it, with the results it made there. It runs as part of the pipeline it is in: its blocks count in the cost question and the progress, a Pick in it is chosen on the block, and its results are kept with the outer pipeline's.
 - **New Group...** on the Pipelines view: drag pipelines into groups of your own. The Pipelines drawer shows the same groups.
@@ -37,6 +37,8 @@ How to keep it (the Edgemodders convention):
 - **Text to image** lists its reference pictures as Image 1, Image 2 and so on, in the order they are sent. Drag them into another order.
 - Every result is kept beside the pipeline and shown in its block. Arrows go through them, and the one shown goes on. **Pick** shows them side by side and waits for your choice.
 - **Text to image** through OpenAI or Google Gemini, with your own key: REDcode's Keys when REDcode is installed. Before a paid call it says how many calls and about what they cost, and waits for a yes.
+- **Edit image** changes a picture as your words say, through OpenAI or Google Gemini. The change is as large as the picture it is made from, up to 2048 by 2048.
+- **Image to views** draws the thing in a picture from the front, left, back and right, in one picture whose block names each view. Edit image changes all four alike.
 - **Upscale** makes a picture 2 to 4 times larger on this PC.
 - Blocks and buttons have the EDGE look: cut corners, and a yellow title bar on the block selected.
 - Groups in the block list: one for each EDGE tool, and your own with **New Group...**. Drag blocks into them from any group, and show or hide groups with **Show Groups...**.

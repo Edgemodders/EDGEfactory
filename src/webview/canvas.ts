@@ -8,6 +8,7 @@ import { Block, End, GRID, Pipeline, Problem, View, Wire, checkPipeline, findBlo
 import { settingValue } from "../core/settings";
 import { Progress, isPick, makesTakes } from "../core/state";
 import { typeName, typeNames } from "../core/types";
+import { VIEW_NAMES } from "../core/views";
 import { BlockView, Drawer, Groups, TakeView, ToExtension, ToPage } from "../messages";
 import { button, cleanHtml, el, svg } from "./dom";
 import { BLOCK_WIDTH, Box, Point, between, fitView, portPoint, toPaper, touches, wirePath, zoomAt } from "./geometry";
@@ -415,6 +416,12 @@ function picture(id: string, url: string, alt: string): HTMLImageElement {
   return img;
 }
 
+/** A picture, one of four views with each of them named. */
+function framed(id: string, { url, views }: { url?: string; views?: boolean }, alt: string): HTMLElement[] {
+  const img = picture(id, url!, alt);
+  return views ? [el("div", "views", img, ...VIEW_NAMES.map((n) => el("span", "", el("i", "", n))))] : [img];
+}
+
 /** Inside a block that runs or picks: its picture, the takes, and what it is doing. */
 function runResult(b: Block, kind: BlockKind): HTMLElement {
   const r = runs[b.id];
@@ -432,9 +439,9 @@ function runResult(b: Block, kind: BlockKind): HTMLElement {
   if (isPick(b.kind) && r.takes.length) {
     box.append(takesOf(b, r, choose));
   } else {
-    const url = at >= 0 ? r.takes[at].url : r.url;
-    if (url) {
-      const frame = el("div", "picture", picture(b.id, url, "The result"));
+    const has = at >= 0 ? r.takes[at] : r;
+    if (has.url) {
+      const frame = el("div", "picture", ...framed(b.id, has, "The result"));
       frame.title = "Double-click to open it";
       box.append(frame);
     } else if (at >= 0 && r.takes[at].text) {
@@ -476,7 +483,7 @@ function takesOf(b: Block, r: { takes: TakeView[]; take?: string }, choose: (tak
     const b2 = button("", `${t.about.join("\n")}\n\nClick to send this one on, double-click to open it`, () => choose(t.id), t.id === r.take ? "take on" : "take");
     b2.dataset.take = t.id;
     b2.setAttribute("aria-pressed", String(t.id === r.take));
-    b2.append(t.url ? picture(b.id, t.url, `Result ${t.id.slice(1)}`) : el("span", "said", t.text ?? t.id));
+    b2.append(...(t.url ? framed(b.id, t, `Result ${t.id.slice(1)}`) : [el("span", "said", t.text ?? t.id)]));
     grid.append(b2);
   }
   return grid;
@@ -492,7 +499,7 @@ function pipeResult(box: HTMLElement, b: Block, r: BlockView): void {
   for (const x of r.results ?? []) {
     if (r.results!.length > 1 || r.picks?.length) box.append(el("div", "inner", x.title));
     if (x.url) {
-      const frame = el("div", "picture", picture(b.id, x.url, x.title));
+      const frame = el("div", "picture", ...framed(b.id, x, x.title));
       frame.title = "Double-click to open it";
       frame.dataset.out = x.port;
       box.append(frame);

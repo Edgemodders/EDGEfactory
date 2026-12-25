@@ -21,7 +21,7 @@ The owner, 2026-12-23: EDGEfactory is **a canvas where a visual pipeline graph i
 | # | Block | What happens |
 |---|---|---|
 | 1 | Text to image | I describe a part and iterate on that block alone until it makes an image I like. The image shows in the block |
-| 2 | Image to views | The image becomes three or four views in one image (front, side, back, top), what an image-to-3D service needs |
+| 2 | Image to views | The image becomes four views in one image (front, left, back, right), what an image-to-3D service needs |
 | 3 | Upscale, or Edit | The views image is cleaned up: made larger, or changed by a described edit |
 | 4 | Image to 3D | One of a few 3D providers (Tripo among them) makes a model with parts and textures |
 | 5 | EDGEfab | The model becomes a prop, and EDGEfab analyses its materials, calling EDGEmat |
