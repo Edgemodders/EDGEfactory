@@ -626,6 +626,8 @@ try {
   await press(`[...document.querySelectorAll('.sidebar .monaco-list-row')].find((e) => e.querySelector('.label-name')?.innerText === 'own')`);
   check(await openPage() && await until(async () => (await count('.block.wrong')) === 0 && (await count('.block')) === 2), 'a pipeline with it opens');
   const heads = await ask("[...d.querySelectorAll('#palette .group')].map((e) => e.innerText).join(', ')");
+  // The list is drawn again when the pipelines come in: a press just then lands on a row that is new.
+  await until(async () => { await ask(`(d.defaultView.row = ${q('#palette [data-kind="upscale"]')})`); await wait(500); return ask(`d.defaultView.row === ${q('#palette [data-kind="upscale"]')}`); });
   await pressIn(q('#palette [data-kind="upscale"]'));
   check(await until(() => ask(`${q('#page')}.classList.contains('open') && ${q('#page strong')}?.innerText === 'small' && !!${q('#page table')} && !${q('#page script')} && !${q('#page img')} && !d.defaultView.bad`)), 'the page of a block with one shows it drawn, safely, beside the drawer');
   await shoot('page-drawn.png');
@@ -1089,23 +1091,38 @@ try {
   await drag(await at(tool('Text to image')), free);
   await drop(free);
   check(await until(async () => (await count('.block')) === 3) && (await ask(`${q('.block.selected .title')}.innerText`)) === 'Text to image' && Math.abs((await at(q('.block.selected header'))).x - free.x) < 30, 'dragged onto the paper, one is added where it is dropped');
+  await key('z', 2);
+  await until(async () => (await count('.block')) === 2);
+  const page$ = () => ask(`(() => { const p = ${q('#page')}; return p.classList.contains('open') ? p.querySelector('h2').innerText + ' ' + Math.round(p.getBoundingClientRect().left) : ''; })()`);
+  await pressIn(tool('Note'));
+  check(await until(async () => (await page$()) === 'Note 260') && (await ask(`${tool('Note')}.classList.contains('on')`)), `a click on one shows its page, beside the drawer: ${await page$()}`);
+  await pressIn(tool('Note'));
+  check(await until(async () => (await page$()) === ''), 'and a second one takes it away');
+  await pressIn("[...d.querySelectorAll('#rail button')].find((b) => b.innerText === 'Pipelines')");
+  await wait(250);
+  await pressIn(tool('inner'));
+  check(await until(async () => (await page$()) === 'inner 52'), `with no drawer out, beside the toolbar: ${await page$()}`);
+  await wait(250);
+  await shoot('quick-page.png');
+  await key('Escape');
   await double(...Object.values(await at(tool('Note'))));
-  check(await until(async () => (await count('.block')) === 4) && !(await wait(300)) && (await count('.block')) === 4, 'a click adds one, and a double click no more than one');
-  await key('Delete');
-  check((await count('.block')) === 3 && (await tools()) === 'inner, Note, Text to image, outer', 'and Delete after it takes the block, not the tool');
+  await key('Escape');
+  check((await count('.block')) === 2, 'clicks and double clicks add nothing');
+  await show('Pipelines');
   await shoot('quick.png');
   await fromMenu(await at(tool('Note')), 'Remove from Quick Access');
   check(await until(async () => (await tools()) === 'inner, Text to image, outer'), `Remove from Quick Access, in the right-click menu: ${await tools()}`);
-  for (let i = 0; i < 2; i++) await key('z', 2);
   await key('s', 2);
   await until(async () => !(await dirty()));
-  await press(pipeRow('outer'));
+  await double(...Object.values(await at(tool('outer'))));
   await until(() => win.run("/^outer/.test(document.querySelector('.tab.active')?.innerText ?? '')"));
   await openPage();
-  check(await until(async () => (await tools()) === 'inner, Text to image, outer'), 'another canvas has the same ones');
+  check(await until(async () => (await tools()) === 'inner, Text to image, outer'), 'a double click on a pipeline opens it in a tab, which has the same tools');
   const had = await count('.block');
-  await pressIn(tool('outer'));
-  check((await ask(`${tool('outer')}.getAttribute('aria-disabled')`)) === 'true' && /cannot hold itself/.test(await ask(`${q('#note')}.innerText`)) && (await count('.block')) === had, `a pipeline that cannot be in this one is dim, and a click says why: ${await ask(`${q('#note')}.innerText`)}`);
+  const dropAt = await at(q('#paper'), 0.6, 0.7);
+  await drag(await at(tool('outer')), dropAt);
+  await drop(dropAt);
+  check((await ask(`${tool('outer')}.getAttribute('aria-disabled')`)) === 'true' && /cannot hold itself/.test(await ask(`${q('#note')}.innerText`)) && (await count('.block')) === had, `a pipeline that cannot be in this one is dim, and a drop says why: ${await ask(`${q('#note')}.innerText`)}`);
   await shoot('quick-other.png');
   }
   if (PART === 'embedded') {

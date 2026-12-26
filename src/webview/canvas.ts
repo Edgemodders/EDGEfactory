@@ -801,6 +801,7 @@ function drawQuick(): void {
     const k = blockKind(kind);
     const name = k?.title ?? (kind.startsWith(PIPELINE_PREFIX) ? kind.split(/[\\/]/).pop()!.replace(/\.factory\.json$/i, "") : kind);
     const b = el("button", quickWrong[kind] ? "off" : "", blockIcon(kind, 22));
+    b.classList.toggle("on", kind === pageKind);
     b.type = "button";
     b.dataset.kind = kind;
     b.title = [name, quickWrong[kind] ?? k?.description].filter(Boolean).join("\n");
@@ -819,11 +820,6 @@ function setQuick(kinds: string[]): void {
   vscode.postMessage({ type: "quick", kinds });
 }
 
-/** Adds a tool's block, or says why it cannot. */
-function useQuick(kind: string, at?: Point, by?: PointerEvent): void {
-  if (quickWrong[kind]) say(quickWrong[kind], by);
-  else addBlock(kind, at);
-}
 
 const palette = el("nav");
 palette.id = "palette";
@@ -898,6 +894,7 @@ paletteFilter.addEventListener("input", drawPalette);
 
 function showDrawer(): void {
   palette.classList.toggle("open", drawer.open);
+  pageView.classList.toggle("alone", !drawer.open);
   for (const [b, on] of [[blocksButton, drawer.open && !pipesShown()], [pipesButton, drawer.open && pipesShown()]] as const) {
     b.classList.toggle("on", on);
     b.setAttribute("aria-expanded", String(on));
@@ -914,7 +911,7 @@ function setDrawer(change: Partial<Drawer>, draw = true): void {
   if (draw) drawPalette();
 }
 
-// A block's page, beside the drawer, over the paper: a click on a block in the drawer opens it.
+// A block's page, beside the drawer or the toolbar, over the paper: a click on a block in one of them opens it.
 const pageView = el("aside");
 pageView.id = "page";
 pageView.setAttribute("aria-label", "The block's page");
@@ -925,7 +922,7 @@ let paletteDragged = false;
 function showPage(kind: string | undefined): void {
   pageKind = kind;
   pageView.classList.toggle("open", !!kind);
-  for (const r of paletteList.querySelectorAll<HTMLElement>("[data-kind]")) r.classList.toggle("on", r.dataset.kind === kind);
+  for (const r of rail.parentElement!.querySelectorAll<HTMLElement>("#palette [data-kind], #quick [data-kind]")) r.classList.toggle("on", r.dataset.kind === kind);
   if (kind?.startsWith(PIPELINE_PREFIX)) drawPipePage(kind);
   else if (kind) vscode.postMessage({ type: "page", kind });
 }
@@ -939,7 +936,7 @@ function drawPipePage(kind: string): void {
     [el("h3", "", title), list.length ? el("ul", "", ...list.map((p) => el("li", "", p.title))) : el("p", "dim", "None: every one is wired inside.")];
   const open = button("Open the Pipeline", "Open it in its own tab", () => vscode.postMessage({ type: "openPipeline", kind }));
   pageView.replaceChildren(el("header", "", el("h2", "", k.title), close), el("p", "about", k.description),
-    el("article", "", el("p", "", "Drag it onto the paper: it is one block there, with the loose ends of its blocks as ports."), ...ports("Inputs", k.inputs), ...ports("Outputs", k.outputs)), el("footer", "", open));
+    el("article", "", el("p", "", quickWrong[kind] ?? "Drag it onto the paper: it is one block there, with the loose ends of its blocks as ports."), ...ports("Inputs", k.inputs), ...ports("Outputs", k.outputs)), el("footer", "", open));
 }
 
 function drawPage(m: Extract<ToPage, { type: "page" }>): void {
@@ -1001,7 +998,8 @@ function dragKind(e: PointerEvent): void {
       paletteDragged = !!ghost;
       if (!ghost || !m) return;
       if (document.elementFromPoint(m.clientX, m.clientY)?.closest("#paper")) {
-        useQuick(kind, toPaper(view, inPaper(m)), m);
+        if (from.closest("#quick") && quickWrong[kind]) say(quickWrong[kind], m);
+        else addBlock(kind, toPaper(view, inPaper(m)));
         paper.focus();
       } else if (at !== undefined) setQuick(putQuick(quick, kind, at));
     },
@@ -1009,12 +1007,22 @@ function dragKind(e: PointerEvent): void {
 }
 paletteList.addEventListener("pointerdown", dragKind);
 quickList.addEventListener("pointerdown", dragKind);
-// A click on a tool adds it in the middle; the second click of a double one does not add another.
+// A click on a tool shows its page, as in a drawer, and a double-click on a pipeline opens it. Only a drag adds one.
+const gone = (kind: string) => (blockKind(kind) && !blockKind(kind)!.problem ? undefined : quickWrong[kind]);
 quickList.addEventListener("click", (e) => {
-  const k = (e.target as Element).closest<HTMLElement>("[data-kind]");
-  if (e.detail) paper.focus(); // the press put the keyboard on the tool: Delete is for the block, not for it
-  if (k && e.detail < 2 && !paletteDragged) useQuick(k.dataset.kind!);
+  const kind = (e.target as Element).closest<HTMLElement>("[data-kind]")?.dataset.kind;
+  if (kind && e.detail < 2 && !paletteDragged) {
+    const why = gone(kind);
+    if (why) say(why);
+    else showPage(kind === pageKind ? undefined : kind);
+  }
   paletteDragged = false;
+});
+quickList.addEventListener("dblclick", (e) => {
+  const kind = (e.target as Element).closest<HTMLElement>("[data-kind]")?.dataset.kind;
+  if (!kind?.startsWith(PIPELINE_PREFIX) || gone(kind)) return;
+  showPage(undefined);
+  vscode.postMessage({ type: "openPipeline", kind });
 });
 paletteList.addEventListener("dblclick", (e) => {
   const k = (e.target as Element).closest<HTMLElement>("[data-kind]");

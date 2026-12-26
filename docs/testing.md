@@ -307,7 +307,7 @@ Every test of EDGEfactory, with its steps for running again and each run's resul
 |---|---|---|
 | 2026-12-26 | Claude, by script (`node tools/smoke/smoke.mjs embedded`) and unit tests | 1 to 6 passed. Not run: a filter kept across a restart, and 7, the owner's |
 
-### Quick access and icons (EDGEfactory 0.16.0)
+### Quick access and icons (EDGEfactory 0.16.1)
 
 **Cost:** nothing.
 
@@ -318,14 +318,15 @@ Every test of EDGEfactory, with its steps for running again and each run's resul
 | 1 | **Look:** open the **Blocks** drawer. Does each icon fit its block? | Yes or no; name any that do not |
 | 2 | Drag **Text to image** from the drawer onto the toolbar at the left edge, under the line. Then **Text**, and a pipeline from the **Pipelines** drawer | The place lights up while you drag. Each stays there as its icon, and its name shows when you point at it |
 | 3 | Drag one of the icons onto the paper | Its block is added where you drop it |
-| 4 | Click an icon | Its block is added in the middle of the view |
-| 5 | Drag an icon above another | A yellow line shows where it goes, and they change places |
-| 6 | Right-click an icon, **Remove from Quick Access** | It is gone from the toolbar, and still in its drawer |
-| 7 | Open another pipeline, then close the test window and press F5 again | The same icons, both times |
+| 4 | Click a block's icon, then click it again | Its page slides out, as from the drawer, then goes. Nothing is added to the paper |
+| 5 | Double-click a pipeline's icon | It opens in a tab |
+| 6 | Drag an icon above another | A yellow line shows where it goes, and they change places |
+| 7 | Right-click an icon, **Remove from Quick Access** | It is gone from the toolbar, and still in its drawer |
+| 8 | Close the test window, press F5 again and open a pipeline | The same icons |
 
 | Run | By | Result |
 |---|---|---|
-| 2026-12-26 | Claude, by script (`node tools/smoke/smoke.mjs pipes`) and unit tests | 2 to 6 passed, and another pipeline in 7. Not run: the restart in 7, and 1, the owner's |
+| 2026-12-26 | Claude, by script (`node tools/smoke/smoke.mjs pipes`) and unit tests | 2 to 7 passed. Not run: the restart in 8, and 1, the owner's |
 
 The owner's observations while testing and using it:
 
