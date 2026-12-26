@@ -134,7 +134,7 @@ The hand test passes, `npm test` and the Check workflow pass, docs/testing.md ha
 | Out of date | Never stored. A block's key is a hash of its settings and of what comes in; a take holds the key it was made with. The same key again (such as after Ctrl+Z) makes it up to date again. **Pictures per run** is not in the key |
 | A take | `<name>.factory/<block>/t<n>.json` and its files. Each picture is a take of its own, kept as soon as it arrives. Nothing deletes or overwrites one. A new block never gets the number of a block that had results |
 | The take that goes on | The newest, and nothing is written to the pipeline file. One picked by hand is written as `take`, with the block's key at that time as `takeKey`, so it can be undone; running the block again takes it out. For a Pick, `take` is the block before it and its take: `b2/t3` |
-| Pick | Waits, and asks again when the block before it changes. **Allow several** is taken out of its settings until several can go on side by side |
+| Pick | Waits, and asks again when the block before it changes. Among several blocks since 0.22.0. **Allow several** is taken out of its settings until several can go on side by side |
 | Spending | Asked once for a whole run, before its first call. A block that would cost more by the time it starts does not start. `edgefactory.spendWithoutAsking` (US dollars, 0 by default) lets small runs go on; it and `edgefactory.atOnce` (2) are the person's settings, never a folder's |
 | Closing the canvas | What runs ends and is kept. What waits does not start |
 | Google Gemini (0.12.0) | `src/run/gemini.ts`, the Interactions API; `src/run/images.ts` asks the service the block names; `src/run/service.ts` has what the two share. A setting may belong to one provider (`when` in `src/core/settings.ts`): for another it is not shown, sent or part of the result's key, so OpenAI's results from before stay up to date. From Google's docs and not yet seen in a real call: a PNG when asked for one, the token counts, the refusals' codes |
@@ -287,6 +287,20 @@ On EDGEfx's API (EDGEfx #1, built on 2026-12-26 at 09f87c4; its docs/api.md).
 | A name with no letter or digit | Refused here, before EDGEfx is asked: the effect's file is named by them. EDGEfx refuses it too since f767980 |
 | An error about a block's own settings | It stays until they change. Before, it went when the block before it had a new result |
 
+## Variations of an effect, as built (EDGEfactory 0.22.0)
+
+**The owner's idea, 2026-12-26:** keep what an effect looks like apart from how it moves; describe the motion in two or three blocks side by side, see each play, pick the best or change one. It was given as guidance, to be fitted to EDGEfx in the simplest way.
+
+**What EDGEfx does:** it has words of its own round a description, one set for a single still and one for 64 frames. The second also says how the thing moves (small at first, growing, fading out), so words for a motion of one's own work against it. How the particles fly is apart from the picture: that is **Start from** in Effect.
+
+| Part | How |
+|---|---|
+| Effect design | EDGEfx's words for a still, `designPrompt` in `src/core/sheet.ts`; made ready with one frame a side. A wire type of its own, `design`: a picture, clear where it is dark. Edit image and Upscale keep it one, and it goes into Effect as it is |
+| Animate effect | The design sent along on black, with words of our own, `animatePrompt`: keep the design, move so, and build up and fade out unless the motion says otherwise. **Not tried in a real call yet**: the hand test makes the first |
+| The motion in the block | `writes` in `src/core/blocks.ts`: a setting typed in the block above its result, with the editor of a Text block |
+| Pick among several | Its input takes any number of wires (`evaluate` in `src/core/state.ts`). A choice is `block/take`, as it was in the file already. It asks again when anything it chooses among changes. One that cannot run says why and does not hold up the rest. A file wired in stands beside the results |
+| Words straight into an effect | Not a second way into Effect: **Effect picture** is that step, and it stays. So every picture that costs money is a block one can see |
+
 ## Run from Here, as built (EDGEfactory 0.19.0)
 
 | Part | How |
@@ -368,7 +382,7 @@ On EDGEfx's API (EDGEfx #1, built on 2026-12-26 at 09f87c4; its docs/api.md).
 | F3 Images to a model | F2's runner and takes | Edit, Upscale, Image to views (try an image model asked for a sheet first), Image to 3D with Tripo (EDGEfab already calls it: read how, don't duplicate its terms handling), each take's licence record |
 | F4 Into the game | F3's model | `@edgemodders/edgefab-core` and `@edgemodders/edgemat-core` as dependencies (check they are published; if not, a `request` issue to each); EDGEfab's Make a prop and Game materials, EDGEmat's New material, Add to project, the Shadow Box client |
 | F5 Agents | The core with no VS Code imports, and the server of 0.3.0 | `factory_read`, `factory_edit`, `factory_run` and `factory_pick` in `src/mcp-server.ts`. Looking at blocks, making them and Connect an Assistant are done |
-| F6 Tool blocks | The catalogue as data | Block kinds from MCP input schemas; a block description format to propose to EDGEfab and EDGEmat as `request` issues |
+| F6 Tool blocks | The catalogue as data; what EDGEfx's, EDGEfab's and EDGEmat's blocks needed | The design's "Blocks from the other tools" (agreed 2026-12-26): the form of a tool's own block descriptions, EDGEfx's blocks moved to it, then `request` issues |
 
 ## Notes from the design talk (2026-12-23)
 

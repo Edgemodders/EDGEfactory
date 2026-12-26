@@ -10,7 +10,7 @@ import { Op, applyOps, clipOf, clipText, connectOps, duplicateOps, pasteOps, rea
 import { Block, End, GRID, Pipeline, Problem, View, Wire, checkPipeline, findBlock, highestId, nextId, outputType, sameWire, snap, titleOf } from "../core/pipeline";
 import { settingValue } from "../core/settings";
 import { putQuick } from "../core/quick";
-import { SHEET_SIDE } from "../core/sheet";
+import { SIDES, isForEffects } from "../core/sheet";
 import { Progress, isPick, makesTakes } from "../core/state";
 import { PortType, typeName, typeNames } from "../core/types";
 import { VIEW_NAMES } from "../core/views";
@@ -102,7 +102,8 @@ const panel = new Panel({
     const b = findBlock(pipeline!, w.from.block);
     const r = runs[w.from.block];
     const kind = b && blockKind(b.kind);
-    const given = kind?.shows ? String(settingValue(kind.settings, b!.settings, kind.shows) ?? "").split(/[\\/]/).pop() : "";
+    const said = kind?.shows ?? kind?.writes;
+    const given = said ? String(settingValue(kind!.settings, b!.settings, said) ?? "").split(/[\\/]/).pop() : "";
     return { from: w.from, title: b ? titleOf(b) : w.from.block, about: given || b?.id || "", url: r?.results?.find((x) => x.port === w.from.port)?.url ?? r?.takes.find((t) => t.id === r.take)?.url ?? r?.url };
   }),
   order: (to, from) => change([{ op: "order", to, from }]),
@@ -367,7 +368,7 @@ function fillBlock(element: HTMLElement, b: Block, wrong: string[], wired: Wire[
   if (inputs.length || outputs.length) ports.append(column("in"), column("out"));
   // A pipeline's ports have long names: each has a row of its own, the outputs below the inputs.
   ports.classList.toggle("stacked", stacked(b));
-  const parts: HTMLElement[] = [bar, ports, resultOf(b, kind)];
+  const parts: HTMLElement[] = [bar, ports, ...(kind?.writes ? [editorOf(b, kind)] : []), resultOf(b, kind)];
   if (run?.status === "running") parts.push(el("div", "working"));
   if (failure) {
     const why = el("div", "why", failure);
@@ -386,11 +387,12 @@ function fillBlock(element: HTMLElement, b: Block, wrong: string[], wired: Wire[
 /** The field in a block for its words. Typing goes into the file when it pauses or the field is left, as in the panel. */
 function editorOf(b: Block, kind: BlockKind): HTMLTextAreaElement {
   const d = drawn.get(b.id)!;
+  const key = (kind.shows ?? kind.writes)!;
   if (!d.editor) {
     const input = el("textarea", "result words edit");
-    input.placeholder = "Click to write";
+    input.placeholder = kind.writes ? `${kind.settings.properties[key].title}: click to write` : "Click to write";
     input.spellcheck = false;
-    input.setAttribute("aria-label", `${titleOf(b)}: its words`);
+    input.setAttribute("aria-label", `${titleOf(b)}: ${kind.writes ? kind.settings.properties[key].title : "its words"}`);
     let timer: ReturnType<typeof setTimeout> | undefined;
     const editor: Editor = {
       input, typed: false,
@@ -398,7 +400,7 @@ function editorOf(b: Block, kind: BlockKind): HTMLTextAreaElement {
         clearTimeout(timer);
         const now = editor.typed && pipeline ? findBlock(pipeline, b.id) : undefined;
         editor.typed = false;
-        if (now && input.value !== settingValue(kind.settings, now.settings, kind.shows!)) change([{ op: "set", id: b.id, key: kind.shows!, value: input.value }]);
+        if (now && input.value !== settingValue(kind.settings, now.settings, key)) change([{ op: "set", id: b.id, key: key, value: input.value }]);
       },
     };
     input.addEventListener("input", () => {
@@ -412,7 +414,7 @@ function editorOf(b: Block, kind: BlockKind): HTMLTextAreaElement {
     input.addEventListener("blur", () => editor.apply());
     d.editor = editor;
   }
-  const value = String(settingValue(kind.settings, b.settings, kind.shows!) ?? "");
+  const value = String(settingValue(kind.settings, b.settings, key) ?? "");
   // The same words again would move the caret.
   if (!d.editor.typed && d.editor.input.value !== value) d.editor.input.value = value;
   return d.editor.input;
@@ -439,7 +441,7 @@ function picture(id: string, url: string, alt: string): HTMLImageElement {
 /** A picture: one of four views with each of them named, an effect picture or an effect's own playing. */
 function framed(id: string, { url, type, look }: { url?: string; type?: PortType; look?: Look }, alt: string): HTMLElement[] {
   const img = picture(id, url!, alt);
-  const plays = look ?? (type === "sheet" ? SHEET_PLAYS : undefined);
+  const plays = look ?? (type && isForEffects(type) ? { columns: SIDES[type], rows: SIDES[type], seconds: SHEET_SECONDS } : undefined);
   if (plays) {
     const play = el("div", "sheet", el("div", "", img));
     const { columns, rows, seconds, colour } = plays;
@@ -456,8 +458,8 @@ function framed(id: string, { url, type, look }: { url?: string; type?: PortType
   return type === "views" ? [el("div", "views", img, ...VIEW_NAMES.map((n) => el("span", "", el("i", "", n))))] : [img];
 }
 
-/** How an effect picture plays before it is in an effect: in EDGEfx's own default time. */
-const SHEET_PLAYS: Look = { columns: SHEET_SIDE, rows: SHEET_SIDE, seconds: 2 };
+/** How long an effect picture plays before it is in an effect: EDGEfx's own default. */
+const SHEET_SECONDS = 2;
 
 /** Inside a block that runs or picks: its picture, the takes, and what it is doing. */
 function runResult(b: Block, kind: BlockKind): HTMLElement {
@@ -517,14 +519,23 @@ function lineOf(r: BlockView, instead?: string): HTMLElement {
   return line;
 }
 
-/** What a Pick chooses among, the newest first; older ones than these are chosen with the arrows on the block before. */
+/**
+ * What a Pick chooses among, the newest first; older ones than these are chosen with the arrows on the block before.
+ * Among several blocks, each block's together in the order of their wires, as many of each as there is room for.
+ */
 function takesOf(b: Block, r: { takes: TakeView[]; take?: string }, choose: (take: string) => void): HTMLElement {
   const grid = el("div", "takes");
-  for (const t of [...r.takes].reverse().slice(0, 12)) {
+  for (const x of blocks.querySelectorAll(".source")) x.classList.remove("source"); // the picture pointed at goes
+  const each = new Map<string, TakeView[]>();
+  for (const t of r.takes) each.set(t.id.split("/").slice(0, -1).join(), [...(each.get(t.id.split("/").slice(0, -1).join()) ?? []), t]);
+  for (const t of [...each.values()].flatMap((takes) => takes.reverse().filter((x, i) => i < Math.max(2, Math.floor(12 / each.size)) || x.id === r.take))) {
     const b2 = button("", `${t.about.join("\n")}\n\nClick to send this one on, double-click to open it`, () => choose(t.id), t.id === r.take ? "take on" : "take");
     b2.dataset.take = t.id;
     b2.setAttribute("aria-pressed", String(t.id === r.take));
-    b2.append(...(t.url ? framed(b.id, t, `Result ${t.id.slice(1)}`) : [el("span", "said", t.text ?? t.id)]));
+    b2.append(...(t.url ? framed(b.id, t, `Result ${t.id.split("/").pop()!.slice(1)}`) : [el("span", "said", t.text ?? t.id)]));
+    // Which block it came from, to change that one.
+    const from = t.from && drawn.get(t.from)?.element;
+    if (from) for (const [on, type] of [[true, "pointerenter"], [false, "pointerleave"]] as const) b2.addEventListener(type, () => from.classList.toggle("source", on));
     grid.append(b2);
   }
   return grid;

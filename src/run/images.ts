@@ -1,7 +1,7 @@
-// The blocks that ask an image service for pictures: Text to image, Edit image, Image to views and Effect picture. Each says
-// what it asks for; whichever service the block's Provider setting names draws it.
+// The blocks that ask an image service for pictures: Text to image, Edit image, Image to views, and
+// EDGEfx's Effect design, Animate effect and Effect picture. Each says what it asks for; whichever service the block's Provider setting names draws it.
 import * as fs from "node:fs";
-import { SHEET_ENDING, editSheetPrompt, sheetPrompt } from "../core/sheet";
+import { SIDES, animatePrompt, designPrompt, editDesignPrompt, editSheetPrompt, gridEnding, isForEffects, sheetPrompt } from "../core/sheet";
 import { Value } from "../core/state";
 import { editPrompt, viewsPrompt } from "../core/views";
 import { gemini } from "./gemini";
@@ -11,7 +11,7 @@ import { pictureOf } from "./pictures";
 import { Coming, Work, Worker } from "./runner";
 import { Asked, ImageService, LARGE, Size, eachPicture, readPictures, sizeLike } from "./service";
 
-type Drawable = "image" | "views" | "sheet";
+type Drawable = "image" | "views" | "design" | "sheet";
 
 interface Job {
   /** The input whose pictures are sent with the words, and what to call them. */
@@ -20,7 +20,9 @@ interface Job {
   name?: (n: number) => string;
   /** How large to ask for; `upTo`: it may be less, once what comes in is there. */
   size(settings: Work["settings"], coming: Coming): Size & { upTo?: boolean };
-  prompt(inputs: Work["inputs"]): string;
+  prompt(inputs: Work["inputs"], settings: Work["settings"]): string;
+  /** What the settings lack. */
+  lacks?(settings: Work["settings"]): string | undefined;
   /** Where the picture goes out, and as what. */
   gives(inputs: Work["inputs"]): { port: string; type: Drawable };
 }
@@ -40,7 +42,7 @@ const TEXT_TO_IMAGE: Job = {
 const EDIT_IMAGE: Job = {
   sends: "image", called: "the picture sent", name: () => "The picture",
   size: (_, coming) => sizeOf(coming.image?.[0]),
-  prompt: ({ image: [{ type }], edit }) => (type === "sheet" ? editSheetPrompt(words(edit)) : editPrompt(words(edit), type === "views")),
+  prompt: ({ image: [{ type }], edit }) => (type === "sheet" ? editSheetPrompt(words(edit)) : type === "design" ? editDesignPrompt(words(edit)) : editPrompt(words(edit), type === "views")),
   gives: (inputs) => ({ port: "image", type: inputs.image[0].type as Drawable }),
 };
 
@@ -49,6 +51,21 @@ const IMAGE_TO_VIEWS: Job = {
   size: () => LARGE,
   prompt: (inputs) => viewsPrompt(words(inputs.notes)),
   gives: () => ({ port: "views", type: "views" }),
+};
+
+const EFFECT_DESIGN: Job = {
+  sends: "", called: "",
+  size: () => ({ width: 1024, height: 1024 }),
+  prompt: (inputs) => designPrompt(words(inputs.words)),
+  gives: () => ({ port: "design", type: "design" }),
+};
+
+const ANIMATE_EFFECT: Job = {
+  sends: "design", called: "the design", name: () => "The design",
+  size: () => LARGE,
+  lacks: (s) => (String(s.motion ?? "").trim() ? undefined : "It does not say how to move. Write that in the block"),
+  prompt: (_, s) => animatePrompt(String(s.motion)),
+  gives: () => ({ port: "sheet", type: "sheet" }),
 };
 
 const EFFECT_PICTURE: Job = {
@@ -75,7 +92,7 @@ function drawing(job: Job, base?: string): Worker {
     width, height, ...(s.quality ? { quality: String(s.quality) } : {}), ...(s.resolution ? { resolution: String(s.resolution) } : {}),
   });
   return {
-    refuses: (s) => (by[String(s.provider)] ? undefined : `This EDGEfactory does not know the provider "${s.provider}"`),
+    refuses: (s) => (by[String(s.provider)] ? job.lacks?.(s) : `This EDGEfactory does not know the provider "${s.provider}"`),
     estimate: (s, coming) => {
       const service = by[String(s.provider)];
       const size = job.size(s, coming);
@@ -86,15 +103,15 @@ function drawing(job: Job, base?: string): Worker {
     },
     async run({ settings, inputs, signal, key, keep }) {
       const service = by[String(settings.provider)];
-      const ask = { ...asked(settings, job.size(settings, inputs)), prompt: job.prompt(inputs), pictures: await readPictures(inputs[job.sends], job.name) };
+      const ask = { ...asked(settings, job.size(settings, inputs)), prompt: job.prompt(inputs, settings), pictures: await readPictures(inputs[job.sends], job.name) };
       const { port, type } = job.gives(inputs);
       await eachPicture(Number(settings.count), async () => {
         const { bytes, ending, model, usd } = await service.draw(ask, key!, signal);
         const about = { service: service.id, model, usd };
-        if (type !== "sheet") return keep({ outputs: { [port]: { type, bytes, ending } }, ...about });
+        if (!isForEffects(type)) return keep({ outputs: { [port]: { type, bytes, ending } }, ...about });
         // Not stopped by Stop: the picture is paid for. As it came when nothing can be made of it, for the same reason.
-        const sheet = await onThread({ does: "sheet", bytes }).catch(() => undefined);
-        await keep({ outputs: { [port]: { type, bytes: sheet ?? bytes, ending: sheet ? SHEET_ENDING : ending } }, ...about });
+        const sheet = await onThread({ does: "sheet", bytes, side: SIDES[type] }).catch(() => undefined);
+        await keep({ outputs: { [port]: { type, bytes: sheet ?? bytes, ending: sheet ? gridEnding(type) : ending } }, ...about });
         if (!sheet) throw new Error("The picture that came back is empty, or cannot be read. Try other words");
       });
     },
@@ -104,5 +121,7 @@ function drawing(job: Job, base?: string): Worker {
 /** `base` is a stand-in's address for every service, for the tests; none: each service's own. */
 export const textToImage = (base?: string): Worker => drawing(TEXT_TO_IMAGE, base);
 export const editImage = (base?: string): Worker => drawing(EDIT_IMAGE, base);
+export const effectDesign = (base?: string): Worker => drawing(EFFECT_DESIGN, base);
+export const animateEffect = (base?: string): Worker => drawing(ANIMATE_EFFECT, base);
 export const effectPicture = (base?: string): Worker => drawing(EFFECT_PICTURE, base);
 export const imageToViews = (base?: string): Worker => drawing(IMAGE_TO_VIEWS, base);

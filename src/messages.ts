@@ -10,7 +10,10 @@ import { Progress, Status } from "./core/state";
 import { PortType } from "./core/types";
 
 export interface TakeView {
+  /** For a Pick among several blocks, with the block's: `b2/t1`. */
   id: string;
+  /** For the same: the block it is from, when that is on this canvas. */
+  from?: string;
   /** Its picture. */
   url?: string;
   /** What the picture is: four views (core/views.ts) or an effect's frames (core/sheet.ts) are shown as that. */

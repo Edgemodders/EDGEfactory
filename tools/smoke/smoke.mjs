@@ -69,7 +69,7 @@ const standIn = http.createServer((req, res) => {
     const google = req.url === '/v1beta/interactions';
     const n = service.calls.push({ key: req.headers.authorization ?? req.headers['x-goog-api-key'], body, url: req.url });
     const answer = service.refuse ? [400, { error: { message: service.refuse } }] : google ? [200, { status: 'completed', steps: [{ type: 'model_output', content: [{ type: 'image', data: picture(128, n).toString('base64') }] }] }]
-      : [200, { data: [{ b64_json: (/sprite sheet/.test(body) ? FRAMES : /2 by 2 grid/.test(body) ? VIEWS : picture(128, n)).toString('base64') }], usage: { output_tokens: 1449, input_tokens: 20 } }];
+      : [200, { data: [{ b64_json: (/sprite sheet|particle texture/.test(body) ? FRAMES : /2 by 2 grid/.test(body) ? VIEWS : picture(128, n)).toString('base64') }], usage: { output_tokens: 1449, input_tokens: 20 } }];
     setTimeout(() => res.writeHead(answer[0], { 'Content-Type': 'application/json' }).end(JSON.stringify(answer[1])), service.wait);
   });
 });
@@ -300,7 +300,7 @@ try {
   const every = await openGroups();
   check(/^Inputs, Images, .*Flow$/.test(every), `the drawer is out, every group open: ${every}`);
   const named = await ask("[...d.querySelectorAll('#palette .group')].filter((g) => /^EDGE/.test(g.textContent)).map((g) => `${g.textContent}: ${[...g.closest('h3').nextElementSibling.children].map((k) => k.textContent).join(', ')}`).join('; ')");
-  check(named === 'EDGEfab: Make a prop, Game materials; EDGEmat: New material; EDGEfx: Effect picture, Effect, Change effect, Play in the game', `a tool's own group does not say its name again on each block: ${named}`);
+  check(named === 'EDGEfab: Make a prop, Game materials; EDGEmat: New material; EDGEfx: Effect design, Animate effect, Effect picture, Effect, Change effect, Play in the game', `a tool's own group does not say its name again on each block: ${named}`);
   await pressIn(q('#palette [aria-label="Collapse All"]'));
   check((await openGroups()) === '' && (await ask(`${q('#palette [data-kind]')}.getBoundingClientRect().height`)) === 0, 'Collapse All closes the groups in the drawer');
   await pressIn("[...d.querySelectorAll('#palette .group')].find((g) => g.innerText === 'Images')");
@@ -340,6 +340,7 @@ try {
   const spots = [[330, 120], [520, 120], [710, 120], [900, 120], [330, 340], [520, 340], [710, 340], [900, 340], [520, 520]];
   for (const [i, k] of kinds.entries()) {
     const to = { x: paper.x + spots[i][0], y: paper.y + spots[i][1] };
+    await ask(`${q(`#palette [data-kind="${k}"]`)}.scrollIntoView({ block: 'nearest' }) ?? 1`);
     await drag(await at(q(`#palette [data-kind="${k}"]`)), to);
     await drop(to);
   }
@@ -1357,6 +1358,39 @@ try {
   check(await until(async () => (await state('b6')) === 'done' && /b5[\\/]t2-files/.test(fxAsked().at(-1).play ?? '')), 'with Live on, a new effect plays by itself');
   await wait(400);
   check(fxAsked().length === 5, `and once: ${fxAsked().map((x) => Object.keys(x)[0]).join(', ')}`);
+  await key('s', 2);
+  await until(async () => !(await dirty()));
+  await key('w', 2);
+  // One design, moved in two ways side by side, chosen between in one Pick, and made an effect.
+  fs.writeFileSync(path.join(work, 'swirl.factory.json'), JSON.stringify({ format: 1, name: 'swirl', blocks: [['b1', 'text', 0, 200, { text: 'a ring of lightning' }], ['b2', 'edgefx-design', 320, 200, {}], ['b3', 'edgefx-animate', 640, 0, {}], ['b4', 'edgefx-animate', 640, 520, { motion: 'it spins once' }], ['b5', 'pick', 960, 200, {}], ['b6', 'edgefx-effect', 1280, 200, {}]].map(([id, kind, x, y, settings]) => ({ id, kind, x, y, settings })), wires: [['b1.text', 'b2.words'], ['b2.design', 'b3.design'], ['b2.design', 'b4.design'], ['b3.sheet', 'b5.in'], ['b5.out', 'b6.picture']].map(([from, to]) => ({ from: ends(from), to: ends(to) })) }));
+  await until(() => boxOf(pipeRow('swirl')));
+  await press(pipeRow('swirl'));
+  await openPage();
+  await until(async () => (await count('.block')) === 6);
+  await wait(600);
+  const second2 = await at(port('b5', 'in', 'in'));
+  await drag(await at(port('b4', 'out', 'sheet')), second2);
+  await drop(second2);
+  check(await until(async () => (await count('#wires .wire')) === 6 || (await ask("d.querySelectorAll('[data-wire]').length")) >= 6), 'a second block is wired into the same Pick');
+  const before2 = service.calls.length;
+  await pressIn(inBar('Run All'));
+  await goes('Make 2 Pictures').catch(() => undefined);
+  check(await until(async () => (await state('b4')) === 'done' && (await state('b5')) === 'pick') && /does not say how to move/.test(await ask(`${block('b3', '.why')}?.innerText ?? ''`)) && service.calls.length === before2 + 2, 'one with no motion written says so; the design and the other one are made, and the Pick waits');
+  await pressIn(block('b3', '.edit'));
+  await win.send('Input.insertText', { text: 'it closes on itself' });
+  await until(async () => (await count('.block.failed')) === 0);
+  check(await ask(`d.activeElement === ${block('b3', '.edit')}`), 'the motion is written in the block');
+  await key('s', 2);
+  await pressIn(`[...${block('b3')}.querySelectorAll('header button')].find((b) => /^(Run this block|Resume from here)/.test(b.title))`);
+  await goes('Make It');
+  check(await until(async () => (await state('b3')) === 'done') && /how it moves, from the first cell to the last: it closes on itself/.test(service.calls.at(-1).body), 'and is what is asked for');
+  check(await until(async () => (await ask(`[...${block('b5')}.querySelectorAll('.take')].map((t) => t.dataset.take + (t.querySelector('.sheet') ? '' : '?')).join()`)) === 'b3/t1,b4/t1'), 'the Pick has both, playing');
+  await mouse('mouseMoved', ...Object.values(await at(block('b5', '.take:nth-child(2)'))));
+  check(await until(() => ask(`${block('b4')}.classList.contains('source') && !${block('b3')}.classList.contains('source')`)), 'one pointed at shows which block it is from');
+  await shoot('variations.png');
+  await pressIn(block('b5', '.take:nth-child(2)'));
+  check(await until(async () => (await ask(`${block('b5', '.take.on')}?.dataset.take`)) === 'b4/t1' && (await state('b5')) === 'done'), 'the second is picked');
+  check(await until(async () => (await state('b6')) === 'done') && /b4[\\/]t1-sheet\.8x8\.png$/.test(fxAsked().at(-1).create?.picture?.file ?? ''), `and goes on to the effect: ${JSON.stringify(fxAsked().at(-1)).slice(0, 300)}`);
   await key('s', 2);
   await until(async () => !(await dirty()));
   await key('w', 2);

@@ -11,6 +11,7 @@
 [data-type="text"] { --type: #c3c9d8; }
 [data-type="image"] { --type: #19f3ff; }
 [data-type="views"] { --type: #4f9dff; }
+[data-type="design"] { --type: #a8e05f; }
 [data-type="sheet"] { --type: #2fd6b0; }
 [data-type="model"] { --type: #ffb86b; }
 [data-type="prop"] { --type: #5dffa1; }
@@ -21,6 +22,7 @@
 .vscode-light [data-type="text"] { --type: #5b6377; }
 .vscode-light [data-type="image"] { --type: #007f99; }
 .vscode-light [data-type="views"] { --type: #1e5fc0; }
+.vscode-light [data-type="design"] { --type: #4f7d0c; }
 .vscode-light [data-type="sheet"] { --type: #0b7f6b; }
 .vscode-light [data-type="model"] { --type: #a85a00; }
 .vscode-light [data-type="prop"] { --type: #0c7a40; }
@@ -123,6 +125,8 @@ textarea { resize: vertical; user-select: text; }
 .result.dim { display: grid; place-items: center; }
 .result.words { border-style: solid; white-space: pre-wrap; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 6; padding-bottom: 0; max-height: 122px; }
 .edit { resize: none; cursor: text; display: block; width: calc(100% - 20px); field-sizing: content; overflow-y: auto; padding-bottom: 8px; background: transparent; color: inherit; border-color: var(--line); }
+/* The block a picture in a Pick came from, while the picture is pointed at. */
+.block.source { --rim: var(--edge-accent); --thick: 3px; }
 .edit:hover { border-color: var(--edge-accent); }
 .block .go, .block .clear { font-size: 11px; }
 .made { margin: 4px 10px 10px; font-size: 12px; }

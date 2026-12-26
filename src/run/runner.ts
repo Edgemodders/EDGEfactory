@@ -186,6 +186,7 @@ export class Runner {
     const why = new Map<string, Trouble | undefined>();
     const trouble = (id: string, text: string): Trouble => ({ block: id, title: titleOf(findBlock(p, id)!), why: text });
 
+    const aside: Trouble[] = [];
     /** Puts a block and what it needs into the plan; answers what keeps it out. */
     const need = (id: string): Trouble | undefined => {
       if (why.has(id)) return why.get(id);
@@ -206,9 +207,15 @@ export class Runner {
           const refused = worker.refuses?.(this.settings(p, id));
           if (refused) return { ...trouble(id, refused), lasts: "settings" };
         }
-        for (const w of p.wires.filter((x) => x.to.block === id && kind.inputs.some((i) => i.id === x.to.port))) {
-          const before = need(w.from.block);
-          if (before) return before;
+        const before = [...new Set(p.wires.filter((x) => x.to.block === id && kind.inputs.some((i) => i.id === x.to.port)).map((w) => w.from.block))];
+        if (isPick(b.kind)) {
+          // It chooses among those that run; the others say what is wrong with them.
+          const noes = before.flatMap((x) => need(x) ?? []);
+          if (noes.length === before.length) return noes[0];
+          aside.push(...noes);
+        } else for (const x of before) {
+          const no = need(x);
+          if (no) return no;
         }
         next.add(id);
         return undefined;
@@ -223,6 +230,7 @@ export class Runner {
       const no = need(b.id);
       if (no) left.set(b.id, no);
     }
+    for (const x of aside) if (![...left.values()].some((y) => y.block === x.block)) left.set(x.block, x);
     if (again && !this.plan.size && !this.running.size) this.scope.clear();
     for (const id of what === "all" ? p.blocks.filter((b) => makesTakes(b.kind) || isPick(b.kind)).map((b) => b.id) : [...next, ...left.keys()]) this.scope.add(id);
     for (const [id, x] of left) this.halted.add(id).add(x.block);
@@ -245,7 +253,7 @@ export class Runner {
         this.keys.set(service, key);
       }
       // A Pick among results about to be made again asks again: what was picked before is not what this run is for.
-      if (what !== "all") for (const id of what) if (isPick(findBlock(p, id)!.kind) && states.get(id)!.fresh && next.has(states.get(id)!.picksFrom ?? "")) await this.host.newest(id);
+      if (what !== "all") for (const id of what) if (isPick(findBlock(p, id)!.kind) && states.get(id)!.fresh && states.get(id)!.picksFrom?.some((x) => next.has(x))) await this.host.newest(id);
     } finally {
       this.asking = false;
     }
@@ -341,7 +349,7 @@ export class Runner {
             if (s.fresh) {
               this.plan.delete(id);
               again = true;
-            } else if (!s.takes.length || !states.get(s.picksFrom ?? "")?.fresh) drop(); // what it chooses among failed, was stopped, or changed again
+            } else if (!s.takes.length || !s.picksFrom?.some((x) => states.get(x)?.fresh)) drop(); // all it chooses among failed, was stopped, or changed again
             continue;
           }
           if (!s.inputsFresh) {

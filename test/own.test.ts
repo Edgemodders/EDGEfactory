@@ -24,7 +24,7 @@ const CODE = 'export default async ({ settings, inputs }) => ({ names: (settings
 const LOOK = { title: "Poster", description: "", inputs: [{ id: "about", title: "About", accepts: ["text"] }, { id: "like", title: "Like", accepts: ["image"], optional: true }], outputs: [{ id: "poster", title: "Poster", type: "image" }], settings: { era: { type: "string", title: "Era", default: "2077" } }, prompt: "A poster of {{about}}, {{era}}" };
 
 test("a tool's name is not said again in its own group, and is in any other", () => {
-  assert.deepEqual(BLOCK_KINDS.filter((k) => k.group.startsWith("EDGE")).map((k) => nameIn(k.group, k.title)), ["Make a prop", "Game materials", "New material", "Effect picture", "Effect", "Change effect", "Play in the game"]);
+  assert.deepEqual(BLOCK_KINDS.filter((k) => k.group.startsWith("EDGE")).map((k) => nameIn(k.group, k.title)), ["Make a prop", "Game materials", "New material", "Effect design", "Animate effect", "Effect picture", "Effect", "Change effect", "Play in the game"]);
   assert.equal(nameIn("Mine", kind("edgemat-new-material").title), "EDGEmat: New material");
   assert.equal(nameIn("Text", "Text to image"), "Text to image");
 });

@@ -1,6 +1,7 @@
 // What the image services have in common: what each is asked and gives, the pictures sent along, the call, and
 // several pictures at a time.
 import * as fs from "node:fs";
+import { isForEffects } from "../core/sheet";
 import { Value } from "../core/state";
 import { onThread } from "./picture-thread";
 import { Picture, pictureOf } from "./pictures";
@@ -60,8 +61,8 @@ export function sizeLike({ width, height }: Size): Size {
 /** The pictures wired in, in their order; `name` says which one is no picture. */
 export async function readPictures(values: readonly Value[] = [], name = (n: number) => `Reference ${n}`): Promise<Drawing["pictures"]> {
   return Promise.all(values.map(async (v, i) => {
-    // An effect picture is clear where it is dark, which a service might take for white.
-    const bytes = v.type === "sheet" ? await onThread({ does: "on-black", file: v.file! }) : await fs.promises.readFile(v.file!);
+    // One drawn for an effect is clear where it is dark, which a service might take for white.
+    const bytes = isForEffects(v.type) ? await onThread({ does: "on-black", file: v.file! }) : await fs.promises.readFile(v.file!);
     const is = pictureOf(bytes);
     if (!is) throw new Error(`${name(i + 1)} is not a PNG or a JPEG`);
     return { bytes: new Uint8Array(bytes), type: is.type };

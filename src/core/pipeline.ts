@@ -3,7 +3,7 @@
 // cannot be told apart, or that is not a pipeline at all, does not open.
 import { BlockKind, InputPort, OutputPort, PIPELINE_PREFIX, blockKind } from "./blocks";
 import { Settings, settingOf, valueProblem } from "./settings";
-import { WireType, fits, typeName, typeNames } from "./types";
+import { WireType, fits, isPicture, typeName, typeNames } from "./types";
 
 export const FORMAT = 1;
 export const FILE_ENDING = ".factory.json";
@@ -199,9 +199,11 @@ export function outputType(p: Pipeline, end: End, seen: ReadonlySet<string> = ne
   if (!port) return "any";
   const key = `${end.block}\n${end.port}`;
   if (!port.follows || seen.has(key)) return port.type;
-  const into = p.wires.find((w) => w.to.block === end.block && w.to.port === port.follows);
-  if (!into) return port.type;
-  const from = outputType(p, into.from, new Set([...seen, key]));
+  const into = p.wires.filter((w) => w.to.block === end.block && w.to.port === port.follows);
+  if (!into.length) return port.type;
+  const types = [...new Set(into.map((w) => outputType(p, w.from, new Set([...seen, key]))))];
+  // Pictures of several kinds are pictures; else what comes out is known once it is there.
+  const from = types.length === 1 ? types[0] : types.every(isPicture) ? "image" : "any";
   const accepts = inputPort(kind, port.follows)?.accepts ?? [];
   return from !== "any" && fits(from, accepts) ? from : port.type;
 }
@@ -277,6 +279,7 @@ export function checkPipeline(p: Pipeline): Problem[] {
 
 function misfit(type: WireType, input: InputPort, kind: BlockKind): string {
   const tip = type === "text" && input.accepts.includes("sheet") ? ". Put an EDGEfx: Effect picture block between them"
+    : type === "text" && input.accepts.includes("design") ? ". Put an EDGEfx: Effect design block between them, and write the motion in the block itself"
     : type === "image" && input.accepts.includes("views") ? ". Put an Image to views block between them"
     : type === "text" && input.accepts.includes("image") ? ". Put a Text to image block between them" : "";
   return `${kind.title} takes ${typeNames(input.accepts)} at "${input.title}", not ${typeName(type)}${tip}`;

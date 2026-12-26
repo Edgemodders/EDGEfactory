@@ -19,7 +19,7 @@ if (!is) throw new Error("The picture is not a PNG or a JPEG");
 const read = (): Pixels => (is.type === "png" ? PNG.sync.read(Buffer.from(bytes)) : jpeg.decode(bytes, { useTArray: true }));
 
 function made(): Pixels | undefined {
-  if (work.does === "sheet") return readySheet(read());
+  if (work.does === "sheet") return readySheet(read(), work.side);
   if (work.does === "on-black") return onBlack(read());
   const [w, h] = [is!.width * work.factor, is!.height * work.factor];
   if (Math.max(w, h) > LONGEST) throw new Error(`It would be ${w} x ${h}; the longest side can be ${LONGEST}`);

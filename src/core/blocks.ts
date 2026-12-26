@@ -50,6 +50,8 @@ export interface BlockKind {
   works?: boolean;
   /** The setting shown inside the block, for a kind whose result is what the creator typed or chose. */
   shows?: string;
+  /** The setting typed in the block itself, above its result, for a kind that runs. */
+  writes?: string;
   /** What it shows can be typed in the block itself, on the canvas, or its file or folder chosen with a click there. */
   inline?: boolean;
   /** Made by the person or their assistant (own.ts), not EDGEfactory's. */
@@ -230,6 +232,20 @@ export const BLOCK_KINDS: BlockKind[] = [
     }),
   },
   {
+    kind: "edgefx-design", title: "EDGEfx: Effect design", group: "EDGEfx", runner: "remote", works: true,
+    description: "Draws what an effect looks like from words, standing still. White and grey: the effect gives it its colour.",
+    inputs: [{ id: "words", title: "Words", accepts: ["text"] }],
+    outputs: [{ id: "design", title: "Effect design", type: "design" }],
+    settings: settings(CHANGE_SETTINGS),
+  },
+  {
+    kind: "edgefx-animate", title: "EDGEfx: Animate effect", group: "EDGEfx", runner: "remote", works: true, writes: "motion",
+    description: "Has a design move as you write in it, as 64 frames of one motion, and plays it here. Several side by side give a choice.",
+    inputs: [{ id: "design", title: "Effect design or image", accepts: ["design", "image"] }],
+    outputs: [{ id: "sheet", title: "Effect picture", type: "sheet" }],
+    settings: settings({ motion: { type: "string", title: "How it moves", format: "multiline", default: "" }, ...CHANGE_SETTINGS }),
+  },
+  {
     kind: "edgefx-effect-picture", title: "EDGEfx: Effect picture", group: "EDGEfx", runner: "remote", works: true,
     description: "Draws an effect from words as 64 frames of one motion, and plays it here. White and grey: the effect gives it its colour.",
     inputs: [
@@ -242,7 +258,7 @@ export const BLOCK_KINDS: BlockKind[] = [
   {
     kind: "edgefx-effect", title: "EDGEfx: Effect", group: "EDGEfx", runner: "extension", works: true,
     description: "Makes an effect for the game with EDGEfx, from an effect picture or a picture of your own. With neither, a puff of the game's smoke.",
-    inputs: [{ id: "picture", title: "Effect picture or image", accepts: ["sheet", "image"], optional: true }],
+    inputs: [{ id: "picture", title: "Effect picture or image", accepts: ["sheet", "design", "image"], optional: true }],
     outputs: [{ id: "effect", title: "Effect", type: "effect" }],
     settings: settings({
       name: { type: "string", title: "Name", default: "" },
@@ -309,8 +325,8 @@ export const BLOCK_KINDS: BlockKind[] = [
   },
   {
     kind: "pick", title: "Pick", group: "Flow", runner: "local", works: true,
-    description: "Stops here until you pick which result goes on.",
-    inputs: [{ id: "in", title: "In", accepts: ["any"] }],
+    description: "Stops here until you pick which result goes on, among those of one block or of several.",
+    inputs: [{ id: "in", title: "In", accepts: ["any"], list: true }],
     outputs: [{ id: "out", title: "Picked", type: "any", follows: "in" }],
     settings: settings(),
   },

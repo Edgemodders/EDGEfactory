@@ -61,8 +61,8 @@ export interface BlockState {
   takes: readonly Take[];
   /** The take that goes on; for a Pick, the picked take of the block before it. */
   take?: Take;
-  /** For a Pick: the block whose takes it chooses among. */
-  picksFrom?: string;
+  /** For a Pick: the blocks whose takes it chooses among. */
+  picksFrom?: string[];
   /** Why it cannot give anything or run, in words. */
   missing?: string;
   /** The block that is so because of: itself, or one before it. */
@@ -133,7 +133,8 @@ export function evaluate(p: Pipeline, world: World): Map<string, BlockState> {
       if (missing) break;
       if (!from.length && !port.optional) missing = `"${port.title}" needs a wire`;
       const bare = from.find((x) => x.s.missing);
-      if (!missing && bare) {
+      // A Pick chooses among those that can give something.
+      if (!missing && bare && !(isPick(b.kind) && from.some((x) => !x.s.missing))) {
         const before = bare.w.from.block;
         cause = bare.s.cause;
         missing = cause === before ? `${titleOf(findBlock(p, before)!)}: ${bare.s.missing}` : bare.s.missing;
@@ -142,19 +143,28 @@ export function evaluate(p: Pipeline, world: World): Map<string, BlockState> {
     const inputsFresh = !missing && sources.every(({ from }) => from.every(({ s }) => s.fresh));
 
     if (isPick(b.kind)) {
-      const w = sources[0].from[0];
+      const from = sources[0].from;
+      const w = from[0];
       if (!w || missing) return nothing(missing ?? "", { cause });
-      const before = w.w.from.block;
-      const through = (outputs: Record<string, Value>, more: Partial<BlockState>): BlockState => ({
-        key: w.s.key, outputs, identity: w.s.identity, fresh: false, inputsFresh: w.s.inputsFresh, takes: [], ...more,
-      });
-      const value = (from: Record<string, Value>): Record<string, Value> => (from[w.w.from.port] ? { out: from[w.w.from.port] } : {});
+      const value = (outputs: Record<string, Value>, port: string): Record<string, Value> => (outputs[port] ? { out: outputs[port] } : {});
+      const makes = (x: typeof w) => makesTakes(findBlock(p, x.w.from.block)!.kind);
       // Nothing to choose among: what comes in goes on.
-      if (!makesTakes(findBlock(p, before)!.kind)) return through(value(w.s.outputs), { fresh: w.s.fresh });
-      const take = w.s.takes.find((t) => `${before}/${t.id}` === b.take);
-      return through(take ? value(take.outputs) : {}, {
-        takes: w.s.takes, take, picksFrom: before, identity: take ? `${before}/${take.id}` : "none", fresh: !!take && w.s.inputsFresh && b.takeKey === w.s.key,
+      if (from.length === 1 && !makes(w)) return { key: w.s.key, outputs: value(w.s.outputs, w.w.from.port), identity: w.s.identity, fresh: w.s.fresh, inputsFresh: w.s.inputsFresh, takes: [] };
+      const groups = from.filter((x, i) => from.findIndex((y) => y.w.from.block === x.w.from.block) === i).map((x) => {
+        const block = x.w.from.block;
+        // What a block was given, such as a file, stands beside the results as one of them.
+        const given = (): Take[] => (x.s.outputs[x.w.from.port] ? [{ id: "t0", block, kind: findBlock(p, block)!.kind, key: x.s.key, outputs: x.s.outputs, date: "", seconds: 0, settings: {}, inputs: {} }] : []);
+        return { ...x, block, takes: makes(x) ? x.s.takes : given() };
       });
+      const at = groups.find((g) => g.takes.some((t) => `${g.block}/${t.id}` === b.take));
+      const take = at?.takes.find((t) => `${at.block}/${t.id}` === b.take);
+      // Whatever it chooses among changes it: a new one of three is to be looked at too.
+      const key = groups.length === 1 ? w.s.key : world.hash(JSON.stringify(groups.map((g) => `${g.block}.${g.w.from.port} ${makes(g) ? g.s.key : g.s.identity}`).sort()));
+      const inputsFresh = at ? at.s.inputsFresh : groups.some((g) => g.s.inputsFresh);
+      return {
+        key, takes: groups.flatMap((g) => g.takes), take, picksFrom: groups.map((g) => g.block), inputsFresh,
+        outputs: take ? value(take.outputs, at!.w.from.port) : {}, identity: take ? b.take! : "none", fresh: !!take && inputsFresh && b.takeKey === key,
+      };
     }
 
     const settings = settingKeys(kind.settings, b.settings).filter((k) => !kind.settings.properties[k].runOnly).map((k) => [k, settingValue(kind.settings, b.settings, k)]);

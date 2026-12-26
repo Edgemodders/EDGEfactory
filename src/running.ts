@@ -18,7 +18,7 @@ import { SERVICES, serviceKey } from "./keys";
 import { BlockView, TakeView } from "./messages";
 import { effectWorkers } from "./run/effects";
 import { upscale } from "./run/local";
-import { editImage, effectPicture, imageToViews, textToImage } from "./run/images";
+import { animateEffect, editImage, effectDesign, effectPicture, imageToViews, textToImage } from "./run/images";
 import { ownWorker } from "./run/own";
 import { pictureOf } from "./run/pictures";
 import { Estimate, Runner, Seen, Trouble, Worker } from "./run/runner";
@@ -27,7 +27,7 @@ import { Store, resultsFolder } from "./run/store";
 /** A stand-in for the image services, for the tests: on this PC only, and no real key goes to it. */
 const STAND_IN = /^http:\/\/127\.0\.0\.1:\d+$/.exec(process.env.EDGEFACTORY_IMAGES ?? "")?.[0];
 const PICTURES = textToImage(STAND_IN);
-const WORKERS: Record<string, Worker> = { upscale, "text-to-image": PICTURES, "edit-image": editImage(STAND_IN), "image-to-views": imageToViews(STAND_IN), "edgefx-effect-picture": effectPicture(STAND_IN), ...effectWorkers(edgefx) };
+const WORKERS: Record<string, Worker> = { upscale, "text-to-image": PICTURES, "edit-image": editImage(STAND_IN), "image-to-views": imageToViews(STAND_IN), "edgefx-design": effectDesign(STAND_IN), "edgefx-animate": animateEffect(STAND_IN), "edgefx-effect-picture": effectPicture(STAND_IN), ...effectWorkers(edgefx) };
 const PLAY = "edgefx-play";
 /** What plays in the game: the block, in its run, that had it played last. EDGEfx plays one at a time. */
 let playing: { run: Run; block: string } | undefined;
@@ -316,11 +316,11 @@ export class Run {
     const flat = this.flat();
     const id = inside ?? flat.at([...place.path, shown]) ?? "";
     const s = this.runner.see().get(id);
-    const take = s?.takes.find((t) => t.id === takeId);
+    const take = s && takeOf(s, takeId);
     const block = findBlock(flat.pipeline, id);
     const spot = flat.spots.get(id);
     if (!s || !take || !block) return;
-    if (isPick(block.kind)) return this.pick(spot, `${s.picksFrom}/${takeId}`, s.key);
+    if (isPick(block.kind)) return this.pick(spot, `${take.block}/${take.id}`, s.key);
     // The newest goes on by itself, unless it was made with other settings: then the choice is the person's.
     const plain = take === s.takes[s.takes.length - 1] && take.key === s.key;
     await (plain ? this.pick(spot) : this.pick(spot, takeId, s.key));
@@ -335,7 +335,7 @@ export class Run {
       return seen.get(end.block)?.outputs[end.port]?.file;
     }
     const s = seen.get(which.inside ?? flat.at([...at.path, id]) ?? "");
-    const take = which.take ? s?.takes.find((t) => t.id === which.take) : s?.take;
+    const take = which.take ? s && takeOf(s, which.take) : s?.take;
     return shownOf(take?.outputs ?? s?.outputs)?.file;
   }
 
@@ -347,7 +347,11 @@ export class Run {
     const blocks = Object.fromEntries(shown.blocks.flatMap((b) => {
       const path = [...at.path, b.id];
       const s = seen.get(flat.at(path) ?? "");
-      if (s) return [[b.id, this.view(s, address, this.plays([flat.at(path)!]))]];
+      if (s) {
+        const shown = this.view(s, address, this.plays([flat.at(path)!]));
+        if ((s.picksFrom?.length ?? 0) > 1) shown.takes = shown.takes.map((t) => ({ ...t, from: flat.spots.get(t.id.split("/")[0])?.path[at.path.length] }));
+        return [[b.id, shown]];
+      }
       const inner = flat.under(path);
       // Neither: one not saved yet, on a canvas of a pipeline inside.
       return inner.length || b.pipeline ? [[b.id, this.pipeView(b, { path, names: [...at.names, titleOf(b)] }, inner, flat, seen, address)]] : [];
@@ -363,7 +367,7 @@ export class Run {
     const has = (status: Seen["status"]) => working.find((x) => x.s.status === status);
     const failed = all.find((x) => x.s.status === "failed");
     // A Pick waits for the person once what it chooses among is up to date.
-    const picking = (x: { s: Seen }) => x.s.status === "pick" && seen.get(x.s.picksFrom!)?.status === "done";
+    const picking = (x: { s: Seen }) => x.s.status === "pick" && !!x.s.picksFrom?.some((f) => seen.get(f)?.status === "done");
     const waits = working.find(picking);
     const status = has("running") ? "running" : failed ? "failed" : waits ? "pick" : has("waiting") ? "waiting"
       : (working.length ? working.every((x) => x.s.status === "done") : all.every((x) => !x.s.missing)) ? "done"
@@ -403,13 +407,14 @@ export class Run {
       const image = shownOf(t.outputs);
       const first = Object.values(t.outputs)[0];
       const text = image ? undefined : first?.text ?? [...(first?.file ? [path.basename(first.file)] : []), ...(t.note ? [t.note] : [])].join("\n");
-      return { id: t.id, ...(image ? { url: address(image.file), type: image.type, ...(image.look ? { look: image.look } : {}) } : {}), ...(text ? { text: text.slice(0, 2000) } : {}), about: aboutTake(t) };
+      const url = image && (this.store.holds(image.file) ? address(image.file) : this.preview(image.file));
+      return { id: takeName(s, t), ...(image && url ? { url, type: image.type, ...(image.look ? { look: image.look } : {}) } : {}), ...(text ? { text: text.slice(0, 2000) } : {}), about: aboutTake(t) };
     });
     const own = s.takes.length || s.picksFrom ? undefined : shownOf(s.outputs);
     const url = own && this.preview(own.file);
     return {
       status: s.status, takes,
-      ...(s.take ? { take: s.take.id } : {}),
+      ...(s.take ? { take: takeName(s, s.take) } : {}),
       ...(s.failure ? { failure: s.failure } : {}),
       ...(s.halted ? { halted: true } : {}),
       ...(s.missing ? { missing: s.missing } : {}),
@@ -449,12 +454,16 @@ function shownOf(outputs: Record<string, Value> | undefined): { file: string; ty
   return undefined;
 }
 
+/** A take as the page names it: a Pick among several blocks has their ids too. */
+const takeName = (s: Seen, t: Take): string => ((s.picksFrom?.length ?? 0) > 1 ? `${t.block}/${t.id}` : t.id);
+const takeOf = (s: Seen, name: string): Take | undefined => s.takes.find((t) => takeName(s, t) === name);
+
 const dollars = (usd: number, upTo?: boolean): string => (usd < 0.01 ? "less than $0.01" : `${upTo ? "up to" : "about"} $${usd.toFixed(2)}`);
 
 function aboutTake(t: Take): string[] {
   const words = Object.values(t.inputs).flat().filter((x) => !/^[\w-]+\/t\d+$/.test(x));
   return [
-    `Made ${new Date(t.date).toLocaleString()}, in ${t.seconds} s`,
+    ...(t.date ? [`Made ${new Date(t.date).toLocaleString()}, in ${t.seconds} s`] : [blockKind(t.kind)?.title ?? t.kind]),
     ...(t.model ? [`By ${SERVICES[t.service ?? ""]?.name ?? t.service ?? ""} ${t.model}${t.usd !== undefined ? `, ${dollars(t.usd)}` : ""}`] : []),
     ...(words.length ? [`From: ${words.join("; ")}`] : []),
     ...(t.note ? [t.note] : []),

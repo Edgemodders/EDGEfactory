@@ -4,8 +4,8 @@ import { Worker as Thread } from "node:worker_threads";
 
 export type PictureWork =
   | { does: "enlarge"; file: string; factor: number }
-  /** The picture an image service drew, made ready as an effect picture: nothing when it is all but black. */
-  | { does: "sheet"; bytes: Uint8Array }
+  /** The picture an image service drew, made ready for an effect, with so many frames along each side: nothing when it is all but black. */
+  | { does: "sheet"; bytes: Uint8Array; side: number }
   | { does: "on-black"; file: string };
 
 /** The PNG that comes of it; `signal` ends it. */

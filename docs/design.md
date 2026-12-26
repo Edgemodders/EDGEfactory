@@ -51,6 +51,7 @@ Each port has a type. The type decides which wires fit and what a block may show
 | `text` | Words: a prompt, a description, a note | The text |
 | `image` | One picture (PNG or JPG file) | The picture |
 | `views` | A picture holding several views of one thing, with which views and their layout | The picture, views labelled |
+| `design` | What an effect looks like, standing still: one picture in white and grey on clear | The picture, on black |
 | `sheet` | An effect picture: 64 frames of one motion, 8 by 8 | The frames, playing |
 | `model` | A 3D model file (GLB) with its parts and textures | A turnable preview of the model |
 | `prop` | An EDGEfab prop: its id on EDGEfab's Desk and its files | The prop's picture, its parts |
@@ -92,13 +93,15 @@ Where a tool has both, a block uses its core package (works the same in VS Code 
 | EDGEfab | EDGEfab: Make a prop | `model` | `prop` | EDGE code: `fab_make` (real size, standing on its base, LODs, tangents) |
 | EDGEfab | EDGEfab: Game materials | `prop` | `prop`, `material` (list) | EDGE code: `fab_material` (the game's materials on the prop's parts, through EDGEmat's `mat_match`) |
 | EDGEmat | EDGEmat: New material | `text` or `image` | `material` | EDGE code: `mat_generate` (from words, through an image service) or `mat_from_image` (no service) |
+| EDGEfx | EDGEfx: Effect design | `text` | `design` | Remote: an image model asked for one still, in EDGEfx's words |
+| EDGEfx | EDGEfx: Animate effect | `design` or `image`; how it moves is written in the block | `sheet` | Remote: an image model asked for 64 frames of that design, moving so |
 | EDGEfx | EDGEfx: Effect picture | `text`, `image` (optional) | `sheet` | Remote: an image model asked for 64 frames, in EDGEfx's words |
 | EDGEfx | EDGEfx: Effect | `sheet` or `image` (optional) | `effect` | Extension: EDGEfx's `create` |
 | EDGEfx | EDGEfx: Change effect | `effect` | `effect` | Extension: EDGEfx's `change` |
 | EDGEfx | EDGEfx: Play in the game | `effect` | | Extension: EDGEfx's `play` |
 | Game | Add to project | `prop`, `project` | `gameobject` | EDGE code: `fab_add` |
 | Game | Shadow Box | `gameobject` | | Extension or local: EDGEfab's one-file client `shadowBox.ts`, the box in the running game through REDnode |
-| Flow | Pick | anything | the same | Local: stops the run until the creator picks a take. Several going on in parallel is not built yet |
+| Flow | Pick | anything | the same | Local: stops the run until the creator picks a take, of one block or of several wired in. Several going on in parallel is not built yet |
 | Flow | Note | | | A comment on the paper |
 
 ### Blocks from the other EDGE tools
@@ -158,6 +161,21 @@ A pipeline is a file, `<name>.factory.json`, beside a results folder `<name>.fac
 
 Keys are never in the file. A pipeline shared with someone else runs with their keys.
 
+## Blocks from the other tools
+
+Agreed with the owner on 2026-12-26. Until then the design said that F6 would make blocks from the tools' MCP schemas; MCP servers stay for assistants (EDGEfab's docs/tools-together.md).
+
+**Now:** a tool gives functions, and EDGEfactory's session builds the blocks on them. EDGEfx is the first: its blocks' needs were a `request` issue, and its session built an extension API for them. EDGEfab and EDGEmat are next, through their code packages.
+
+**Later:** each tool describes its own blocks, so a new one comes with the tool's own release.
+
+| Who | Has |
+|---|---|
+| EDGEfactory | The form of a description, the kinds of wires, the canvas, running, the cost question, results, Pick, and how a result is shown |
+| Each tool | The list of its blocks (name, inputs, outputs, settings, icon, page), and one function that runs a block and gives its result |
+
+**In this order,** so that the form comes from three tools and not from one: Image to 3D, then EDGEfab's and EDGEmat's blocks, the way it is done now; then the form is written; EDGEfx's blocks move to it as its trial; then the other tools are asked for theirs.
+
 ## Phases
 
 Each phase ends with the owner's hand test.
@@ -169,7 +187,7 @@ Each phase ends with the owner's hand test.
 | F3 Images to a model | Edit image, Upscale, Image to views, Image to 3D (Tripo), licences on each take | The example's steps 1 to 4: a model from a described part |
 | F4 Into the game | EDGEfab Make a prop and Game materials, EDGEmat New material, Add to project, Shadow Box | The whole example: the object in the Shadow Box |
 | F5 Agents | The MCP server and Connect an Assistant | An assistant builds the example's pipeline from a description |
-| F6 Tool blocks | Block kinds generated from the other tools' MCP schemas, and the requests to EDGEfab and EDGEmat | A block of another tool's that EDGEfactory did not write by hand |
+| F6 Tool blocks | Each tool describes its own blocks and EDGEfactory runs them: "Blocks from the other tools", below | A block of another tool's that EDGEfactory did not write by hand |
 
 ## Still open
 
@@ -180,7 +198,7 @@ Each phase ends with the owner's hand test.
 | Which 3D providers after Tripo | Decided in F3, by quality and terms |
 | A remote block's progress: how often to ask the service | Each provider's own advice, else every few seconds |
 | Where EDGEmat: New material's `material` goes: no block takes one yet (found in F1) | An optional list input on EDGEfab: Game materials, settled in F4 |
-| How far the generated blocks of F6 go (every MCP tool, or a chosen set) | A chosen set per tool, named in its block descriptions |
+| What a tool's description of its blocks holds, for F6 | Written once EDGEfab's and EDGEmat's blocks are built by hand and what they need is known |
 
 ## Draft 0's questions, answered
 

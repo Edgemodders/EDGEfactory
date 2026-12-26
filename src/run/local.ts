@@ -1,5 +1,5 @@
 // The blocks that work on this PC and cost nothing.
-import { SHEET_ENDING } from "../core/sheet";
+import { gridEnding, isForEffects } from "../core/sheet";
 import { onThread } from "./picture-thread";
 import { Worker } from "./runner";
 
@@ -9,6 +9,6 @@ export const upscale: Worker = {
   async run({ settings, inputs, signal, keep }) {
     const image = inputs.image[0];
     const bytes = await onThread({ does: "enlarge", file: image.file!, factor: Number(settings.factor) }, signal);
-    await keep({ outputs: { image: { type: image.type, bytes, ending: image.type === "sheet" ? SHEET_ENDING : "png" } } });
+    await keep({ outputs: { image: { type: image.type, bytes, ending: isForEffects(image.type) ? gridEnding(image.type) : "png" } } });
   },
 };

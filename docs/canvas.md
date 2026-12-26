@@ -87,6 +87,24 @@ A views picture wired into **Edit image** is changed on all four sides alike, an
 
 OpenAI lists no price for a picture of 2048 by 2048. The figure is what EDGEfab's own pictures of that size took at high quality; for the other qualities it is worked out from that.
 
+## An effect, step by step
+
+What an effect looks like and how it moves are two blocks, so you can try several motions of one design side by side:
+
+**Text** → **Effect design** → two or three of **Animate effect** → **Pick** → **Effect** → **Play in the game**
+
+| Block | What it does | One costs about, with OpenAI |
+|---|---|---|
+| **EDGEfx: Effect design** | Draws what the effect looks like from words, standing still, in white and grey. Say one thing, such as `a ring of lightning`. Set **Pictures per run** for several to choose from | $0.05 |
+| **EDGEfx: Animate effect** | Write in the block how the design moves, such as `it spins once and closes on itself`. The result plays in the block. A picture of your own works as a design too | $0.11 |
+| **Pick** | Wire all of them into it. It shows every result playing; point at one to see which block it came from, and click the one that goes on | |
+
+To change one motion, write in its block and press its ▶; the others stay. The Pick then asks again, since there is a new one to look at. If one of them has an error, the rest can still be picked.
+
+**Edit image** between the design and the motions changes the design. A design can also go straight into **Effect**, as one still picture.
+
+**In one step instead:** **Effect picture**, below, goes from words to a moving picture. It decides itself how the thing moves: small at first, growing, then fading out.
+
 ## Effect picture
 
 **EDGEfx: Effect picture** draws an effect for the game from words: 64 frames of one motion in one picture, 8 by 8. The block plays them, about two seconds from start to end, as EDGEfx does by default.
