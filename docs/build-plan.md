@@ -284,7 +284,7 @@ On EDGEfx's API (EDGEfx #1, built on 2026-12-26 at 09f87c4; its docs/api.md).
 | What the block shows | The picture it was made from, copied beside the effect, with its grid, time and colour (`Look` in `src/core/effects.ts`). Change effect carries it on. The colour is laid over it by multiplying, since the picture is white and grey |
 | Play in the game | It gives nothing on, so nothing is kept on the disk: it is done until the pipeline is closed or its effect is stopped. `playing` in `src/running.ts` is the block with **Stop the Effect** on it |
 | Live | `Run.live` in `src/running.ts`: when what comes in is up to date and is another than before. What is there on opening is not new. Live is a `runOnly` setting, so turning it on plays nothing |
-| A name with no letter or digit | Refused here: EDGEfx's search for a free name would not end |
+| A name with no letter or digit | Refused here, before EDGEfx is asked: the effect's file is named by them. EDGEfx refuses it too since f767980 |
 | An error about a block's own settings | It stays until they change. Before, it went when the block before it had a new result |
 
 ## Run from Here, as built (EDGEfactory 0.19.0)

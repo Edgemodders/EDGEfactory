@@ -121,7 +121,7 @@ test("what EDGEfx cannot do is said on the block, and leaves no folder behind", 
   await t.runner.start("all");
   await until(() => !t.runner.busy);
   assert.match(t.seen("b2").failure!, /pictures of its own/);
-  assert.match(t.seen("b3").failure!, /a letter from A to Z or a digit/, "EDGEfx looks for a free name for ever, for one with none");
+  assert.match(t.seen("b3").failure!, /a letter from A to Z or a digit/, "EDGEfx names the effect's file by them");
   assert.match(t.seen("b5").failure!, /Nothing is set to change/);
   assert.equal(t.seen("b4").status, "done", "it has been made since, and the one after it still says what is wrong with its settings");
   assert.deepEqual(t.asked.at(-1).create, { name: "", start: "fire", colour: "blue", into: path.join(t.store.folder!, "b4", "t1-files") }, "a copy of the game's takes no size or time");
