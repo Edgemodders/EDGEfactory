@@ -934,9 +934,9 @@ function drawPipePage(kind: string): void {
   const close = button("×", "Close the page (Esc)", () => showPage(undefined), "icon");
   const ports = (title: string, list: readonly { title: string }[]) =>
     [el("h3", "", title), list.length ? el("ul", "", ...list.map((p) => el("li", "", p.title))) : el("p", "dim", "None: every one is wired inside.")];
-  const open = button("Open the Pipeline", "Open it in its own tab", () => vscode.postMessage({ type: "openPipeline", kind }));
-  pageView.replaceChildren(el("header", "", el("h2", "", k.title), close), el("p", "about", k.description),
-    el("article", "", el("p", "", quickWrong[kind] ?? "Drag it onto the paper: it is one block there, with the loose ends of its blocks as ports."), ...ports("Inputs", k.inputs), ...ports("Outputs", k.outputs)), el("footer", "", open));
+  const open = button("Open", "Open this pipeline in its own tab", () => vscode.postMessage({ type: "openPipeline", kind }));
+  pageView.replaceChildren(el("header", "", el("h2", "", k.title), open, close), el("p", "about", k.description),
+    el("article", "", el("p", "", quickWrong[kind] ?? "Drag it onto the paper: it is one block there, with the loose ends of its blocks as ports."), ...ports("Inputs", k.inputs), ...ports("Outputs", k.outputs)));
 }
 
 function drawPage(m: Extract<ToPage, { type: "page" }>): void {

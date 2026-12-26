@@ -192,8 +192,8 @@ textarea { resize: vertical; user-select: text; }
 #page.open { transform: none; visibility: visible; }
 #page.alone { left: 52px; max-width: calc(100% - 72px); }
 @media (prefers-reduced-motion: reduce) { #page { transition: none; } }
-#page header { display: flex; justify-content: space-between; align-items: center; padding: 10px 0 4px; }
-#page h2 { margin: 0; font-size: 15px; font-weight: 600; }
+#page header { display: flex; gap: 8px; align-items: center; padding: 10px 0 4px; }
+#page h2 { flex: 1; min-width: 0; overflow-wrap: anywhere; margin: 0; font-size: 15px; font-weight: 600; }
 #page header .icon { font-size: 18px; }
 #page .about { margin: 0 0 8px; color: var(--dim); }
 #page article { flex: 1; line-height: 1.55; overflow-wrap: anywhere; border-top: 1px solid var(--line); }

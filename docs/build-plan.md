@@ -246,7 +246,7 @@ Asked for by the owner on 2026-12-26: a place under the drawers' buttons for blo
 | Kept | The kinds, in order, in VS Code's global state (`edgefactory.quick`), so on every canvas and in every folder. The editor sends every open canvas the change |
 | A pipeline from another folder | Known when a canvas opens (`Pipes.know`). One that is gone, or that would hold itself, is dim with the reason |
 | The drag | `dragKind` in `src/webview/canvas.ts`, the same for the drawers and the tools |
-| A click | Shows the block's page, as in a drawer; a double-click opens a pipeline in its tab; only a drag adds (0.16.1, the owner's word the same day: in 0.16.0 a click added the block in the middle) |
+| A click | Shows the block's page, as in a drawer; a double-click opens a pipeline in its tab; only a drag adds (0.16.1, the owner's word the same day: in 0.16.0 a click added the block in the middle). A double-click shows the page for a moment first: to know it from a click, every click would have to wait for the second one. So the page has **Open** at its top (0.16.2, the owner's choice) |
 
 ## F3 Images to a model: the plan (agreed with the owner 2026-12-25)
 

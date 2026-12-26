@@ -1104,7 +1104,13 @@ try {
   check(await until(async () => (await page$()) === 'inner 52'), `with no drawer out, beside the toolbar: ${await page$()}`);
   await wait(250);
   await shoot('quick-page.png');
+  await pressIn("[...d.querySelectorAll('#page header button')].find((b) => b.innerText === 'Open')");
+  check(await until(() => win.run("/^inner/.test(document.querySelector('.tab.active')?.innerText ?? '')")), 'Open, at the top of the page of a pipeline, opens it in its tab');
+  await tab('google');
+  await until(() => win.run("/^google/.test(document.querySelector('.tab.active')?.innerText ?? '')"));
+  await openPage();
   await key('Escape');
+  await until(async () => (await page$()) === '');
   await double(...Object.values(await at(tool('Note'))));
   await key('Escape');
   check((await count('.block')) === 2, 'clicks and double clicks add nothing');

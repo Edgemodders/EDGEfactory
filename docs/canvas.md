@@ -33,7 +33,7 @@ The toolbar at the left edge has the two drawers' buttons, and under the line yo
 |---|---|
 | Add its block | Drag it onto the paper |
 | Read its page | Click it; a second click takes the page away |
-| Open a pipeline in a tab | Double-click it |
+| Open a pipeline in a tab | Click it, then **Open** at the top of its page. A double-click opens it too |
 | Change the order | Drag it up or down: a yellow line shows where it goes |
 | Take it off | Right-click it, **Remove from Quick Access**. The block or pipeline itself stays |
 
