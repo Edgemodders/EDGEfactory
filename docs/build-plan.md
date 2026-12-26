@@ -226,6 +226,16 @@ Asked for by the owner on 2026-12-25: a third choice in Make Pipeline, a pipelin
 | Blocks that cannot be one | `heldBetween`: a block outside the selection between two in it. For a pipeline of its own in their place too, before its file is made |
 | Not in it | Turning an embedded pipeline into one of its own, or back into its blocks. For the first: open it, select all, and **Make Pipeline...** onto the Desk |
 
+## Filter, as built (EDGEfactory 0.15.0)
+
+| Part | How |
+|---|---|
+| The rule | The owner's for every EDGE tool (EDGEweb's `CLAUDE.md`, "Search and Filter"). No view has a Search: nothing in them is beyond a name, a group or a folder |
+| Where | `src/core/filter.ts`: what a filter keeps, the line above the rows, and the rows folded by hand (`Folds`). `src/viewFilter.ts` puts it on a side bar view. The drawers use the same `Filter` |
+| Kept | For each window's folder (`workspaceState`), so across a restart. Rows folded by hand are not kept across one |
+| The drawer | It no longer lists blocks of hidden groups, since a filter adds no rows, and no longer looks in descriptions. The search on the paper does both |
+| Expand All and Collapse All | One way for both now, `foldAll`: the groups come again as new rows |
+
 ## F3 Images to a model: the plan (agreed with the owner 2026-12-25)
 
 **Goal:** from a picture to a textured 3D model, on the canvas, the model seen turning in its block. Asked for by the owner with the EDGEfx blocks below.

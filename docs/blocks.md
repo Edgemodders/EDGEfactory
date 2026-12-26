@@ -8,7 +8,11 @@ The **Blocks** view in the side bar, and the drawer on the canvas, show the same
 
 ## The drawer on the canvas
 
-**Blocks**, on the toolbar at the canvas's left edge, slides the drawer out and in. Drag a block from it onto the paper, or double-click it. A click on a block slides its page out beside the drawer, over the paper, with **Edit the Page...**; a second click or Esc takes it away. Click a group to close or open it; the two buttons at the top, **Expand All** and **Collapse All**, do them all. **Find a block** looks in the closed groups and the hidden ones too. The drawer stays as you left it, in every canvas.
+**Blocks**, on the toolbar at the canvas's left edge, slides the drawer out and in. Drag a block from it onto the paper, or double-click it. A click on a block slides its page out beside the drawer, over the paper, with **Edit the Page...**; a second click or Esc takes it away. Click a group to close or open it; the two buttons at the top, **Expand All** and **Collapse All**, do them all. The box at the top is a filter: it keeps the blocks with every word you type in their name or group, in closed groups too. A block in a hidden group is found by a double-click on the paper. The drawer stays as you left it, in every canvas.
+
+## Filter in the Blocks view
+
+**Filter...**, the funnel on the view, keeps the blocks with every word you type in their name or group. While it is on, the funnel is filled, and a line above the rows says what you typed and how many blocks it keeps. It stays, also after a restart, until **Clear the Filter**, the button beside it. A group you close meanwhile stays closed.
 
 ## Groups
 

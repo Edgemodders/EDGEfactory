@@ -15,7 +15,7 @@ test("the side bar's view and command are the ones the extension registers", () 
   const pkg = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
   const src = fs.readFileSync(path.join(root, "src", "extension.ts"), "utf8");
   for (const view of pkg.contributes.views.edgefactory) assert.ok(src.includes(`"${view.id}"`), view.id);
-  for (const cmd of pkg.contributes.commands) assert.ok(src.includes(`"${cmd.command}"`) || /^edgefactory\.docs\.(pipelines|blocks|properties)$/.test(cmd.command), cmd.command);
+  for (const cmd of pkg.contributes.commands) assert.ok(src.includes(`"${cmd.command}"`) || /^edgefactory\.(docs\.(pipelines|blocks|properties)|(pipelines|blocks)\.(filter|filterOn|clearFilter))$/.test(cmd.command), cmd.command);
 });
 
 test("the pages' buttons are EDGEfx's file as it is", () => {

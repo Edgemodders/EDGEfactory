@@ -2,7 +2,7 @@
   "name": "edgefactory",
   "displayName": "EDGEfactory",
   "description": "An AI automation and pipeline builder for Cyberpunk 2077: turn a concept into a game-ready asset, step by step. In early development.",
-  "version": "0.14.1",
+  "version": "0.15.0",
   "publisher": "edgemodders",
   "preview": true,
   "pricing": "Free",
@@ -68,12 +68,12 @@
     "viewsWelcome": [
       {
         "view": "edgefactory.pipelines",
-        "when": "workspaceFolderCount != 0",
+        "when": "workspaceFolderCount != 0 && !edgefactory.filtering.pipelines",
         "contents": "No pipelines in this folder yet. A pipeline is a canvas of blocks, from a concept to a game asset.\n[New Pipeline...](command:edgefactory.newPipeline)"
       },
       {
         "view": "edgefactory.pipelines",
-        "when": "workspaceFolderCount == 0",
+        "when": "workspaceFolderCount == 0 && !edgefactory.filtering.pipelines",
         "contents": "No pipelines yet. Make one anywhere, or open a folder to list the ones in it.\n[New Pipeline...](command:edgefactory.newPipeline)\n[Open Folder](command:vscode.openFolder)"
       }
     ],
@@ -109,6 +109,42 @@
         "command": "edgefactory.removePipelineGroup",
         "title": "Remove Group",
         "category": "EDGEfactory"
+      },
+      {
+        "command": "edgefactory.pipelines.filter",
+        "title": "Filter...",
+        "category": "EDGEfactory",
+        "icon": "$(filter)"
+      },
+      {
+        "command": "edgefactory.pipelines.filterOn",
+        "title": "Filter...",
+        "category": "EDGEfactory",
+        "icon": "$(filter-filled)"
+      },
+      {
+        "command": "edgefactory.pipelines.clearFilter",
+        "title": "Clear the Filter",
+        "category": "EDGEfactory",
+        "icon": "$(clear-all)"
+      },
+      {
+        "command": "edgefactory.blocks.filter",
+        "title": "Filter...",
+        "category": "EDGEfactory",
+        "icon": "$(filter)"
+      },
+      {
+        "command": "edgefactory.blocks.filterOn",
+        "title": "Filter...",
+        "category": "EDGEfactory",
+        "icon": "$(filter-filled)"
+      },
+      {
+        "command": "edgefactory.blocks.clearFilter",
+        "title": "Clear the Filter",
+        "category": "EDGEfactory",
+        "icon": "$(clear-all)"
       },
       {
         "command": "edgefactory.addBlock",
@@ -274,6 +310,36 @@
           "command": "edgefactory.docs.properties",
           "when": "view == edgefactory.properties",
           "group": "navigation@9"
+        },
+        {
+          "command": "edgefactory.pipelines.filter",
+          "when": "view == edgefactory.pipelines && !edgefactory.filtering.pipelines",
+          "group": "navigation@3"
+        },
+        {
+          "command": "edgefactory.pipelines.filterOn",
+          "when": "view == edgefactory.pipelines && edgefactory.filtering.pipelines",
+          "group": "navigation@3"
+        },
+        {
+          "command": "edgefactory.pipelines.clearFilter",
+          "when": "view == edgefactory.pipelines && edgefactory.filtering.pipelines",
+          "group": "navigation@4"
+        },
+        {
+          "command": "edgefactory.blocks.filter",
+          "when": "view == edgefactory.blocks && !edgefactory.filtering.blocks",
+          "group": "navigation@3"
+        },
+        {
+          "command": "edgefactory.blocks.filterOn",
+          "when": "view == edgefactory.blocks && edgefactory.filtering.blocks",
+          "group": "navigation@3"
+        },
+        {
+          "command": "edgefactory.blocks.clearFilter",
+          "when": "view == edgefactory.blocks && edgefactory.filtering.blocks",
+          "group": "navigation@4"
         }
       ],
       "view/item/context": [
@@ -453,6 +519,30 @@
         },
         {
           "command": "edgefactory.deletePipeline",
+          "when": "false"
+        },
+        {
+          "command": "edgefactory.pipelines.filter",
+          "when": "false"
+        },
+        {
+          "command": "edgefactory.pipelines.filterOn",
+          "when": "false"
+        },
+        {
+          "command": "edgefactory.pipelines.clearFilter",
+          "when": "false"
+        },
+        {
+          "command": "edgefactory.blocks.filter",
+          "when": "false"
+        },
+        {
+          "command": "edgefactory.blocks.filterOn",
+          "when": "false"
+        },
+        {
+          "command": "edgefactory.blocks.clearFilter",
           "when": "false"
         }
       ],

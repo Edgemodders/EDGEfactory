@@ -9,7 +9,7 @@ import { clearKey } from "./keys";
 import { HOME, VIEW_PAGES, pageForTab, urlOf } from "./docsPages";
 import { connectAssistant, installServer, registerWithEditor } from "./mcp";
 import { PropertiesView, showProperties } from "./properties";
-import { BlocksView, PipelineRow, PipelinesView, Row, createPipeline, doubleClick, expandAll } from "./views";
+import { BlocksView, PipelineRow, PipelinesView, Row, createPipeline, doubleClick } from "./views";
 import { Pipes } from "./pipes";
 
 export function activate(context: vscode.ExtensionContext): void {
@@ -17,17 +17,14 @@ export function activate(context: vscode.ExtensionContext): void {
   const out = vscode.window.createOutputChannel("EDGEfactory");
   const log = (line: string) => out.appendLine(line);
   const pipelines = new PipelinesView(context);
+  const files = vscode.window.createTreeView<PipelineRow>("edgefactory.pipelines", { treeDataProvider: pipelines, dragAndDropController: pipelines, canSelectMany: true });
   const pipes = new Pipes(pipelines);
   void pipes.refresh();
   const canvas = new CanvasProvider(context, catalogue, pipes, (file) => void pipelines.remember(file));
-  const rows = new BlocksView(catalogue);
+  const rows = new BlocksView(context, catalogue);
   const blocks = vscode.window.createTreeView<Row>("edgefactory.blocks", { treeDataProvider: rows, dragAndDropController: rows, canSelectMany: true });
   const properties = new PropertiesView(context, catalogue);
   const chosen = blocks.onDidChangeSelection((e) => properties.choose(e.selection.find((r): r is BlockKind => typeof r !== "string")));
-  const tellProblems = () => {
-    blocks.message = catalogue.files.problems.length ? `Not read: ${catalogue.files.problems.join(". ")}` : undefined;
-  };
-  tellProblems();
   installServer(context.extensionPath, log);
   const command = (id: string, run: (...args: any[]) => unknown) => vscode.commands.registerCommand(id, run);
   /** The file a command is for: the row it was pressed on, or the tab in front. */
@@ -42,13 +39,18 @@ export function activate(context: vscode.ExtensionContext): void {
   context.subscriptions.push(
     catalogue,
     out,
-    catalogue.onDidChange(tellProblems),
     ...registerWithEditor(context.extension.packageJSON.version, log),
     pipelines,
     // A canvas behind another tab keeps its page: made again on each return, it would be seen to fill.
     vscode.window.registerCustomEditorProvider(CANVAS_VIEW_TYPE, canvas, { supportsMultipleEditorsPerDocument: true, webviewOptions: { retainContextWhenHidden: true } }),
     pipes,
-    vscode.window.createTreeView<PipelineRow>("edgefactory.pipelines", { treeDataProvider: pipelines, dragAndDropController: pipelines, canSelectMany: true }),
+    files,
+    pipelines.narrow.follow(files, (r) => (typeof r === "string" ? r : undefined)),
+    rows.narrow.follow(blocks, (r) => (typeof r === "string" ? r : undefined)),
+    // The funnel is filled while a filter is on: VS Code cannot change a button's icon, so it is a second command.
+    ...([["pipelines", pipelines.narrow], ["blocks", rows.narrow]] as const).flatMap(([id, narrow]) => [
+      command(`edgefactory.${id}.filter`, () => narrow.ask()), command(`edgefactory.${id}.filterOn`, () => narrow.ask()), command(`edgefactory.${id}.clearFilter`, () => narrow.set("")),
+    ]),
     command("edgefactory.makePipeline", () => canvas.makePipeline()),
     command("edgefactory.refreshPipelines", () => pipelines.refresh()),
     command("edgefactory.deletePipeline", (uri?: PipelineRow) => uri instanceof vscode.Uri && pipelines.deleteFromDesk(uri)),
@@ -62,9 +64,9 @@ export function activate(context: vscode.ExtensionContext): void {
     command("edgefactory.forgetPipeline", (uri?: vscode.Uri) => uri && pipelines.forget(uri)),
     command("edgefactory.addBlock", (kind?: BlockKind) => kind && canvas.addBlock(kind.kind)),
     command("edgefactory.blockClicked", doubleClick((kind) => canvas.addBlock(kind.kind))),
-    command("edgefactory.expandBlocks", () => expandAll(blocks, catalogue)),
+    command("edgefactory.expandBlocks", () => rows.foldAll(true)),
     // VS Code's own Collapse All always goes last on the view's title bar; this one lets the book be last.
-    command("edgefactory.collapseBlocks", () => rows.collapseAll()),
+    command("edgefactory.collapseBlocks", () => rows.foldAll(false)),
     command("edgefactory.newGroup", () => catalogue.newGroup()),
     command("edgefactory.showGroups", () => catalogue.showGroups()),
     command("edgefactory.renameGroup", (group?: Row) => typeof group === "string" && catalogue.rename(group)),

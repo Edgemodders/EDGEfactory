@@ -44,7 +44,7 @@ export class Pipes implements vscode.Disposable {
       clearTimeout(this.timer);
       this.timer = setTimeout(() => void this.refresh(), 200);
     };
-    this.subs = [this.changed, watcher, watcher.onDidCreate(soon), watcher.onDidChange(soon), watcher.onDidDelete(soon), view.onDidChangeTreeData(soon),
+    this.subs = [this.changed, watcher, watcher.onDidCreate(soon), watcher.onDidChange(soon), watcher.onDidDelete(soon), view.onDidChange(soon),
       vscode.workspace.onDidSaveTextDocument((d) => d.uri.path.endsWith(FILE_ENDING) && soon())];
   }
 

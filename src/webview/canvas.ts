@@ -1,8 +1,9 @@
 // The canvas's page: graph paper with blocks and wires, the drawer of blocks on the left, the settings panel on
 // the right. Blocks are elements, wires one SVG layer. A change shows here at once and goes to the
 // extension as data (core/ops.ts), which writes it into the file and sends the file's pipeline back.
-import { BlockKind, InputPort, OutputPort, PIPELINE_PREFIX, blockKind, findKinds, pipelineKinds, setKinds, setPipelineKinds } from "../core/blocks";
+import { BlockKind, InputPort, OutputPort, PIPELINE_PREFIX, allKinds, blockKind, findKinds, pipelineKinds, setKinds, setPipelineKinds } from "../core/blocks";
 import { knowEmbedded } from "../core/embedded";
+import { Filter } from "../core/filter";
 import { Op, applyOps, clipOf, clipText, connectOps, duplicateOps, pasteOps, readClip } from "../core/ops";
 import { Block, End, GRID, Pipeline, Problem, View, Wire, checkPipeline, findBlock, highestId, nextId, outputType, sameWire, snap, titleOf } from "../core/pipeline";
 import { settingValue } from "../core/settings";
@@ -788,12 +789,12 @@ const expandButton = foldButton("Expand All", true);
 const collapseButton = foldButton("Collapse All", false);
 const paletteTitle = el("h2", "", "Blocks");
 const paletteHead = el("header", "", paletteTitle, expandButton, collapseButton);
-const paletteSearch = el("input");
-paletteSearch.type = "search";
-paletteSearch.placeholder = "Find a block";
-paletteSearch.setAttribute("aria-label", "Find a block");
+const paletteFilter = el("input");
+paletteFilter.type = "search";
+/** What each drawer is filtered by, until it is cleared. */
+const typed = { blocks: "", pipelines: "" };
 const paletteList = el("div", "list");
-palette.append(paletteHead, paletteSearch, paletteList);
+palette.append(paletteHead, paletteFilter, paletteList);
 
 function drawPalette(): void {
   if (!edition) return; // the block list is on its way
@@ -803,14 +804,18 @@ function drawPalette(): void {
   const what = pipes ? "pipeline" : "block";
   paletteTitle.textContent = pipes ? "Pipelines" : "Blocks";
   palette.setAttribute("aria-label", paletteTitle.textContent);
-  if (paletteSearch.placeholder !== `Find a ${what}`) {
-    paletteSearch.placeholder = `Find a ${what}`;
-    paletteSearch.setAttribute("aria-label", paletteSearch.placeholder);
+  const which = pipes ? "pipelines" : "blocks";
+  if (paletteFilter.dataset.of !== which) {
+    paletteFilter.dataset.of = which;
+    paletteFilter.value = typed[which];
+    paletteFilter.placeholder = `Filter the ${which}`;
+    paletteFilter.setAttribute("aria-label", paletteFilter.placeholder);
   }
-  const found = findKinds(paletteSearch.value, pipes ? pipelineKinds() : undefined);
-  // What is found shows, in a closed group too.
-  const searching = !!paletteSearch.value.trim();
-  expandButton.disabled = collapseButton.disabled = searching;
+  typed[which] = paletteFilter.value;
+  const filter = new Filter(paletteFilter.value);
+  const all = new Map((pipes ? pipelineKinds() : allKinds()).map((k) => [k.kind, k]));
+  // What it keeps shows, in a closed group too.
+  expandButton.disabled = collapseButton.disabled = filter.on;
   const rows: Node[] = [];
   const row = (k: BlockKind) => {
     const r = kindButton(k, "kind");
@@ -818,7 +823,7 @@ function drawPalette(): void {
     return r;
   };
   for (const g of lists) {
-    const kinds = g.kinds.flatMap((id) => found.find((k) => k.kind === id) ?? []);
+    const kinds = g.kinds.flatMap((id) => all.get(id) ?? []).filter((k) => filter.keeps(k.title, g.name));
     if (!kinds.length) continue;
     const inside = el("div", "", ...kinds.map(row));
     const fold = (open: boolean) => {
@@ -833,17 +838,14 @@ function drawPalette(): void {
       setDrawer(pipes ? { closedPipelines: now } : { closed: now }, false);
     }, "group");
     head.append(chevron(), el("span", "", g.name));
-    head.disabled = searching;
-    fold(searching || !closed.includes(g.name));
+    head.disabled = filter.on;
+    fold(filter.on || !closed.includes(g.name));
     rows.push(el("h3", "", head), inside);
   }
-  // What is searched for is found in the groups not shown too.
-  const others = searching && !pipes ? found.filter((k) => !groups.some((g) => g.kinds.includes(k.kind))) : [];
-  if (others.length) rows.push(el("h3", "", "In groups not shown"), ...others.map(row));
-  const none = pipes && !pipeGroups ? "Looking for pipelines..." : searching ? `No ${what} has those words.` : pipes ? "No pipeline to add here yet. Make one with New Pipeline... in the Pipelines view, then drag it from here onto the paper. One that holds this pipeline is not listed." : "Every group is hidden. Show Groups..., in the Blocks view's menu, brings them back.";
+  const none = pipes && !pipeGroups ? "Looking for pipelines..." : filter.on ? `No ${what} here has "${filter.text}" in its name or group.` : pipes ? "No pipeline to add here yet. Make one with New Pipeline... in the Pipelines view, then drag it from here onto the paper. One that holds this pipeline is not listed." : "Every group is hidden. Show Groups..., in the Blocks view's menu, brings them back.";
   paletteList.replaceChildren(...(rows.length ? rows : [el("p", "dim", none)]));
 }
-paletteSearch.addEventListener("input", drawPalette);
+paletteFilter.addEventListener("input", drawPalette);
 
 function showDrawer(): void {
   palette.classList.toggle("open", drawer.open);
@@ -857,10 +859,7 @@ function showDrawer(): void {
 function setDrawer(change: Partial<Drawer>, draw = true): void {
   const other = change.shows !== undefined && change.shows !== (drawer.shows ?? "blocks");
   drawer = { ...drawer, ...change };
-  if (other) {
-    paletteSearch.value = "";
-    if (pageKind) showPage(undefined);
-  }
+  if (other && pageKind) showPage(undefined);
   vscode.postMessage({ type: "drawer", drawer });
   showDrawer();
   if (draw) drawPalette();

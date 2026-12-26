@@ -12,6 +12,7 @@ A pipeline is a file, `<name>.factory.json`: blocks, and the wires between them.
 |---|---|
 | Make a pipeline | **New Pipeline...**, the **+** on the view. Choose a folder and a name |
 | Open one | Click it. **Open as Text**, in its right-click menu, opens the file itself |
+| Find one in a long list | **Filter...**, the funnel on the view: it keeps the pipelines with every word you type in their name, group or folder, until **Clear the Filter** beside it |
 | Take one off the list | Right-click it, **Remove from the List**. Its file stays. Only for a pipeline outside the open folder |
 
 The view lists every pipeline in the folders open in the editor, and each one made or opened elsewhere on this PC, with its folder.

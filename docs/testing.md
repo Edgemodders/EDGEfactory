@@ -12,7 +12,7 @@ Every test of EDGEfactory, with its steps for running again and each run's resul
 |---|---|
 | `npm run typecheck` | The extension's types |
 | `npm run build` | The bundle |
-| `npm test` | Unit tests in `test/` (73 at 0.14.0): the pipeline file, every check, the block catalogue, the changes, the canvas's sums; the runner (order, side by side, failures, Pick, Stop, the spend check, out of date), the results folder, Upscale, OpenAI's calls against a stand-in on this PC; the groups, a person's own blocks and their scripts, and the MCP server as an assistant's client talks to it |
+| `npm test` | Unit tests in `test/` (77 at 0.15.0): the pipeline file, every check, the block catalogue, the changes, the canvas's sums; the runner (order, side by side, failures, Pick, Stop, the spend check, out of date), the results folder, Upscale, OpenAI's calls against a stand-in on this PC; the groups, a person's own blocks and their scripts, and the MCP server as an assistant's client talks to it |
 | `npm run package`, then `npm run smoke` | Four parts of about a minute or less each (canvas, blocks, pipes, embedded), on this PC only: the packaged extension in a VS Code of its own with the REDnode HUD theme, laying out the owner's example with the mouse and the keyboard, then saving, closing and opening it again, and running a second pipeline against a stand-in for the image service; then groups, a block's properties, and a block made and changed over MCP (`tools/smoke/smoke.mjs`). Its blocks folder is its own, never this user's. Pictures in `.vscode-test/smoke/` |
 
 ## Hand tests
@@ -125,8 +125,8 @@ Every test of EDGEfactory, with its steps for running again and each run's resul
 | 1 | Press **Blocks** at the canvas's left edge, twice | The drawer slides away, then out again |
 | 2 | Click a group's name in the drawer, then click it again | Its blocks fold away and come back |
 | 3 | Press **Collapse All** at the top of the drawer, then **Expand All** | Every group closes, then opens |
-| 4 | Collapse All, then type `up` in **Find a block** | Upscale shows, though its group was closed |
-| 5 | Empty the search, open **Images** and drag **Upscale** onto the paper | The block is where you let go |
+| 4 | Collapse All, then type `up` in the box at the top (**Find a block** then, **Filter the blocks** since 0.15.0) | Upscale shows, though its group was closed |
+| 5 | Empty the box, open **Images** and drag **Upscale** onto the paper | The block is where you let go |
 | 6 | Slide the drawer away, close the pipeline's tab and open it again | The drawer is still away, and Images still the only group open |
 | 7 | Click **Upscale** in the drawer, then click it again | Its page slides out to the right of the drawer, over the paper, with **Edit the Page...** (**Write the Page...** when it has none). The second click takes it away |
 | 8 | Click it once more, then press Esc | It slides away |
@@ -286,6 +286,26 @@ Every test of EDGEfactory, with its steps for running again and each run's resul
 | Run | By | Result |
 |---|---|---|
 | 2026-12-25 | Claude, by script (`node tools/smoke/smoke.mjs embedded`) and unit tests, with a stand-in for both services | 2, 4 and 7 passed with the stand-in's pictures: the names on their quarters, in a Pick too, the words and sizes sent, the prices, a views picture that stays one. Google's change by a unit test. Not run: any real call, so 1, 3, 5 and 6 |
+
+### Filter (EDGEfactory 0.15.0)
+
+**Cost:** nothing.
+
+**Before:** close the test window and press F5 again. Have two or more pipelines in the Pipelines view.
+
+| # | Do | Should see |
+|---|---|---|
+| 1 | Point at the **Blocks** view's title, press the funnel, **Filter...**, type `image`, and press Enter | Only blocks with that in their name or group. The funnel is filled, and a line above the rows says `Filter "image"` and how many blocks it keeps |
+| 2 | Close the group **Images**, press the funnel again and type `up` | Images shows, still closed |
+| 3 | Press **Clear the Filter**, beside the funnel | Every group is back, Images still closed. The line and the button are gone |
+| 4 | In the **Pipelines** view, filter by a part of one pipeline's name | Only the pipelines with it, with their groups |
+| 5 | Filter the Pipelines view by `zzz` | No rows, and the line says that the filter did it. **Clear the Filter** brings them back |
+| 6 | On a canvas, type in the box at the top of the **Blocks** drawer, then go to the **Pipelines** drawer and back | It narrows as you type, and each drawer keeps its own words |
+| 7 | **Look:** is what a filter does to a list plain at a glance? | Yes or no |
+
+| Run | By | Result |
+|---|---|---|
+| 2026-12-26 | Claude, by script (`node tools/smoke/smoke.mjs embedded`) and unit tests | 1 to 6 passed. Not run: a filter kept across a restart, and 7, the owner's |
 
 The owner's observations while testing and using it:
 

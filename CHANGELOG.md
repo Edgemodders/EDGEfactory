@@ -29,6 +29,7 @@ How to keep it (the Edgemodders convention):
 - **Embedded pipelines**: **Make Pipeline...** can also put the blocks selected inside one block that is only in this pipeline, with no file of its own. They keep their results. A double-click opens it in the same tab, with the way back above it.
 - Each block's settings slide out from the right. Undo, redo and save are the editor's own.
 - The side bar lists the pipelines in the open folder and those you made or opened elsewhere, with **New Pipeline...**, and every block, with **Expand All** and **Collapse All**.
+- **Filter...** on the Pipelines and Blocks views, the funnel, keeps the rows with every word you type in their name or group; for a pipeline, its folder too. A line above the rows says what it is and how many it keeps, also after a restart, until **Clear the Filter**. The canvas's drawers have the same filter in a box at the top.
 - **Run** on a block, **Run All** and **Stop**. Branches run side by side, an error stops only its own branch, and a change marks what comes after it out of date.
 - An error turns its block red with the reason below it, and a message names it with **Show Block**. The ✕ on the block, or **Clear Errors**, takes it away. Put it right and **Resume**, on the block or for the whole pipeline: what is done does not run again.
 - A line moves on a block that works, and along the top of the canvas, with how much of the run is done.

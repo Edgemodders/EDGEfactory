@@ -7,6 +7,7 @@ import { FILE_ENDING, newPipeline, serializePipeline, withEnding } from "./core/
 import { DESK, deskFiles, deskFolder, onDesk } from "./desk";
 import { CANVAS_VIEW_TYPE } from "./editor";
 import { resultsFolder } from "./run/store";
+import { ViewFilter } from "./viewFilter";
 
 const PIPELINES = `**/*${FILE_ENDING}`;
 const KNOWN_KEY = "edgefactory.pipelines";
@@ -22,17 +23,29 @@ const PIPELINE_ROWS = "application/vnd.code.tree.edgefactory.pipelines";
 
 const nameOf = (uri: vscode.Uri) => path.basename(uri.path).slice(0, -FILE_ENDING.length) || path.basename(uri.path);
 
+/** The folder a pipeline's row names: none for one on the Desk or at the top of the open folder. */
+function whereOf(uri: vscode.Uri): string {
+  if (onDesk(uri.fsPath)) return "";
+  const folder = vscode.workspace.getWorkspaceFolder(uri) ? path.posix.dirname(vscode.workspace.asRelativePath(uri)) : path.dirname(uri.fsPath);
+  return folder === "." ? "" : folder;
+}
+
 export class PipelinesView implements vscode.TreeDataProvider<PipelineRow>, vscode.TreeDragAndDropController<PipelineRow>, vscode.Disposable {
   readonly dropMimeTypes = [PIPELINE_ROWS, "text/uri-list"];
   readonly dragMimeTypes = [PIPELINE_ROWS];
+  /** The pipelines, or their groups, changed; the filter changes only what the view draws of them. */
   private readonly changed = new vscode.EventEmitter<void>();
-  readonly onDidChangeTreeData = this.changed.event;
+  readonly onDidChange = this.changed.event;
+  private readonly drawn = new vscode.EventEmitter<void>();
+  readonly onDidChangeTreeData = this.drawn.event;
   private readonly subs: vscode.Disposable[];
+  readonly narrow: ViewFilter<PipelineRow>;
 
   constructor(private readonly context: vscode.ExtensionContext) {
+    this.narrow = new ViewFilter(context, "pipelines", "Pipelines", () => this.drawn.fire());
     const watcher = vscode.workspace.createFileSystemWatcher(PIPELINES, false, true, false);
     const refresh = () => this.changed.fire();
-    this.subs = [this.changed, watcher, watcher.onDidCreate(refresh), watcher.onDidDelete(refresh), vscode.workspace.onDidChangeWorkspaceFolders(refresh),
+    this.subs = [this.changed, this.drawn, this.changed.event(() => this.drawn.fire()), watcher, watcher.onDidCreate(refresh), watcher.onDidDelete(refresh), vscode.workspace.onDidChangeWorkspaceFolders(refresh),
       // Nothing watches the files outside the folders: coming back to the window looks again.
       vscode.window.onDidChangeWindowState((e) => e.focused && this.known().length && refresh())];
   }
@@ -44,12 +57,24 @@ export class PipelinesView implements vscode.TreeDataProvider<PipelineRow>, vsco
   /** The Desk first while something is on it, then the person's groups, then the pipelines in none. */
   async getChildren(parent?: PipelineRow): Promise<PipelineRow[]> {
     if (parent instanceof vscode.Uri) return [];
-    return this.rows(await this.list(), parent);
+    const all = await this.list();
+    const { filter } = this.narrow;
+    const kept = filter.on ? all.filter((u) => filter.keeps(nameOf(u), this.groupOf(u), whereOf(u))) : all;
+    const rows = this.rows(kept, parent);
+    if (parent !== undefined) return rows;
+    this.narrow.tell(kept.length, all.length, "pipelines");
+    // A group with nothing kept in it goes too, unless it is the one named.
+    return filter.on ? rows.filter((r) => typeof r !== "string" || filter.keeps(r) || kept.some((u) => this.groupOf(u) === r)) : rows;
+  }
+
+  private groupOf(u: vscode.Uri, l = this.layout()): string | undefined {
+    const put = l.placed[u.toString()];
+    return l.groups.includes(put) ? put : onDesk(u.fsPath) ? DESK : undefined;
   }
 
   private rows(all: readonly vscode.Uri[], parent?: string): PipelineRow[] {
     const l = this.layout();
-    const groupOf = (u: vscode.Uri) => (l.groups.includes(l.placed[u.toString()]) ? l.placed[u.toString()] : onDesk(u.fsPath) ? DESK : undefined);
+    const groupOf = (u: vscode.Uri) => this.groupOf(u, l);
     if (parent !== undefined) return all.filter((u) => groupOf(u) === parent);
     return [...(all.some((u) => groupOf(u) === DESK) ? [DESK] : []), ...l.groups, ...all.filter((u) => !groupOf(u))];
   }
@@ -183,8 +208,7 @@ export class PipelinesView implements vscode.TreeDataProvider<PipelineRow>, vsco
 
   getTreeItem(row: PipelineRow): vscode.TreeItem {
     if (typeof row === "string") {
-      const item = new vscode.TreeItem(row, vscode.TreeItemCollapsibleState.Expanded);
-      item.id = `group:${row}`;
+      const item = this.narrow.group(row);
       if (row === DESK) {
         item.contextValue = "pipelineDesk";
         item.iconPath = new vscode.ThemeIcon("inbox");
@@ -200,8 +224,7 @@ export class PipelinesView implements vscode.TreeDataProvider<PipelineRow>, vsco
     const item = new vscode.TreeItem(nameOf(uri));
     const desk = onDesk(uri.fsPath);
     const inside = !desk && !!vscode.workspace.getWorkspaceFolder(uri);
-    const folder = inside ? path.posix.dirname(vscode.workspace.asRelativePath(uri)) : path.dirname(uri.fsPath);
-    item.description = desk || folder === "." ? "" : folder;
+    item.description = whereOf(uri);
     item.tooltip = uri.fsPath;
     item.iconPath = new vscode.ThemeIcon("type-hierarchy-sub");
     item.contextValue = desk ? "pipeline desk" : inside ? "pipeline" : "pipeline outside";
@@ -219,37 +242,32 @@ export class BlocksView implements vscode.TreeDataProvider<Row>, vscode.TreeDrag
   readonly dragMimeTypes = [ROWS];
   private readonly changed = new vscode.EventEmitter<void>();
   readonly onDidChangeTreeData = this.changed.event;
-  /** The groups Collapse All closed, and how often it did: VS Code keeps a row open or closed by its id. */
-  private closed: ReadonlySet<string> = new Set();
-  private turn = 0;
+  readonly narrow: ViewFilter<Row>;
 
-  constructor(private readonly blocks: Catalogue) {
+  constructor(context: vscode.ExtensionContext, private readonly blocks: Catalogue) {
+    this.narrow = new ViewFilter(context, "blocks", "Blocks", () => this.changed.fire());
     blocks.onDidChange(() => this.changed.fire());
   }
 
-  /** Collapse All: the groups come again as new rows, closed. VS Code's own command closes the list with the keyboard's focus only. */
-  collapseAll(): void {
-    this.closed = new Set(this.blocks.groups.map((g) => g.name));
-    this.turn++;
-    this.changed.fire();
+  /** Expand All and Collapse All. VS Code's own Collapse All closes the list with the keyboard's focus only. */
+  foldAll(open: boolean): void {
+    this.narrow.foldAll(this.blocks.groups.map((g) => g.name), open);
   }
 
   getChildren(parent?: Row): Row[] {
-    const groups = this.blocks.groups.filter((g) => !g.hidden);
-    if (!parent) return groups.map((g) => g.name);
-    return typeof parent === "string" ? groups.find((g) => g.name === parent)?.kinds ?? [] : [];
-  }
-
-  /** VS Code asks for it to open a row by itself (Expand All). */
-  getParent(row: Row): string | undefined {
-    return typeof row === "string" ? undefined : this.blocks.groupOf(row);
+    const { filter } = this.narrow;
+    const groups = this.blocks.groups.filter((g) => !g.hidden).map((g) => ({ ...g, kept: g.kinds.filter((k) => filter.keeps(k.title, g.name)) }));
+    if (parent) return typeof parent === "string" ? groups.find((g) => g.name === parent)?.kept ?? [] : [];
+    const count = (of: "kept" | "kinds") => groups.reduce((n, g) => n + g[of].length, 0);
+    const { problems } = this.blocks.files;
+    this.narrow.tell(count("kept"), count("kinds"), "blocks", problems.length ? `Not read: ${problems.join(". ")}` : undefined);
+    return groups.filter((g) => g.kept.length || filter.keeps(g.name)).map((g) => g.name);
   }
 
   getTreeItem(row: Row): vscode.TreeItem {
     if (typeof row === "string") {
       const group = this.blocks.groups.find((g) => g.name === row);
-      const item = new vscode.TreeItem(row, this.closed.has(row) ? vscode.TreeItemCollapsibleState.Collapsed : vscode.TreeItemCollapsibleState.Expanded);
-      item.id = `group:${this.turn}:${row}`;
+      const item = this.narrow.group(row);
       item.contextValue = group?.own ? "group own" : "group";
       // Open even when it is empty: VS Code would keep it closed once it is filled.
       if (group?.own && !group.kinds.length) item.description = "drag blocks here";
@@ -274,11 +292,6 @@ export class BlocksView implements vscode.TreeDataProvider<Row>, vscode.TreeDrag
     if (!on || !Array.isArray(kinds)) return;
     this.blocks.put(kinds.filter((k): k is string => typeof k === "string"), typeof on === "string" ? on : this.blocks.groupOf(on));
   }
-}
-
-/** Opens every group; from the last to the first, so the list ends at its top. VS Code has only Collapse All of its own. */
-export async function expandAll(view: vscode.TreeView<Row>, blocks: Catalogue): Promise<void> {
-  for (const group of blocks.groups.filter((g) => !g.hidden && g.kinds.length).reverse()) await view.reveal(group.name, { expand: true, select: false, focus: false });
 }
 
 /** VS Code tells a view's single clicks only: two on the same row within half a second are a double-click. */
