@@ -226,6 +226,7 @@ Every test of EDGEfactory, with its steps for running again and each run's resul
 | 2026-12-24 | EDGEweb's nightly run, by script, on 0.12.0 (e1c237e) in EDGEkit | 1 passed. Blocks 0.19 to 0.35 s after the click, in a small folder and in one of 30,000 files, 9 s after the start and at once; the line moved each time. With the page's processor slowed 20 times on purpose, 7.4 s, and the message came 1.5 s after the line and went as the blocks showed. Not tried: a cold disk after a restart. Step 2 is the owner's |
 | 2026-12-25 | The owner, step 2, then one question ("is it plain that it is opening, and does it come up faster than before?"), by a picture of an earlier build on EDGEweb's results page | "We should add the usual yellow moving line indicator while it is opening in addition to the text." Changed in 0.14.1. Nothing said on the speed: now step 3, still open |
 | 2026-12-25 | Claude, by script, on 0.14.1's style | A page kept busy for 2 s, filmed: the old line, which was cyan, stopped, and with the page busy from the start neither it nor the words showed. The new one is yellow and moves all the time, with the words. Not run: steps 2 and 3, the owner's |
+| 2026-12-25 | The owner, steps 2 and 3, asked as one question in EDGEweb's chat ("is the yellow line easy to see, and does it come up fast enough?") and passed on by its session | "Yes". **Passed** |
 
 ### Google Gemini (EDGEfactory 0.12.0)
 
