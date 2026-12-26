@@ -30,6 +30,9 @@ export function readLayout(raw: any): Layout {
   return { groups: names(raw?.groups).filter((g) => !isShipped(g)), hidden: names(raw?.hidden), placed: Object.fromEntries(placed) };
 }
 
+/** A block's name in the list of a group: an EDGE tool's own group says the tool's name already. */
+export const nameIn = (group: string, title: string): string => (title.startsWith(`${group}: `) ? title.slice(group.length + 2) : title);
+
 const isShipped = (name: string) => [...GROUPS, MY_BLOCKS].some((g) => same(g, name));
 
 /** The group a block is in. */

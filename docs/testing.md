@@ -12,7 +12,7 @@ Every test of EDGEfactory, with its steps for running again and each run's resul
 |---|---|
 | `npm run typecheck` | The extension's types |
 | `npm run build` | The bundle |
-| `npm test` | Unit tests in `test/` (81 at 0.17.0): the pipeline file, every check, the block catalogue, the changes, the canvas's sums; the runner (order, side by side, failures, Pick, Stop, the spend check, out of date), the results folder, Upscale, OpenAI's calls against a stand-in on this PC; the groups, a person's own blocks and their scripts, and the MCP server as an assistant's client talks to it |
+| `npm test` | Unit tests in `test/` (83 at 0.18.0): the pipeline file, every check, the block catalogue, the changes, the canvas's sums; the runner (order, side by side, failures, Pick, Stop, the spend check, out of date), the results folder, Upscale, OpenAI's calls against a stand-in on this PC; the groups, a person's own blocks and their scripts, and the MCP server as an assistant's client talks to it |
 | `npm run package`, then `npm run smoke` | Four parts of about a minute or less each (canvas, blocks, pipes, embedded), on this PC only: the packaged extension in a VS Code of its own with the REDnode HUD theme, laying out the owner's example with the mouse and the keyboard, then saving, closing and opening it again, and running a second pipeline against a stand-in for the image service; then groups, a block's properties, and a block made and changed over MCP (`tools/smoke/smoke.mjs`). Its blocks folder is its own, never this user's. Pictures in `.vscode-test/smoke/` |
 
 ## Hand tests
@@ -345,6 +345,26 @@ Every test of EDGEfactory, with its steps for running again and each run's resul
 |---|---|---|
 | 2026-12-26 | Claude, by script (`node tools/smoke/smoke.mjs pipes`) | 1 to 4 passed: each was listed in under a tenth of a second. On 0.16.3, one made on the Desk with **New Pipeline...** was not listed |
 
+### Effect pictures (EDGEfactory 0.18.0)
+
+**Cost:** about $0.11 of your OpenAI credit for step 2, and $0.11 more for step 5, which can be left out.
+
+**Before:** close the test window and press F5 again. Make a new pipeline. For step 6: the game running with a save loaded, and EDGEfx installed.
+
+| # | Do | Should see |
+|---|---|---|
+| 1 | Open the **Blocks** drawer and look at the groups **EDGEfab**, **EDGEmat** and **EDGEfx**. Drag **Make a prop** onto the paper, then delete it | The names in the groups do not say the tool's name again. On the paper, the block's title is **EDGEfab: Make a prop** |
+| 2 | Wire a **Text** into **Effect picture**, write `a burst of magic with curling sparks`, and press ▶ on Effect picture | A question about 1 picture, about $0.11. In a minute or two the burst plays in the block, again and again, white on black |
+| 3 | **Look:** does it play as one smooth motion, from small to faded out? | Yes or no |
+| 4 | Wire it into **Upscale** and press ▶ on Upscale | The same burst plays there, free |
+| 5 | Wire it into **Edit image**, with a **Text** such as `it swirls like a whirlpool`, and press ▶ on Edit image | A question about 1 picture, about $0.11. The changed burst plays |
+| 6 | In EDGEfx: **Create** a **One burst**, press **Picture...** on it, then **Use an Image of Your Own...**. Take the file ending in `8x8.png` from the folder `<your pipeline>.factory`, `b` and the Effect picture's number. Press **Save and Play** | EDGEfx fills in 8 columns and 8 rows, and your burst plays in the game |
+| 7 | Back on the canvas, wire Effect picture into **Effect**, and Effect into **Play in the game** | Both wires fit. The two blocks say **Comes in a later version**: they wait for EDGEfx, and do step 6 for you then |
+
+| Run | By | Result |
+|---|---|---|
+| 2026-12-26 | Claude, by script (`node tools/smoke/smoke.mjs canvas` and `embedded`) and unit tests, with a stand-in for OpenAI | 1, 2, 4 and 7 passed with the stand-in's picture: it plays a frame at a time in the block, in Upscale and in a Pick. 5 by a unit test: the words, the picture sent on black, and an effect picture back. Not run: a real call, so 3, and 6 |
+
 The owner's observations while testing and using it:
 
 | # | Date | Observation | Answer |
@@ -368,3 +388,5 @@ The owner's observations while testing and using it:
 | 17 | 2026-12-24 | The first pipeline clicked in a new window was empty for a second or two: show that it is busy | Filmed by script: the tab is empty while VS Code makes the page. Since 0.11.1 the Pipelines view's line moves meanwhile, a message comes after a second, and the page itself has a line and words until its blocks are drawn. The canvas also no longer waits for the search of the open folder for pipelines, which only the drawer needs: "Opening a pipeline" above |
 | 18 | 2026-12-25 | Make Pipeline should also make an embedded pipeline: no file of its own, only in the pipeline it was made in and with only that one's state, for parts not meant to be used again | Built in 0.13.0: "Embedded pipelines" above. Its blocks keep their results, so it needs no switch between two sets |
 | 19 | 2026-12-25 | The usual yellow moving line while a pipeline opens, in addition to the text | The tab had a line since 0.11.1, but cyan, and it stood still or did not show while the page was busy. Yellow and always moving since 0.14.1: "Opening a pipeline", step 2 |
+| 20 | 2026-12-26 | ▶ on Image to views did not run the Upscale after it: does ▶ run only its own block, or what comes after too? | Its own block, and what that one needs before it. What comes after runs with its own ▶, or with **Run All**. Said on the canvas's docs page since 0.18.0; a way to run a block and all after it is offered |
+| 21 | 2026-12-26 | In the drawer's groups for EDGEfab and EDGEmat the blocks need not say the tool's name again; the laid block keeps it. And blocks for EDGEfx, to test pipelines with | Built in 0.18.0: "Effect pictures" above. Effect picture works; three more wait for EDGEfx |

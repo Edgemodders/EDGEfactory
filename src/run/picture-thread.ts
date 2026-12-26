@@ -1,0 +1,26 @@
+// Work on a picture, on a thread of its own (picture-worker.ts, bundled beside this).
+import * as path from "node:path";
+import { Worker as Thread } from "node:worker_threads";
+
+export type PictureWork =
+  | { does: "enlarge"; file: string; factor: number }
+  /** The picture an image service drew, made ready as an effect picture: nothing when it is all but black. */
+  | { does: "sheet"; bytes: Uint8Array }
+  | { does: "on-black"; file: string };
+
+/** The PNG that comes of it; `signal` ends it. */
+export function onThread(work: PictureWork & { does: "sheet" }, signal?: AbortSignal): Promise<Uint8Array | undefined>;
+export function onThread(work: PictureWork, signal?: AbortSignal): Promise<Uint8Array>;
+export function onThread(work: PictureWork, signal?: AbortSignal): Promise<Uint8Array | undefined> {
+  return new Promise((done, fail) => {
+    const thread = new Thread(path.join(__dirname, "picture-worker.js"), { workerData: work });
+    const stop = () => void thread.terminate();
+    signal?.addEventListener("abort", stop);
+    thread.once("message", done);
+    thread.once("error", fail);
+    thread.once("exit", () => {
+      signal?.removeEventListener("abort", stop);
+      fail(new Error("Stopped")); // after a result it changes nothing
+    });
+  });
+}

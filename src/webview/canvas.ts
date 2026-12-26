@@ -4,12 +4,13 @@
 import { BlockKind, InputPort, OutputPort, PIPELINE_PREFIX, allKinds, blockKind, findKinds, pipelineKinds, setKinds, setPipelineKinds } from "../core/blocks";
 import { knowEmbedded } from "../core/embedded";
 import { Filter } from "../core/filter";
+import { nameIn } from "../core/groups";
 import { Op, applyOps, clipOf, clipText, connectOps, duplicateOps, pasteOps, readClip } from "../core/ops";
 import { Block, End, GRID, Pipeline, Problem, View, Wire, checkPipeline, findBlock, highestId, nextId, outputType, sameWire, snap, titleOf } from "../core/pipeline";
 import { settingValue } from "../core/settings";
 import { putQuick } from "../core/quick";
 import { Progress, isPick, makesTakes } from "../core/state";
-import { typeName, typeNames } from "../core/types";
+import { PortType, typeName, typeNames } from "../core/types";
 import { VIEW_NAMES } from "../core/views";
 import { BlockView, Drawer, Groups, TakeView, ToExtension, ToPage } from "../messages";
 import { blockIcon, button, cleanHtml, el, svg } from "./dom";
@@ -427,11 +428,20 @@ function picture(id: string, url: string, alt: string): HTMLImageElement {
   return img;
 }
 
-/** A picture, one of four views with each of them named. */
-function framed(id: string, { url, views }: { url?: string; views?: boolean }, alt: string): HTMLElement[] {
+/** A picture: one of four views with each of them named, an effect picture playing. */
+function framed(id: string, { url, type }: { url?: string; type?: PortType }, alt: string): HTMLElement[] {
   const img = picture(id, url!, alt);
-  return views ? [el("div", "views", img, ...VIEW_NAMES.map((n) => el("span", "", el("i", "", n))))] : [img];
+  if (type === "sheet") {
+    const play = el("div", "sheet", el("div", "", img));
+    // Filled again, it goes on from where it was.
+    play.style.setProperty("--since", `${-(performance.now() % SHEET_PLAYS)}ms`);
+    return [play];
+  }
+  return type === "views" ? [el("div", "views", img, ...VIEW_NAMES.map((n) => el("span", "", el("i", "", n))))] : [img];
 }
+
+/** How long an effect picture takes to play, as media/canvas.css has it: EDGEfx's own default. */
+const SHEET_PLAYS = 2000;
 
 /** Inside a block that runs or picks: its picture, the takes, and what it is doing. */
 function runResult(b: Block, kind: BlockKind): HTMLElement {
@@ -758,8 +768,8 @@ function addBlock(kind: string, at?: Point): void {
   select([id]);
 }
 
-function kindButton(k: BlockKind, cls: string): HTMLButtonElement {
-  const b = el("button", cls, blockIcon(k.kind, 16), el("span", "", k.title));
+function kindButton(k: BlockKind, cls: string, name = k.title): HTMLButtonElement {
+  const b = el("button", cls, blockIcon(k.kind, 16), el("span", "", name));
   b.type = "button";
   b.dataset.kind = k.kind;
   b.title = k.description;
@@ -866,15 +876,15 @@ function drawPalette(): void {
   // What it keeps shows, in a closed group too.
   expandButton.disabled = collapseButton.disabled = filter.on;
   const rows: Node[] = [];
-  const row = (k: BlockKind) => {
-    const r = kindButton(k, "kind");
+  const row = (k: BlockKind, group: string) => {
+    const r = kindButton(k, "kind", nameIn(group, k.title));
     r.classList.toggle("on", k.kind === pageKind);
     return r;
   };
   for (const g of lists) {
     const kinds = g.kinds.flatMap((id) => all.get(id) ?? []).filter((k) => filter.keeps(k.title, g.name));
     if (!kinds.length) continue;
-    const inside = el("div", "", ...kinds.map(row));
+    const inside = el("div", "", ...kinds.map((k) => row(k, g.name)));
     const fold = (open: boolean) => {
       inside.hidden = !open;
       head.setAttribute("aria-expanded", String(open));
@@ -988,7 +998,7 @@ function dragKind(e: PointerEvent): void {
     move(m) {
       if (!ghost && Math.hypot(m.clientX - start.x, m.clientY - start.y) < 5) return;
       if (!ghost) {
-        document.body.append((ghost = el("div", "ghost", blockIcon(kind, 16), el("span", "", from.textContent || from.getAttribute("aria-label") || ""))));
+        document.body.append((ghost = el("div", "ghost", blockIcon(kind, 16), el("span", "", blockKind(kind)?.title ?? from.getAttribute("aria-label") ?? ""))));
         rail.classList.add("takes");
       }
       // Over the toolbar it stands beside it: the place it would go to shows, and its name.

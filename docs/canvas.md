@@ -44,7 +44,7 @@ A dim one cannot be used on this canvas, such as the pipeline you are in. Its to
 | To | Do |
 |---|---|
 | Run what is not done | **Run All**. Branches run side by side |
-| Run one block again, for another result | The ▶ in its title bar |
+| Run one block, or run it again for another result | The ▶ in its title bar. What it needs before it runs first, if that is not done. The blocks after it do not run: press ▶ on the last one you want, or **Run All** |
 | Go through a block's results | The arrows under its picture. The one shown goes on to the blocks after it |
 | Choose among results before going on | A **Pick** block: the run waits there for your click |
 | Stop | **Stop**, or the ■ on a block. What is already made is kept |
@@ -85,6 +85,23 @@ Both send a picture to the service in **Provider**, with the same keys as Text t
 A views picture wired into **Edit image** is changed on all four sides alike, and is a views picture still. Before a run, the cost of a change to a picture that is still to be made is said as the most it can be: "up to".
 
 OpenAI lists no price for a picture of 2048 by 2048. The figure is what EDGEfab's own pictures of that size took at high quality; for the other qualities it is worked out from that.
+
+## Effect picture
+
+**EDGEfx: Effect picture** draws an effect for the game from words: 64 frames of one motion in one picture, 8 by 8. The block plays them, about two seconds from start to end, as EDGEfx does by default.
+
+| | |
+|---|---|
+| **Words** | One thing and how it moves, such as `a burst of magic with curling sparks`. Leave colours out: it is drawn in white and grey, and the effect gives it its colour |
+| **Looks like** | A picture to go by, if you want: its shape and character, not its colours |
+| Out | An effect picture. It is a picture too, so it goes wherever one does. **Edit image** changes it in every frame, **Upscale** makes it larger, and both give an effect picture again |
+| One costs about | $0.11 with OpenAI at high quality; $0.05 with Google Gemini, and what the model thinks first. The same as a views picture |
+
+What the service draws is made ready as EDGEfx does it: the black becomes clear, and each frame fades out towards its edge.
+
+**To use it in the game today:** in EDGEfx, make an effect with **Create**, press **Picture...** on it, then **Use an Image of Your Own...**, and take the file from the block's folder in the pipeline's results (`<name>.factory`, beside the pipeline). Its name ends in `8x8.png`, so EDGEfx knows its grid.
+
+**EDGEfx: Effect**, **Change effect** and **Play in the game** can be laid out and wired. They do that for you once EDGEfx can be asked by other extensions ([EDGEfx #1](https://github.com/Edgemodders/EDGEfx/issues/1)).
 
 ## The order of reference pictures
 

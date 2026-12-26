@@ -11,11 +11,12 @@ import { Pipeline, newPipeline, parsePipeline, serializePipeline } from "../src/
 import { flatten, insideOf, pipelineKind, withFullPaths } from "../src/core/pipes";
 import { Value, World, evaluate } from "../src/core/state";
 import { upscale } from "../src/run/local";
-import { editImage, imageToViews, textToImage } from "../src/run/images";
+import { editImage, effectPicture, imageToViews, textToImage } from "../src/run/images";
 import { pictureOf } from "../src/run/pictures";
 import { enlarge } from "../src/run/resize";
 import { Runner, Worker } from "../src/run/runner";
 import { sizeLike } from "../src/run/service";
+import { onBlack, readySheet } from "../src/run/sheet";
 import { Store, resultsFolder } from "../src/run/store";
 
 const add = (id: string, kind: string, settings = {}): Op => ({ op: "add", id, kind, x: 0, y: 0, settings });
@@ -467,6 +468,67 @@ test("a picture changed by words, and its four views: what is asked, how large, 
   await t.runner.start(["b5"]);
   await until(() => t.status("b5") === "failed" && !t.runner.busy);
   assert.match(t.runner.see().get("b5")!.failure!, /^The picture is not a PNG or a JPEG/);
+});
+
+test("an effect picture: what is asked, the sheet made of what comes back, and what is sent on to change it", async (c) => {
+  // 64 cells of 8 by 8, a grey spot in the middle of each, lighter from cell to cell; or nothing but black.
+  let black = false;
+  const drawn = () => {
+    const p = new PNG({ width: 64, height: 64 });
+    for (let i = 0; i < 64 * 64; i++) {
+      const [x, y] = [i % 64, Math.floor(i / 64)];
+      const spot = !black && [3, 4].includes(x % 8) && [3, 4].includes(y % 8);
+      const v = spot ? 64 + 3 * (Math.floor(x / 8) + 8 * Math.floor(y / 8)) : 0;
+      p.data.set([v, v, v, 255], i * 4);
+    }
+    return PNG.sync.write(p);
+  };
+  const bodies: string[] = [];
+  const server = http.createServer((req, res) => {
+    let body = "";
+    req.setEncoding("latin1").on("data", (d) => (body += d)).on("end", () => {
+      bodies.push(body);
+      res.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify({ data: [{ b64_json: drawn().toString("base64") }] }));
+    });
+  });
+  await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+  c.after(() => server.close());
+  const base = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
+  const t = bench([
+    add("b1", "text", { text: "a burst of magic," }), add("b2", "edgefx-effect-picture"), wire("b1", "text", "b2", "words"),
+    add("b3", "text", { text: "more sparks" }), add("b4", "edit-image"), wire("b2", "sheet", "b4", "image"), wire("b3", "text", "b4", "edit"),
+    add("b5", "upscale"), wire("b4", "image", "b5", "image"),
+  ], { "edgefx-effect-picture": effectPicture(base), "edit-image": editImage(base), upscale });
+  await t.runner.start(["b5"]);
+  await until(() => t.status("b5") === "done" && !t.runner.busy);
+  assert.equal(t.asked[0].toFixed(3), "0.214", "two pictures of 2048 by 2048");
+  assert.match(bodies[0], /Each cell shows a burst of magic, always the same one/);
+  assert.match(bodies[0], /"size":"2048x2048"/);
+  assert.doesNotMatch(bodies[0], /The picture sent/, "none was");
+  assert.match(bodies[1], /Change what the animation shows: more sparks\..*8 by 8|8 by 8.*Change what the animation shows: more sparks\./s);
+  const [sheet, changed, large] = [t.store.takes("b2")[0].outputs.sheet, t.store.takes("b4")[0].outputs.image, t.store.takes("b5")[0].outputs.image];
+  assert.deepEqual([sheet.type, changed.type, large.type], ["sheet", "sheet", "sheet"]);
+  for (const v of [sheet, changed, large]) assert.match(path.basename(v.file!), /8x8\.png$/, "EDGEfx reads the grid from the name");
+  const at = (p: PNG, x: number, y: number) => [...p.data.subarray((y * p.width + x) * 4, (y * p.width + x) * 4 + 4)];
+  const made = PNG.sync.read(fs.readFileSync(sheet.file!));
+  assert.deepEqual(at(made, 0, 0), [0, 0, 0, 0], "the black is clear");
+  assert.deepEqual(at(made, 60, 60), [255, 255, 255, 255], "the brightest is white");
+  assert.ok(at(made, 4, 4)[3] > 0 && at(made, 4, 4)[3] < 128, "a darker one is see-through");
+  // What was sent to be changed: the sheet on black, nothing clear.
+  const from = bodies[1].indexOf("\x89PNG");
+  const sent = PNG.sync.read(Buffer.from(bodies[1].slice(from, bodies[1].indexOf("IEND", from) + 8), "latin1"));
+  assert.ok(sent.data.every((v, i) => i % 4 !== 3 || v === 255));
+  assert.deepEqual(at(sent, 60, 60), [255, 255, 255, 255]);
+
+  // One that cannot be made a sheet is kept as it came, as it was paid for, and the block says so.
+  black = true;
+  await t.runner.start(["b2"]);
+  await until(() => t.status("b2") === "failed" && !t.runner.busy);
+  assert.match(t.runner.see().get("b2")!.failure!, /empty.*other words/);
+  assert.equal(t.store.takes("b2").length, 2);
+  assert.match(path.basename(t.store.takes("b2")[1].outputs.sheet.file!), /^t2-sheet\.png$/);
+  assert.equal(readySheet({ width: 8, height: 8, data: new Uint8Array(256) }), undefined);
+  assert.deepEqual([...onBlack({ width: 1, height: 1, data: new Uint8Array([200, 100, 0, 128]) }).data], [100, 50, 0, 255]);
 });
 
 test("the size asked for is like the picture given, within what the services take", () => {

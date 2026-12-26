@@ -4,7 +4,7 @@ title: Blocks and groups
 
 # Blocks and groups
 
-The **Blocks** view in the side bar, and the drawer on the canvas, show the same groups: one for each EDGE tool, those for words, pictures, models and the game, and any you make.
+The **Blocks** view in the side bar, and the drawer on the canvas, show the same groups: one for each EDGE tool, those for words, pictures, models and the game, and any you make. In a tool's own group a block is listed without the tool's name; on the canvas its title says it, such as **EDGEfx: Effect**.
 
 ## The drawer on the canvas
 

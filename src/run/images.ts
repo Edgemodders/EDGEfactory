@@ -1,13 +1,17 @@
-// The blocks that ask an image service for pictures: Text to image, Edit image and Image to views. Each says
+// The blocks that ask an image service for pictures: Text to image, Edit image, Image to views and Effect picture. Each says
 // what it asks for; whichever service the block's Provider setting names draws it.
 import * as fs from "node:fs";
+import { SHEET_ENDING, editSheetPrompt, sheetPrompt } from "../core/sheet";
 import { Value } from "../core/state";
 import { editPrompt, viewsPrompt } from "../core/views";
 import { gemini } from "./gemini";
 import { openai } from "./openai";
+import { onThread } from "./picture-thread";
 import { pictureOf } from "./pictures";
 import { Coming, Work, Worker } from "./runner";
 import { Asked, ImageService, LARGE, Size, eachPicture, readPictures, sizeLike } from "./service";
+
+type Drawable = "image" | "views" | "sheet";
 
 interface Job {
   /** The input whose pictures are sent with the words, and what to call them. */
@@ -18,7 +22,7 @@ interface Job {
   size(settings: Work["settings"], coming: Coming): Size & { upTo?: boolean };
   prompt(inputs: Work["inputs"]): string;
   /** Where the picture goes out, and as what. */
-  gives(inputs: Work["inputs"]): { port: string; type: "image" | "views" };
+  gives(inputs: Work["inputs"]): { port: string; type: Drawable };
 }
 
 const words = (values: readonly Value[] | undefined): string => values?.[0]?.text ?? "";
@@ -36,8 +40,8 @@ const TEXT_TO_IMAGE: Job = {
 const EDIT_IMAGE: Job = {
   sends: "image", called: "the picture sent", name: () => "The picture",
   size: (_, coming) => sizeOf(coming.image?.[0]),
-  prompt: (inputs) => editPrompt(words(inputs.edit), inputs.image[0].type === "views"),
-  gives: (inputs) => ({ port: "image", type: inputs.image[0].type === "views" ? "views" : "image" }),
+  prompt: ({ image: [{ type }], edit }) => (type === "sheet" ? editSheetPrompt(words(edit)) : editPrompt(words(edit), type === "views")),
+  gives: (inputs) => ({ port: "image", type: inputs.image[0].type as Drawable }),
 };
 
 const IMAGE_TO_VIEWS: Job = {
@@ -45,6 +49,13 @@ const IMAGE_TO_VIEWS: Job = {
   size: () => LARGE,
   prompt: (inputs) => viewsPrompt(words(inputs.notes)),
   gives: () => ({ port: "views", type: "views" }),
+};
+
+const EFFECT_PICTURE: Job = {
+  sends: "like", called: "the picture sent", name: () => "The picture",
+  size: () => LARGE,
+  prompt: (inputs) => sheetPrompt(words(inputs.words), !!inputs.like?.length),
+  gives: () => ({ port: "sheet", type: "sheet" }),
 };
 
 /** The size of a change to a picture; the most it can be while the picture is still to be made. */
@@ -79,7 +90,12 @@ function drawing(job: Job, base?: string): Worker {
       const { port, type } = job.gives(inputs);
       await eachPicture(Number(settings.count), async () => {
         const { bytes, ending, model, usd } = await service.draw(ask, key!, signal);
-        await keep({ outputs: { [port]: { type, bytes, ending } }, service: service.id, model, usd });
+        const about = { service: service.id, model, usd };
+        if (type !== "sheet") return keep({ outputs: { [port]: { type, bytes, ending } }, ...about });
+        // Not stopped by Stop: the picture is paid for. As it came when nothing can be made of it, for the same reason.
+        const sheet = await onThread({ does: "sheet", bytes }).catch(() => undefined);
+        await keep({ outputs: { [port]: { type, bytes: sheet ?? bytes, ending: sheet ? SHEET_ENDING : ending } }, ...about });
+        if (!sheet) throw new Error("The picture that came back is empty, or cannot be read. Try other words");
       });
     },
   };
@@ -88,4 +104,5 @@ function drawing(job: Job, base?: string): Worker {
 /** `base` is a stand-in's address for every service, for the tests; none: each service's own. */
 export const textToImage = (base?: string): Worker => drawing(TEXT_TO_IMAGE, base);
 export const editImage = (base?: string): Worker => drawing(EDIT_IMAGE, base);
+export const effectPicture = (base?: string): Worker => drawing(EFFECT_PICTURE, base);
 export const imageToViews = (base?: string): Worker => drawing(IMAGE_TO_VIEWS, base);

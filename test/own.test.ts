@@ -7,7 +7,7 @@ import * as path from "node:path";
 import { PNG } from "pngjs";
 import { BlockFiles, codeHash } from "../src/blocks/files";
 import { BLOCK_KINDS, GROUPS, MY_BLOCKS, blockKind } from "../src/core/blocks";
-import { NO_LAYOUT, addGroup, groupOf, groupsOf, nameProblem, place, readLayout, removeGroup, renameGroup, showOnly } from "../src/core/groups";
+import { NO_LAYOUT, addGroup, groupOf, groupsOf, nameIn, nameProblem, place, readLayout, removeGroup, renameGroup, showOnly } from "../src/core/groups";
 import { fillPrompt, newKind, readOwn } from "../src/core/own";
 import { ownWorker } from "../src/run/own";
 import { Work, Worker } from "../src/run/runner";
@@ -22,6 +22,12 @@ const NAMES = {
 };
 const CODE = 'export default async ({ settings, inputs }) => ({ names: (settings.how === "loud" ? inputs.prompt.text.toUpperCase() : inputs.prompt.text) + " one" });';
 const LOOK = { title: "Poster", description: "", inputs: [{ id: "about", title: "About", accepts: ["text"] }, { id: "like", title: "Like", accepts: ["image"], optional: true }], outputs: [{ id: "poster", title: "Poster", type: "image" }], settings: { era: { type: "string", title: "Era", default: "2077" } }, prompt: "A poster of {{about}}, {{era}}" };
+
+test("a tool's name is not said again in its own group, and is in any other", () => {
+  assert.deepEqual(BLOCK_KINDS.filter((k) => k.group.startsWith("EDGE")).map((k) => nameIn(k.group, k.title)), ["Make a prop", "Game materials", "New material", "Effect picture", "Effect", "Change effect", "Play in the game"]);
+  assert.equal(nameIn("Mine", kind("edgemat-new-material").title), "EDGEmat: New material");
+  assert.equal(nameIn("Text", "Text to image"), "Text to image");
+});
 
 test("groups: made, filled from any group, renamed, hidden and removed, with every block somewhere", () => {
   const [a, b] = [kind("text"), kind("upscale")];

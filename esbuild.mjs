@@ -1,4 +1,4 @@
-// Bundles the extension (CommonJS, VS Code's module loader), what it runs outside its own thread (the resize
+// Bundles the extension (CommonJS, VS Code's module loader), what it runs outside its own thread (the picture
 // worker, the host of a block's script), its pages (dist/webview) and the MCP server, one file with the MCP SDK
 // and zod inside, their notices beside it (dist/mcp). `node esbuild.mjs --watch` rebuilds on change; `--tests` bundles test/*.test.ts for `node --test "dist-test/*.test.cjs"`; `--production`
 // (vsce's prepublish) minifies, with no source maps.
@@ -33,8 +33,8 @@ const testBuild = {
   logLevel: "warning",
 };
 
-/** Upscale's work, on a thread of its own (src/run/local.ts), and what runs a block's script (src/run/script.ts). */
-const beside = (outdir) => ({ ...extension, entryPoints: ["src/run/resize-worker.ts", "src/run/script-host.ts"], outfile: undefined, outdir, external: [] });
+/** Work on pictures, on a thread of its own (src/run/picture-thread.ts), and what runs a block's script (src/run/script.ts). */
+const beside = (outdir) => ({ ...extension, entryPoints: ["src/run/picture-worker.ts", "src/run/script-host.ts"], outfile: undefined, outdir, external: [] });
 
 const server = {
   ...common,

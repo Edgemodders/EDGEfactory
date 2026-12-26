@@ -276,7 +276,8 @@ export function checkPipeline(p: Pipeline): Problem[] {
 }
 
 function misfit(type: WireType, input: InputPort, kind: BlockKind): string {
-  const tip = type === "image" && input.accepts.includes("views") ? ". Put an Image to views block between them"
+  const tip = type === "text" && input.accepts.includes("sheet") ? ". Put an EDGEfx: Effect picture block between them"
+    : type === "image" && input.accepts.includes("views") ? ". Put an Image to views block between them"
     : type === "text" && input.accepts.includes("image") ? ". Put a Text to image block between them" : "";
   return `${kind.title} takes ${typeNames(input.accepts)} at "${input.title}", not ${typeName(type)}${tip}`;
 }

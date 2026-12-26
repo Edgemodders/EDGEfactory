@@ -4,6 +4,7 @@ import * as path from "node:path";
 import { Catalogue } from "./catalogue";
 import { BlockKind, RUNNER_NAMES } from "./core/blocks";
 import { usualFolder } from "./core/groupFolder";
+import { nameIn } from "./core/groups";
 import { FILE_ENDING, newPipeline, serializePipeline, withEnding } from "./core/pipeline";
 import { DESK, deskFiles, deskFolder, fileNameProblem, onDesk } from "./desk";
 import { CANVAS_VIEW_TYPE } from "./editor";
@@ -338,7 +339,7 @@ export class BlocksView implements vscode.TreeDataProvider<Row>, vscode.TreeDrag
       if (group?.own && !group.kinds.length) item.description = "drag blocks here";
       return item;
     }
-    const item = new vscode.TreeItem(row.title);
+    const item = new vscode.TreeItem(nameIn(this.blocks.groupOf(row), row.title));
     item.id = row.kind;
     item.tooltip = `${row.description}\n${RUNNER_NAMES[row.runner]}.\n\nDouble-click to add it to the canvas.`;
     item.contextValue = row.own ? "block own" : "block";

@@ -256,6 +256,22 @@ Asked for by the owner on 2026-12-26: a place under the drawers' buttons for blo
 | Listed at once | `PipelinesView.made` tells the view itself. Before, one saved on the Desk was not listed until the window was left and come back to: nothing watched the Desk, which has a watcher of its own now |
 | A search under way | What it finds may be from before a change, so a change makes the next `list()` look again |
 
+## EDGEfx's blocks, their first part, as built (EDGEfactory 0.18.0)
+
+The plan is below, "EDGEfx's blocks: the plan". EDGEfx gives other extensions nothing to call yet, so what needs nothing from it came first, at the owner's request on 2026-12-26.
+
+| Part | How |
+|---|---|
+| Effect picture | A job of `src/run/images.ts`, so both services, the cost question and the keys are as for the other pictures. Its words (`sheetPrompt` in `src/core/sheet.ts`) and what is done with the picture (`readySheet` in `src/run/sheet.ts`) are EDGEfx's own, copied from its `src/work/words.ts` at 5a8b4ff. Compared on 2026-12-26: the same words, and the same bytes from the same picture. EDGEfx's own are called once its API has them |
+| Off the main thread | `src/run/picture-worker.ts`, which was Upscale's thread: 0.2 seconds of sums for a sheet, and more for the PNG |
+| One that cannot be made a sheet | Kept as it came, since it is paid for, and the block says so |
+| Its name | It ends in `8x8.png`: EDGEfx reads the grid from the name |
+| Changed or sent along | Put on black first: it is clear where it is dark. Edit image asks for the whole sheet again and makes it ready again |
+| Playing | Two CSS animations of eight steps, one along the row and one down the rows (`framed` in `src/webview/canvas.ts`). Two seconds for all 64. EDGEfx's session confirmed the order and the time: a sheet from words plays once over each particle's life, 2 seconds by default |
+| Effect, Change effect, Play in the game | In the catalogue with their ports and settings, taken from EDGEfx's `fx_create`, `fx_change` and `fx_play`. They do not run yet |
+| Names | `nameIn` in `src/core/groups.ts`: a tool's own group lists its blocks without the tool's name, in the drawer and the Blocks view. In any other group, in the search on the paper and in a block's title it stays |
+| Not seen in a real call yet | An effect picture from EDGEfactory, with either service: the hand test makes the first. EDGEfx has made them with OpenAI. How well Google draws one is not known |
+
 ## F3 Images to a model: the plan (agreed with the owner 2026-12-25)
 
 **Goal:** from a picture to a textured 3D model, on the canvas, the model seen turning in its block. Asked for by the owner with the EDGEfx blocks below.

@@ -60,6 +60,8 @@ const picture = (side, n) => { const p = new PNG({ width: side, height: side });
 /** Four quarters, for a views picture. */
 const quarters = (side) => { const p = new PNG({ width: side, height: side }); for (let i = 0; i < p.data.length; i += 4) { const n = i / 4; p.data.set([[90, 150, 60, 190][(n % side >= side / 2) + 2 * (n >= side * side / 2)], 150, 170, 255], i); } return PNG.sync.write(p); };
 const VIEWS = quarters(2048);
+/** An effect picture as a service draws it: 64 frames on black, a spot that grows. */
+const FRAMES = (() => { const p = new PNG({ width: 2048, height: 2048 }); for (let i = 0; i < p.data.length; i += 4) { const [x, y] = [(i / 4) % 2048, Math.floor(i / 8192)]; const n = Math.floor(x / 256) + 8 * Math.floor(y / 256); const v = Math.hypot((x % 256) - 128, (y % 256) - 128) < 8 + n ? 230 : 0; p.data.set([v, v, v, 255], i); } return PNG.sync.write(p); })();
 const service = { calls: [], wait: 1500, refuse: '' };
 const standIn = http.createServer((req, res) => {
   let body = '';
@@ -67,7 +69,7 @@ const standIn = http.createServer((req, res) => {
     const google = req.url === '/v1beta/interactions';
     const n = service.calls.push({ key: req.headers.authorization ?? req.headers['x-goog-api-key'], body, url: req.url });
     const answer = service.refuse ? [400, { error: { message: service.refuse } }] : google ? [200, { status: 'completed', steps: [{ type: 'model_output', content: [{ type: 'image', data: picture(128, n).toString('base64') }] }] }]
-      : [200, { data: [{ b64_json: (/2 by 2 grid/.test(body) ? VIEWS : picture(128, n)).toString('base64') }], usage: { output_tokens: 1449, input_tokens: 20 } }];
+      : [200, { data: [{ b64_json: (/sprite sheet/.test(body) ? FRAMES : /2 by 2 grid/.test(body) ? VIEWS : picture(128, n)).toString('base64') }], usage: { output_tokens: 1449, input_tokens: 20 } }];
     setTimeout(() => res.writeHead(answer[0], { 'Content-Type': 'application/json' }).end(JSON.stringify(answer[1])), service.wait);
   });
 });
@@ -251,7 +253,7 @@ try {
     const b = await boxOf(collapse);
     if (b) await click(b.x, b.y);
   }
-  check(await until(async () => (await blockRows()) === 'Inputs, Images, 3D, EDGEfab, EDGEmat, Game, Flow'), `Collapse All leaves the groups: ${await blockRows()}`);
+  check(await until(async () => (await blockRows()) === 'Inputs, Images, 3D, EDGEfab, EDGEmat, EDGEfx, Game, Flow'), `Collapse All leaves the groups: ${await blockRows()}`);
   await press(`${pane}.querySelector('.action-label[aria-label^="Expand All"]')`);
   check(await until(async () => /^Inputs, Text, .*Image to 3D/.test(await blockRows())), 'Expand All opens every group');
   if (PART === 'canvas') {
@@ -272,6 +274,8 @@ try {
   const drawerX = () => ask(`${q('#palette')}.getBoundingClientRect().right`);
   const every = await openGroups();
   check(/^Inputs, Images, .*Flow$/.test(every), `the drawer is out, every group open: ${every}`);
+  const named = await ask("[...d.querySelectorAll('#palette .group')].filter((g) => /^EDGE/.test(g.textContent)).map((g) => `${g.textContent}: ${[...g.closest('h3').nextElementSibling.children].map((k) => k.textContent).join(', ')}`).join('; ')");
+  check(named === 'EDGEfab: Make a prop, Game materials; EDGEmat: New material; EDGEfx: Effect picture, Effect, Change effect, Play in the game', `a tool's own group does not say its name again on each block: ${named}`);
   await pressIn(q('#palette [aria-label="Collapse All"]'));
   check((await openGroups()) === '' && (await ask(`${q('#palette [data-kind]')}.getBoundingClientRect().height`)) === 0, 'Collapse All closes the groups in the drawer');
   await pressIn("[...d.querySelectorAll('#palette .group')].find((g) => g.innerText === 'Images')");
@@ -1077,6 +1081,7 @@ try {
   await shoot('quick-drag.png');
   await drop(to);
   to = await at(tool('Text to image'), 0.5, 0.1);
+  await ask(`${row('Note')}.scrollIntoView({ block: 'nearest' }) ?? 1`); // the last of the list, below its edge
   await drag(await at(row('Note')), to);
   await drop(to);
   await show('Pipelines');
@@ -1260,6 +1265,28 @@ try {
   check((await named('b2')) === 'Front Left Back Right' && (await named('b4')) === 'Front Left Back Right' && (await named('b5')) === 'Front Left Back Right', `each view is named, in a Pick too: ${await named('b4')}`);
   check(service.calls.slice(-2).every((c) => c.url === '/v1/images/edits' && /2048x2048/.test(c.body)), 'both are asked for at 2048 by 2048');
   await shoot('views.png');
+  await key('w', 2);
+  // An effect picture plays in its block, made larger and in a Pick too; EDGEfx's other blocks can be wired after it.
+  fs.writeFileSync(path.join(work, 'magic.factory.json'), JSON.stringify({ format: 1, name: 'magic', blocks: [{ id: 'b1', kind: 'text', x: 0, y: 0, settings: { text: 'a burst of magic' } }, { id: 'b2', kind: 'edgefx-effect-picture', x: 320, y: 0, settings: {} }, { id: 'b3', kind: 'upscale', x: 640, y: 0, settings: {} }, { id: 'b4', kind: 'pick', x: 960, y: 0, settings: {} }, { id: 'b5', kind: 'edgefx-effect', x: 1280, y: 0, settings: {} }, { id: 'b6', kind: 'edgefx-play', x: 1600, y: 0, settings: {} }], wires: [['b1.text', 'b2.words'], ['b2.sheet', 'b3.image'], ['b3.image', 'b4.in'], ['b4.out', 'b5.picture'], ['b5.effect', 'b6.effect']].map(([from, to]) => ({ from: ends(from), to: ends(to) })) }));
+  await until(() => boxOf(pipeRow('magic')));
+  await press(pipeRow('magic'));
+  await openPage();
+  await until(async () => (await count('.block')) === 6);
+  check((await count('#wires .wrong, .block.wrong:not([data-id="b4"])')) === 0, 'an effect picture is wired on to an effect and to the game');
+  await pressIn(`[...${block('b2')}.querySelectorAll('button')].find((b) => /^Run this block/.test(b.title))`);
+  const magic = await goes('Make It');
+  check(/1 call to OpenAI, about \$0\.11/.test(magic), `an effect picture is one paid picture: ${magic.replaceAll('\n', ' ').slice(0, 200)}`);
+  check(await until(async () => (await state('b2')) === 'done'), 'an effect picture is made');
+  await pressIn(inBar('Run All'));
+  check(await until(async () => (await state('b3')) === 'done' && (await state('b4')) === 'pick'), 'it is made larger, and waits in a Pick');
+  const frame = (id) => ask(`(() => { const s = ${block(id)}.querySelector('.sheet'), i = s?.querySelector('img'); if (!i) return ''; const [a, b] = [s.getBoundingClientRect(), i.getBoundingClientRect()]; return [Math.round(b.width / a.width), Math.round((a.top - b.top) / a.height) * 8 + Math.round((a.left - b.left) / a.width)].join(); })()`);
+  for (const id of ['b2', 'b3', 'b4']) {
+    const seen = [];
+    for (let i = 0; i < 6; i++) { seen.push(await frame(id)); await wait(130); }
+    const shown = seen.map((s) => Number(s.split(',')[1]));
+    check(seen.every((s) => /^8,\d+$/.test(s)) && shown.every((n) => n >= 0 && n < 64) && new Set(shown).size >= 4, `${id} plays it, a frame at a time: ${shown}`);
+  }
+  await shoot('effect-picture.png');
   await key('w', 2);
   await until(async () => boxOf(pipeRow('nest')));
   await press(pipeRow('nest'));

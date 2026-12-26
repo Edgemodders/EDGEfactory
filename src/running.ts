@@ -11,10 +11,11 @@ import { Op } from "./core/ops";
 import { Block, Pipeline, findBlock, newPipeline, titleOf } from "./core/pipeline";
 import { Flat, Spot, flatten } from "./core/pipes";
 import { Progress, Take, Value, World, isPick, makesTakes } from "./core/state";
+import { isPicture } from "./core/types";
 import { SERVICES, serviceKey } from "./keys";
 import { BlockView, TakeView } from "./messages";
 import { upscale } from "./run/local";
-import { editImage, imageToViews, textToImage } from "./run/images";
+import { editImage, effectPicture, imageToViews, textToImage } from "./run/images";
 import { ownWorker } from "./run/own";
 import { pictureOf } from "./run/pictures";
 import { Estimate, Runner, Seen, Trouble, Worker } from "./run/runner";
@@ -23,7 +24,7 @@ import { Store, resultsFolder } from "./run/store";
 /** A stand-in for the image services, for the tests: on this PC only, and no real key goes to it. */
 const STAND_IN = /^http:\/\/127\.0\.0\.1:\d+$/.exec(process.env.EDGEFACTORY_IMAGES ?? "")?.[0];
 const PICTURES = textToImage(STAND_IN);
-const WORKERS: Record<string, Worker> = { upscale, "text-to-image": PICTURES, "edit-image": editImage(STAND_IN), "image-to-views": imageToViews(STAND_IN) };
+const WORKERS: Record<string, Worker> = { upscale, "text-to-image": PICTURES, "edit-image": editImage(STAND_IN), "image-to-views": imageToViews(STAND_IN), "edgefx-effect-picture": effectPicture(STAND_IN) };
 const ALLOWED_KEY = "edgefactory.allowedScripts";
 /** The largest picture from outside the results folder shown in its block. */
 const PREVIEW_LIMIT = 16 * 1024 * 1024;
@@ -314,9 +315,9 @@ export class Run {
       const end = portAt(at.path, o.id, flat);
       const v = seen.get(end.block)?.outputs[end.port];
       if (!v) return [];
-      const picture = v.file && (v.type === "image" || v.type === "views") ? (this.store.holds(v.file) ? address(v.file) : this.preview(v.file)) : undefined;
+      const picture = v.file && isPicture(v.type) ? (this.store.holds(v.file) ? address(v.file) : this.preview(v.file)) : undefined;
       const text = picture ? undefined : v.text ?? (v.file && path.basename(v.file));
-      return [{ port: o.id, title: o.title, ...(picture ? { url: picture, ...(v.type === "views" ? { views: true } : {}) } : {}), ...(text ? { text: text.slice(0, 2000) } : {}) }];
+      return [{ port: o.id, title: o.title, ...(picture ? { url: picture, type: v.type } : {}), ...(text ? { text: text.slice(0, 2000) } : {}) }];
     });
     const picks = all.filter((x) => isPick(x.block.kind) && x.s.takes.length).map((x) => {
       const v = this.view(x.s, address);
@@ -336,7 +337,7 @@ export class Run {
       const image = imageIn(t.outputs);
       const first = Object.values(t.outputs)[0];
       const text = image ? undefined : first?.text ?? (first?.file && path.basename(first.file));
-      return { id: t.id, ...(image ? { url: address(image.file!), ...(image.type === "views" ? { views: true } : {}) } : {}), ...(text ? { text: text.slice(0, 2000) } : {}), about: aboutTake(t) };
+      return { id: t.id, ...(image ? { url: address(image.file!), type: image.type } : {}), ...(text ? { text: text.slice(0, 2000) } : {}), about: aboutTake(t) };
     });
     const own = s.takes.length || s.picksFrom ? undefined : imageIn(s.outputs);
     const url = own && this.preview(own.file!);
@@ -372,7 +373,7 @@ export class Run {
 /** The port of the block that has it, for a port of a pipeline block at a place. */
 const portAt = ([block, ...inside]: readonly string[], port: string, flat: Flat) => flat.end({ block, port: [...inside, port].join(".") });
 
-const imageIn = (outputs: Record<string, Value> | undefined): Value | undefined => Object.values(outputs ?? {}).find((v) => (v.type === "image" || v.type === "views") && v.file);
+const imageIn = (outputs: Record<string, Value> | undefined): Value | undefined => Object.values(outputs ?? {}).find((v) => isPicture(v.type) && v.file);
 
 const dollars = (usd: number, upTo?: boolean): string => (usd < 0.01 ? "less than $0.01" : `${upTo ? "up to" : "about"} $${usd.toFixed(2)}`);
 

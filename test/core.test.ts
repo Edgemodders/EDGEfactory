@@ -119,6 +119,13 @@ test("types: what fits, what does not, and what follows its input", () => {
   assert.equal(outputType(views, at("b4", "image")), "views");
   assert.equal(outputType(views, at("b5", "out")), "views");
   assert.equal(outputType(p, at("b5", "out")), "any");
+  // An effect picture is one still when it is made larger, and goes wherever a picture does.
+  const fx = applyOps(newPipeline("F"), [add("b1", "text"), add("b2", "edgefx-effect-picture"), add("b3", "upscale"), add("b4", "edgefx-effect"), add("b5", "text-to-image"), add("b6", "edgefx-play"), add("b7", "edgefx-play"),
+    wire("b1", "text", "b2", "words"), wire("b2", "sheet", "b3", "image"), wire("b3", "image", "b4", "picture"), wire("b2", "sheet", "b5", "references"), wire("b4", "effect", "b6", "effect")]);
+  assert.equal(texts(fx), "");
+  assert.equal(outputType(fx, at("b3", "image")), "sheet");
+  assert.match(wireProblem(fx, at("b5", "image"), at("b7", "effect"))!, /takes an effect at .*not an image/);
+  assert.match(wireProblem(applyOps(fx, [{ op: "disconnect", from: at("b3", "image"), to: at("b4", "picture") }]), at("b1", "text"), at("b4", "picture"))!, /Put an EDGEfx: Effect picture block between/);
   // A Pick that already feeds an image input refuses words: they would arrive there.
   const picked = applyOps(p, [wire("b5", "out", "b2", "image")]);
   assert.match(wireProblem(picked, at("b1", "text"), at("b5", "in"))!, /not text/);

@@ -1,16 +1,18 @@
 // What travels along a wire (docs/design.md, "What travels along a wire"). A port's type decides which
 // wires fit. No VS Code and no page in here: the core is shared with the MCP server (F5).
 
-export type PortType = "text" | "image" | "views" | "model" | "prop" | "material" | "project" | "gameobject";
+export type PortType = "text" | "image" | "views" | "sheet" | "model" | "prop" | "material" | "effect" | "project" | "gameobject";
 
 /** Each type's name in words, as the canvas says it. */
 export const TYPE_NAMES: Record<PortType, string> = {
   text: "text",
   image: "an image",
   views: "a views picture",
+  sheet: "an effect picture",
   model: "a 3D model",
   prop: "a prop",
   material: "a material",
+  effect: "an effect",
   project: "a project",
   gameobject: "a game object",
 };
@@ -29,11 +31,13 @@ export function typeNames(ts: readonly WireType[]): string {
 }
 
 /**
- * Whether what comes out as `from` may go into a port that takes `accepts`. A views picture is still a
- * picture, so it goes where an image is wanted; an image is not a views picture until an Image to views
- * block has made it one.
+ * Whether what comes out as `from` may go into a port that takes `accepts`. A views picture and an effect picture
+ * are still pictures, so they go where an image is wanted; an image is neither until a block has made it one.
  */
 export function fits(from: WireType, accepts: readonly WireType[]): boolean {
   if (from === "any" || accepts.includes("any") || accepts.includes(from)) return true;
-  return from === "views" && accepts.includes("image");
+  return isPicture(from) && accepts.includes("image");
 }
+
+/** Whether it is a picture, of whatever kind: a PNG or a JPEG that can be shown. */
+export const isPicture = (type: WireType): type is "image" | "views" | "sheet" => type === "image" || type === "views" || type === "sheet";
