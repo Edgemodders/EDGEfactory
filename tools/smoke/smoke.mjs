@@ -76,6 +76,8 @@ const standIn = http.createServer((req, res) => {
 await new Promise((r) => standIn.listen(0, '127.0.0.1', r));
 // The blocks folder and the MCP server's fixed place are under it: not this user's.
 env.LOCALAPPDATA = path.join(T, 'local');
+// Connect an Assistant looks for the assistants' settings here, never in this user's own. No Connect row is pressed.
+env.EDGEFACTORY_CONNECT_HOME = path.join(T, 'home');
 env.EDGEFACTORY_IMAGES = `http://127.0.0.1:${standIn.address().port}`;
 const dirs = ['--user-data-dir', path.join(T, 'ud'), '--extensions-dir', path.join(T, 'ex')];
 
@@ -569,6 +571,15 @@ try {
   await until(() => boxOf(menuItem('Show Groups')));
   check(!!(await boxOf(menuItem('Connect an Assistant'))), 'the ... menu has Show Groups... and Connect an Assistant (MCP)...');
   await shoot('menu.png');
+  fs.mkdirSync(path.join(env.EDGEFACTORY_CONNECT_HOME, '.codex'), { recursive: true });
+  fs.writeFileSync(path.join(env.EDGEFACTORY_CONNECT_HOME, '.claude.json'), JSON.stringify({ mcpServers: { edgefactory: {} } }));
+  await press(menuItem('Connect an Assistant'));
+  const offers = () => win.run("[...document.querySelectorAll('.quick-input-widget .monaco-list-row')].map((e) => [e.querySelector('.label-name')?.innerText.trim(), e.querySelector('.label-description')?.innerText.trim()].filter(Boolean).join(': ')).join('; ')");
+  check(await until(async () => /^Connect Claude Code: connected; Connect Codex.*; Copy the Claude Code command: .*; Copy the Codex command: .*; Copy a JSON entry: .*; Reveal the server file: /.test(await offers()), 60), `Connect an Assistant has a row for each assistant found, and says how each is connected: ${(await offers()).slice(0, 260)}`);
+  await shoot('connect.png');
+  await key('Escape');
+  await inHeader('More Actions');
+  await until(() => boxOf(menuItem('Show Groups')));
   await press(menuItem('Show Groups'));
   const entry = (name) => `[...document.querySelectorAll('.quick-input-widget .monaco-list-row')].find((e) => e.innerText.trim().startsWith('${name}'))`;
   await press(entry('Game'));

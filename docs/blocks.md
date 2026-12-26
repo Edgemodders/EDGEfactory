@@ -35,7 +35,7 @@ EDGEfactory's own blocks can have another name, description and page too, on thi
 
 ## Blocks of your own
 
-An assistant makes a block from your description, over MCP. **Connect an Assistant (MCP)...** in the Blocks view's **...** menu connects Claude Code, or gives the entry for another client. The server runs on this PC when the assistant starts it, and talks to that assistant only: it opens no port and has no keys.
+An assistant makes a block from your description, over MCP. **Connect an Assistant (MCP)...** in the Blocks view's **...** menu has a **Connect** row for each assistant found on this PC, Claude Code and Codex, with whether it is connected already; a row to copy each one's command; and a JSON entry for any other client. The server runs on this PC when the assistant starts it, and talks to that assistant only: it opens no port and has no keys.
 
 | Tool | What it does |
 |---|---|

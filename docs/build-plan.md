@@ -17,7 +17,7 @@ Read, in order: this repo's `CLAUDE.md`, the [design](design.html), this page. T
 | EDGEfx's buttons in a page | `../EDGEspace/tools/take-buttons.mjs` (writes the CSS into a TypeScript module), or link `media/buttons.css` from the webview as REDsave does |
 | The side bar's Search and Filter rule | `../REDsave/src/viewfilter.ts`, `../EDGEspace/src/viewFilter.ts`; the rule's wording in EDGEweb's `CLAUDE.md` |
 | A custom editor on a binary or rich document | `../REDcode/extensions/redcode/src/cr2wEditor.ts`, `../EDGEmat/extensions/edgemat/src/setupEditor.ts` (`CustomEditorProvider`, for when text editing does not fit) |
-| Connect an Assistant (F5) | `../REDsave/src/mcpconnect.ts`, EDGEfx's own |
+| Connect an Assistant (F5) | `src/connect.ts` is EDGEfx's at 8b0103a with the names changed (0.20.0, the owner's yes of 2026-12-26 for every EDGE tool): change it there first. The EDGE plugin does not carry EDGEfactory's server yet; both cases for it are in |
 | Calling another tool's code (F4) | EDGEfab's docs/tools-together.md; `@edgemodders/edgefab-core`, `@edgemodders/edgemat-core` (`../EDGEfab/packages`, `../EDGEmat/packages`) |
 | The Shadow Box from an extension (F4) | `../EDGEfab/packages/shadow-box/client/shadowBox.ts` (one file, copied unchanged) and EDGEfab's docs/shadow-box.md |
 | The shared key store (F2) | EDGEmat's `src/keys.ts`: REDcode's API, which asks the person first (agreed with the owner for F2, in place of a copy of REDnode's `tools/keys/keys.mjs`) |
