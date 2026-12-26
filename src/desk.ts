@@ -25,14 +25,17 @@ export function deskFiles(): string[] {
   }
 }
 
-/** Why a pipeline on the Desk cannot have this name: it names its file. */
-export function deskNameProblem(name: string): string | undefined {
+/** Why a pipeline on the Desk cannot have this name. */
+export const deskNameProblem = (name: string): string | undefined => fileNameProblem(name, deskFolder());
+
+/** Why a pipeline in a folder cannot have this name: it names its file. */
+export function fileNameProblem(name: string, folder: string): string | undefined {
   const n = name.trim();
   if (!n) return "Give the pipeline a name";
   if (n.length > 80) return "Use 80 letters or fewer";
   if (/[<>:"/\\|?*\u0000-\u001f]/.test(n)) return 'A name cannot have < > : " / \\ | ? or *';
   if (/^\.|\.$/.test(n) || /^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i.test(n)) return `Windows does not take "${n}" as a file's name`;
-  if (deskFiles().some((f) => path.basename(f).toLowerCase() === path.basename(deskFile(n)).toLowerCase())) return `There is a pipeline "${n}" on the Desk already`;
+  if (fs.existsSync(path.join(folder, `${n}${FILE_ENDING}`))) return `There is a pipeline "${n}" ${onDesk(path.join(folder, n)) ? "on the Desk" : "in that folder"} already`;
   return undefined;
 }
 

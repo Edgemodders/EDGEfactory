@@ -9,7 +9,7 @@ import { clearKey } from "./keys";
 import { HOME, VIEW_PAGES, pageForTab, urlOf } from "./docsPages";
 import { connectAssistant, installServer, registerWithEditor } from "./mcp";
 import { PropertiesView, showProperties } from "./properties";
-import { BlocksView, PipelineRow, PipelinesView, Row, createPipeline, doubleClick } from "./views";
+import { BlocksView, PipelineRow, PipelinesView, Row, doubleClick } from "./views";
 import { Pipes } from "./pipes";
 
 export function activate(context: vscode.ExtensionContext): void {
@@ -61,7 +61,8 @@ export function activate(context: vscode.ExtensionContext): void {
     blocks,
     chosen,
     vscode.window.registerWebviewViewProvider("edgefactory.properties", properties),
-    command("edgefactory.newPipeline", createPipeline),
+    command("edgefactory.newPipeline", () => pipelines.create()),
+    command("edgefactory.newPipelineInGroup", (group?: PipelineRow) => typeof group === "string" && pipelines.createIn(group)),
     command("edgefactory.forgetPipeline", (uri?: vscode.Uri) => uri && pipelines.forget(uri)),
     command("edgefactory.addBlock", (kind?: BlockKind) => kind && canvas.addBlock(kind.kind)),
     command("edgefactory.blockClicked", doubleClick((kind) => canvas.addBlock(kind.kind))),

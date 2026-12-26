@@ -1139,6 +1139,44 @@ try {
   check(await until(async () => (await count('.block')) === had + 1), 'a drag goes on when the lists change under it');
   await show('Pipelines');
   check(await until(async () => !!(await ask(`!!${row('late')}`))), 'and they are drawn again after it');
+
+  // New Pipeline...: in the list at once, wherever it is made.
+  const listed = async (name, group) => { const from = Date.now(); const there = await until(() => boxOf(pipeRow(name)), 60, 50); log('note', `${name} (${group}): ${there ? `listed after ${Date.now() - from} ms` : 'not listed after 3 s'}`); return !!there; };
+  const inQuick = () => until(() => win.run("!!document.activeElement?.closest('.quick-input-widget')"));
+  for (const [name, folder] of [['here', work], ['desked', path.join(env.LOCALAPPDATA, 'EDGEfactory', 'desk')]]) {
+    await hover(`${pipesPane}.querySelector('.pane-header')`);
+    await press(`${pipesPane}.querySelector('.action-label[aria-label^="New Pipeline"]')`);
+    await inQuick();
+    await win.run('document.activeElement.select()');
+    await win.send('Input.insertText', { text: path.join(folder, `${name}.factory.json`) });
+    await wait(500);
+    await key('Enter');
+    check(await listed(name, 'New Pipeline...'), `New Pipeline... lists ${name} at once`);
+  }
+  // The + of a group: its name is all it asks for.
+  const plus = async (group, name) => {
+    await hover(pipeRow(group));
+    await press(`${pipeRow(group)}.querySelector('.action-label[aria-label^="New Pipeline in This Group"]')`);
+    await inQuick();
+    const said = await until(() => win.run("(() => { const w = document.querySelector('.quick-input-widget').innerText; return /Its name/.test(w) && w; })()"));
+    await win.send('Input.insertText', { text: name });
+    await wait(200);
+    if (group === 'Kits') await shoot('group-plus.png');
+    await key('Enter');
+    return said;
+  };
+  const under = (name) => win.run(`(() => { const all = [...${pipesPane}.querySelectorAll('.monaco-list-row')]; let i = all.indexOf(${pipeRow(name)}); while (i > 0 && all[i].getAttribute('aria-level') !== '1') i--; return all[i]?.querySelector('.label-name')?.innerText; })()`);
+  await press(pipeRow('Kits')); // folded
+  await until(async () => !(await boxOf(pipeRow('inner'))));
+  const plusSaid = await plus('Kits', 'grouped');
+  check(await listed('grouped', 'the + of Kits') && (await under('grouped')) === 'Kits' && fs.existsSync(path.join(work, 'grouped.factory.json')), `the + of a group makes one in it, beside the others, and opens the group: ${plusSaid.replaceAll('\n', ' ').slice(0, 160)}`);
+  check(await until(() => win.run("/^grouped/.test(document.querySelector('.tab.active')?.innerText ?? '')")), 'and its canvas opens');
+  await plus('Kits', 'grouped');
+  check(/in that folder already/.test(await win.run("document.querySelector('.quick-input-widget').innerText")), 'a name that is taken is refused there');
+  await key('Escape');
+  await key('Escape');
+  await plus('Desk', 'on desk');
+  check(await listed('on desk', 'the + of the Desk') && (await under('on desk')) === 'Desk', 'and the + of the Desk makes one there');
   }
   if (PART === 'embedded') {
   // An error inside an embedded pipeline: its message goes to the block in there.

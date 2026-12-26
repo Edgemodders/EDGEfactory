@@ -248,6 +248,14 @@ Asked for by the owner on 2026-12-26: a place under the drawers' buttons for blo
 | The drag | `dragKind` in `src/webview/canvas.ts`, the same for the drawers and the tools |
 | A click | Shows the block's page, as in a drawer; a double-click opens a pipeline in its tab; only a drag adds (0.16.1, the owner's word the same day: in 0.16.0 a click added the block in the middle). A double-click shows the page for a moment first: to know it from a click, every click would have to wait for the second one. So the page has **Open** at its top (0.16.2, the owner's choice) |
 
+## New pipeline in a group, as built (EDGEfactory 0.17.0)
+
+| Part | How |
+|---|---|
+| Where the file goes | A group is only a list, so its folder is the one most of its pipelines are in (`usualFolder` in `src/core/groupFolder.ts`). Empty: the first open folder, or the Desk. The box that asks for the name says which |
+| Listed at once | `PipelinesView.made` tells the view itself. Before, one saved on the Desk was not listed until the window was left and come back to: nothing watched the Desk, which has a watcher of its own now |
+| A search under way | What it finds may be from before a change, so a change makes the next `list()` look again |
+
 ## F3 Images to a model: the plan (agreed with the owner 2026-12-25)
 
 **Goal:** from a picture to a textured 3D model, on the canvas, the model seen turning in its block. Asked for by the owner with the EDGEfx blocks below.

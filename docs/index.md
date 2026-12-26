@@ -32,6 +32,7 @@ As of 2026-12-24. Each phase ends with a hand test by the owner.
 | Google Gemini | Built 2026-12-24 (EDGEfactory 0.12.0), Text to image's second service; the hand test not run ([Tests](testing.html)) |
 | Filter | Built 2026-12-26 (EDGEfactory 0.15.0), the owner's rule for every EDGE tool: a Filter on both side bar lists and in the drawers; the hand test not run ([Tests](testing.html)) |
 | Quick access and icons | Built 2026-12-26 (EDGEfactory 0.16.0): the owner's idea, blocks and pipelines kept on the canvas's toolbar, and an icon for every block; the hand test not run ([Tests](testing.html)) |
+| New pipeline in a group | Built 2026-12-26 (EDGEfactory 0.17.0): the owner's request, with a new pipeline on the Desk listed at once; the hand test not run ([Tests](testing.html)) |
 | F3 Images to a model | In progress, its plan agreed 2026-12-25. Edit image and Image to views built (EDGEfactory 0.14.0), the hand test not run ([Tests](testing.html)); next Image to 3D |
 | EDGEfx's blocks | Agreed 2026-12-25, waiting for EDGEfx's API ([EDGEfx #1](https://github.com/Edgemodders/EDGEfx/issues/1)) |
 | F4 to F6 | Planned: into the game, the rest of agents, other tools' blocks |

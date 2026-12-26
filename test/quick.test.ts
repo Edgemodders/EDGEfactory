@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import * as assert from "node:assert/strict";
 import { BLOCK_KINDS } from "../src/core/blocks";
+import { usualFolder } from "../src/core/groupFolder";
 import { ICONS, OWN_ICON, PIPELINE_ICON, iconOf } from "../src/core/icons";
 import { putQuick, readQuick } from "../src/core/quick";
 
@@ -26,4 +27,10 @@ test("what was kept is read as a list, whatever it is", () => {
   assert.deepEqual(readQuick(undefined), []);
   assert.deepEqual(readQuick({ a: 1 }), []);
   assert.deepEqual(readQuick(["a", 3, "", "b", "a"]), ["a", "b"]);
+});
+
+test("a new pipeline in a group goes where most of the group's are", () => {
+  assert.equal(usualFolder([]), undefined);
+  assert.equal(usualFolder(["C:\\a", "C:\\b", "c:\\B"]), "C:\\b");
+  assert.equal(usualFolder(["C:\\a", "C:\\b"]), "C:\\a");
 });

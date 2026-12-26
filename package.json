@@ -2,7 +2,7 @@
   "name": "edgefactory",
   "displayName": "EDGEfactory",
   "description": "An AI automation and pipeline builder for Cyberpunk 2077: turn a concept into a game-ready asset, step by step. In early development.",
-  "version": "0.16.3",
+  "version": "0.17.0",
   "publisher": "edgemodders",
   "preview": true,
   "pricing": "Free",
@@ -81,6 +81,12 @@
       {
         "command": "edgefactory.newPipeline",
         "title": "New Pipeline...",
+        "category": "EDGEfactory",
+        "icon": "$(add)"
+      },
+      {
+        "command": "edgefactory.newPipelineInGroup",
+        "title": "New Pipeline in This Group...",
         "category": "EDGEfactory",
         "icon": "$(add)"
       },
@@ -404,9 +410,19 @@
           "group": "2_list"
         },
         {
+          "command": "edgefactory.newPipelineInGroup",
+          "when": "view == edgefactory.pipelines && viewItem =~ /^pipeline(Group|Desk)$/",
+          "group": "inline"
+        },
+        {
+          "command": "edgefactory.newPipelineInGroup",
+          "when": "view == edgefactory.pipelines && viewItem =~ /^pipeline(Group|Desk)$/",
+          "group": "0_new@1"
+        },
+        {
           "command": "edgefactory.newPipelineGroup",
           "when": "view == edgefactory.pipelines",
-          "group": "0_new"
+          "group": "0_new@2"
         },
         {
           "command": "edgefactory.renamePipelineGroup",
@@ -516,6 +532,10 @@
         },
         {
           "command": "edgefactory.newPipelineGroup",
+          "when": "false"
+        },
+        {
+          "command": "edgefactory.newPipelineInGroup",
           "when": "false"
         },
         {

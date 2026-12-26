@@ -12,7 +12,7 @@ Every test of EDGEfactory, with its steps for running again and each run's resul
 |---|---|
 | `npm run typecheck` | The extension's types |
 | `npm run build` | The bundle |
-| `npm test` | Unit tests in `test/` (80 at 0.16.0): the pipeline file, every check, the block catalogue, the changes, the canvas's sums; the runner (order, side by side, failures, Pick, Stop, the spend check, out of date), the results folder, Upscale, OpenAI's calls against a stand-in on this PC; the groups, a person's own blocks and their scripts, and the MCP server as an assistant's client talks to it |
+| `npm test` | Unit tests in `test/` (81 at 0.17.0): the pipeline file, every check, the block catalogue, the changes, the canvas's sums; the runner (order, side by side, failures, Pick, Stop, the spend check, out of date), the results folder, Upscale, OpenAI's calls against a stand-in on this PC; the groups, a person's own blocks and their scripts, and the MCP server as an assistant's client talks to it |
 | `npm run package`, then `npm run smoke` | Four parts of about a minute or less each (canvas, blocks, pipes, embedded), on this PC only: the packaged extension in a VS Code of its own with the REDnode HUD theme, laying out the owner's example with the mouse and the keyboard, then saving, closing and opening it again, and running a second pipeline against a stand-in for the image service; then groups, a block's properties, and a block made and changed over MCP (`tools/smoke/smoke.mjs`). Its blocks folder is its own, never this user's. Pictures in `.vscode-test/smoke/` |
 
 ## Hand tests
@@ -327,6 +327,23 @@ Every test of EDGEfactory, with its steps for running again and each run's resul
 | Run | By | Result |
 |---|---|---|
 | 2026-12-26 | Claude, by script (`node tools/smoke/smoke.mjs pipes`) and unit tests | 2 to 7 passed. Not run: the restart in 8, and 1, the owner's |
+
+### New pipeline in a group (EDGEfactory 0.17.0)
+
+**Cost:** nothing.
+
+**Before:** close the test window and press F5 again. Have a group of your own with a pipeline in it.
+
+| # | Do | Should see |
+|---|---|---|
+| 1 | In the **Pipelines** view, point at your group and press its **+** | A box asks for the name only, and says which folder the file goes in: the one the group's pipelines are in |
+| 2 | Type a name and press Enter | It is in the group at once, and its canvas opens |
+| 3 | Do the same on the **Desk** group | It is on the Desk at once |
+| 4 | Press **New Pipeline...**, the **+** on the view's title, and make one where you made the one that was slow to show | It is in the list at once |
+
+| Run | By | Result |
+|---|---|---|
+| 2026-12-26 | Claude, by script (`node tools/smoke/smoke.mjs pipes`) | 1 to 4 passed: each was listed in under a tenth of a second. On 0.16.3, one made on the Desk with **New Pipeline...** was not listed |
 
 The owner's observations while testing and using it:
 

@@ -54,6 +54,11 @@ export class ViewFilter<T> {
     this.draw();
   }
 
+  /** Opens a group that is folded, for something new in it. */
+  open(group: string): void {
+    if (!this.folds.isOpen(group)) this.foldAll([group], true);
+  }
+
   /** A group's row, open or folded as it should be. */
   group(name: string): vscode.TreeItem {
     const item = new vscode.TreeItem(name, this.folds.isOpen(name) ? vscode.TreeItemCollapsibleState.Expanded : vscode.TreeItemCollapsibleState.Collapsed);
