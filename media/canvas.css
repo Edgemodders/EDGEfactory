@@ -34,6 +34,7 @@ body { background: var(--vscode-editor-background); color: var(--vscode-foregrou
 :where(button) { font: inherit; color: inherit; background: transparent; border: 1px solid var(--line); padding: 3px 9px; cursor: pointer; }
 /* A button's corner is cut as the docs' are; the keyboard's outline needs the whole box. */
 button:not(.icon):not(.kind):not(.take):not(:focus-visible) { clip-path: polygon(0 0, calc(100% - 7px) 0, 100% 7px, 100% 100%, 0 100%); }
+:where(button.main) { color: var(--vscode-button-foreground); background: var(--vscode-button-background); border-color: var(--vscode-button-background); }
 :where(button.icon) { border-color: transparent; padding: 2px 5px; line-height: 1; }
 input:not([type="checkbox"]), textarea, select { font: inherit; width: 100%; padding: 4px 6px; color: var(--vscode-input-foreground); background: var(--vscode-input-background); border: 1px solid var(--vscode-input-border, var(--line)); }
 input:focus, textarea:focus { outline: 1px solid var(--edge-focus); outline-offset: -1px; }

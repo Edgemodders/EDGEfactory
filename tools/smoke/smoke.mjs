@@ -1130,6 +1130,15 @@ try {
   await drop(dropAt);
   check((await ask(`${tool('outer')}.getAttribute('aria-disabled')`)) === 'true' && /cannot hold itself/.test(await ask(`${q('#note')}.innerText`)) && (await count('.block')) === had, `a pipeline that cannot be in this one is dim, and a drop says why: ${await ask(`${q('#note')}.innerText`)}`);
   await shoot('quick-other.png');
+  // A pipeline file that comes while something is dragged: the lists are drawn again after the drop, not under it.
+  await drag(await at(tool('Text to image')), dropAt);
+  fs.writeFileSync(path.join(work, 'late.factory.json'), JSON.stringify({ format: 1, name: 'late', blocks: [], wires: [] }));
+  await until(() => boxOf(pipeRow('late')));
+  await wait(800);
+  await drop(dropAt);
+  check(await until(async () => (await count('.block')) === had + 1), 'a drag goes on when the lists change under it');
+  await show('Pipelines');
+  check(await until(async () => !!(await ask(`!!${row('late')}`))), 'and they are drawn again after it');
   }
   if (PART === 'embedded') {
   // An error inside an embedded pipeline: its message goes to the block in there.

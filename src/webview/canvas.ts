@@ -52,6 +52,8 @@ let selectedWire: Wire | undefined;
 /** A pointer drag in progress: how it moves and ends. What the extension sends meanwhile waits. */
 let drag: { move(e: PointerEvent): void; end(e: PointerEvent | undefined): void } | undefined;
 let waiting: Extract<ToPage, { type: "load" }> | undefined;
+/** The drawer and the tools are to be drawn again after the drag: what is dragged is a row of theirs, and a new one would end it. */
+let listsWait = false;
 
 // ---- the page's parts
 
@@ -143,7 +145,8 @@ window.addEventListener("message", (e: MessageEvent<ToPage>) => {
     const kinds = JSON.stringify([m.kinds, m.pipes.kinds]);
     if (kinds !== lastKinds) edition++;
     lastKinds = kinds;
-    drawPalette();
+    if (drag) listsWait = true;
+    else drawPalette();
     if (pageKind && !blockKind(pageKind)) showPage(undefined);
     else if (pageKind) showPage(pageKind);
     if (!drag) render();
@@ -162,7 +165,8 @@ window.addEventListener("message", (e: MessageEvent<ToPage>) => {
   } else if (m.type === "quick") {
     quick = m.kinds;
     quickWrong = m.wrong;
-    drawQuick();
+    if (drag) listsWait = true;
+    else drawQuick();
   } else if (m.type === "unquick") setQuick(quick.filter((k) => k !== m.kind));
   else if (m.type === "makePipeline") makePipeline();
   else if (m.type === "page") drawPage(m);
@@ -934,7 +938,7 @@ function drawPipePage(kind: string): void {
   const close = button("×", "Close the page (Esc)", () => showPage(undefined), "icon");
   const ports = (title: string, list: readonly { title: string }[]) =>
     [el("h3", "", title), list.length ? el("ul", "", ...list.map((p) => el("li", "", p.title))) : el("p", "dim", "None: every one is wired inside.")];
-  const open = button("Open", "Open this pipeline in its own tab", () => vscode.postMessage({ type: "openPipeline", kind }));
+  const open = button("Open", "Open this pipeline in its own tab", () => vscode.postMessage({ type: "openPipeline", kind }), "main");
   pageView.replaceChildren(el("header", "", el("h2", "", k.title), open, close), el("p", "about", k.description),
     el("article", "", el("p", "", quickWrong[kind] ?? "Drag it onto the paper: it is one block there, with the loose ends of its blocks as ports."), ...ports("Inputs", k.inputs), ...ports("Outputs", k.outputs)));
 }
@@ -1121,6 +1125,11 @@ function finish(e: PointerEvent | undefined): void {
   if (!d) return;
   drag = undefined;
   d.end(e);
+  if (listsWait) {
+    listsWait = false;
+    drawPalette();
+    drawQuick();
+  }
   const m = waiting;
   waiting = undefined;
   if (m) load(m);
