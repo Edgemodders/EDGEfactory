@@ -17,11 +17,13 @@ export const deskFile = (name: string): string => path.join(deskFolder(), `${nam
 export const onDesk = (file: string): boolean => path.dirname(file).toLowerCase() === deskFolder().toLowerCase();
 
 /** The pipelines on the Desk, by their files. */
-export function deskFiles(): string[] {
+export const deskFiles = (): string[] => pipelinesIn(deskFolder());
+
+function pipelinesIn(folder: string): string[] {
   try {
-    return fs.readdirSync(deskFolder()).filter((f) => f.endsWith(FILE_ENDING)).map((f) => path.join(deskFolder(), f));
+    return fs.readdirSync(folder).filter((f) => f.toLowerCase().endsWith(FILE_ENDING)).map((f) => path.join(folder, f));
   } catch {
-    return []; // nothing was put on it yet
+    return []; // it is not there yet
   }
 }
 
@@ -35,7 +37,7 @@ export function fileNameProblem(name: string, folder: string): string | undefine
   if (n.length > 80) return "Use 80 letters or fewer";
   if (/[<>:"/\\|?*\u0000-\u001f]/.test(n)) return 'A name cannot have < > : " / \\ | ? or *';
   if (/^\.|\.$/.test(n) || /^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i.test(n)) return `Windows does not take "${n}" as a file's name`;
-  if (fs.existsSync(path.join(folder, `${n}${FILE_ENDING}`))) return `There is a pipeline "${n}" ${onDesk(path.join(folder, n)) ? "on the Desk" : "in that folder"} already`;
+  if (pipelinesIn(folder).some((f) => path.basename(f).toLowerCase() === `${n}${FILE_ENDING}`.toLowerCase())) return `There is a pipeline "${n}" ${onDesk(path.join(folder, n)) ? "on the Desk" : "in that folder"} already`;
   return undefined;
 }
 
