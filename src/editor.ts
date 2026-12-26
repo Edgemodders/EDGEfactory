@@ -9,6 +9,7 @@ import { Catalogue } from "./catalogue";
 import { PIPELINE_PREFIX, blockKind } from "./core/blocks";
 import { Moved, embedded, knowEmbedded, outsideOf, pipelineAt } from "./core/embedded";
 import { fileOfKind, sameFile } from "./core/pipes";
+import { readQuick } from "./core/quick";
 import { deskNameProblem, putOnDesk } from "./desk";
 import { Pipes } from "./pipes";
 import { Op, applyOpsAt, heldBetween, readClip, replaceOps, sharedPorts } from "./core/ops";
@@ -20,6 +21,7 @@ import { Canvas, Place, Run, Runs, Wanted } from "./running";
 
 export const CANVAS_VIEW_TYPE = "edgefactory.canvas";
 const DRAWER_KEY = "edgefactory.drawer";
+const QUICK_KEY = "edgefactory.quick";
 
 export class CanvasProvider implements vscode.CustomTextEditorProvider {
   private readonly sessions = new Set<CanvasSession>();
@@ -42,7 +44,9 @@ export class CanvasProvider implements vscode.CustomTextEditorProvider {
     // Its own results, and those of the pipelines open now: it may be a block in one, and show what it made there.
     for (const d of [document, ...[...this.sessions].map((s) => s.document)]) if (d.uri.scheme === "file") folders.push(vscode.Uri.file(resultsFolder(d.uri.fsPath)));
     panel.webview.options = { enableScripts: true, localResourceRoots: folders };
-    const session = new CanvasSession(this.context, document, panel, this.runs.of(document), this.blocks, this.pipes, (file) => this.canvasOf(file));
+    const session = new CanvasSession(this.context, document, panel, this.runs.of(document), this.blocks, this.pipes, (file) => this.canvasOf(file), () => {
+      for (const s of this.sessions) s.showQuick();
+    });
     this.sessions.add(session);
     this.last = session;
     this.opened(document.uri);
@@ -83,6 +87,11 @@ export class CanvasProvider implements vscode.CustomTextEditorProvider {
     ([...this.sessions].find((s) => s.panel.active) ?? this.last)?.post({ type: "makePipeline" });
   }
 
+  /** Remove from Quick Access, from a tool's right-click menu. */
+  removeQuick(kind: string): void {
+    ([...this.sessions].find((s) => s.panel.active) ?? this.last)?.post({ type: "unquick", kind });
+  }
+
   /** Adds a block in the middle of the canvas in front; says so when there is none. */
   addBlock(kind: string): void {
     const session = [...this.sessions].find((s) => s.panel.active) ?? [...this.sessions].find((s) => s === this.last && s.panel.visible) ?? [...this.sessions].find((s) => s.panel.visible);
@@ -109,7 +118,7 @@ class CanvasSession implements Canvas {
   /** Changes are made one after another: each needs the document the one before it left. */
   private tail: Promise<void> = Promise.resolve();
 
-  constructor(private readonly context: vscode.ExtensionContext, readonly document: vscode.TextDocument, readonly panel: vscode.WebviewPanel, private readonly run: Run, private readonly blocks: Catalogue, private readonly pipes: Pipes, private readonly canvasOf: (file: vscode.Uri) => CanvasSession | undefined) {
+  constructor(private readonly context: vscode.ExtensionContext, readonly document: vscode.TextDocument, readonly panel: vscode.WebviewPanel, private readonly run: Run, private readonly blocks: Catalogue, private readonly pipes: Pipes, private readonly canvasOf: (file: vscode.Uri) => CanvasSession | undefined, private readonly quickChanged: () => void) {
     this.look = { run, path: [], names: [] };
     run.attach(this);
   }
@@ -179,6 +188,20 @@ class CanvasSession implements Canvas {
     // The pipelines the page knows go with the blocks, in one message, so it never has a block without its ports.
     const pipes = await this.pipes.drawer(this.document.uri.fsPath);
     this.post({ type: "catalogue", kinds: this.blocks.files.kinds, groups: this.blockGroups(), pipes });
+    this.showQuick();
+  }
+
+  private quick(): string[] {
+    return readQuick(this.context.globalState.get(QUICK_KEY));
+  }
+
+  showQuick(): void {
+    const wrong: Record<string, string> = {};
+    for (const kind of this.quick()) {
+      const problem = blockKind(kind)?.problem ?? (kind.startsWith(PIPELINE_PREFIX) ? this.pipes.refuses(kind, this.document.uri.fsPath) : blockKind(kind) ? undefined : "This block is not there any more");
+      if (problem) wrong[kind] = problem;
+    }
+    this.post({ type: "quick", kinds: this.quick(), wrong });
   }
 
   private blockGroups(): Groups {
@@ -275,7 +298,10 @@ class CanvasSession implements Canvas {
           // The pipeline last: the page draws it once, whole. Its blocks' ports are known by then (read), and the
           // drawer's pipelines, which take a search of the open folders, come after it.
           this.read();
+          // A pipeline kept in quick access may be from another folder than those open.
+          for (const kind of this.quick()) if (kind.startsWith(PIPELINE_PREFIX)) this.pipes.know(fileOfKind(kind));
           this.post({ type: "catalogue", kinds: this.blocks.files.kinds, groups: this.blockGroups(), pipes: { kinds: this.pipes.known() } });
+          this.showQuick();
           this.showState();
           this.load();
           this.shown = true;
@@ -348,6 +374,9 @@ class CanvasSession implements Canvas {
         return;
       case "drawer":
         void this.context.globalState.update(DRAWER_KEY, m.drawer);
+        return;
+      case "quick":
+        void this.context.globalState.update(QUICK_KEY, readQuick(m.kinds)).then(this.quickChanged);
         return;
       case "picture": {
         const file = this.look.run.fileOf(m.id, m, this.place());

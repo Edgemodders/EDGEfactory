@@ -7,11 +7,12 @@ import { Filter } from "../core/filter";
 import { Op, applyOps, clipOf, clipText, connectOps, duplicateOps, pasteOps, readClip } from "../core/ops";
 import { Block, End, GRID, Pipeline, Problem, View, Wire, checkPipeline, findBlock, highestId, nextId, outputType, sameWire, snap, titleOf } from "../core/pipeline";
 import { settingValue } from "../core/settings";
+import { putQuick } from "../core/quick";
 import { Progress, isPick, makesTakes } from "../core/state";
 import { typeName, typeNames } from "../core/types";
 import { VIEW_NAMES } from "../core/views";
 import { BlockView, Drawer, Groups, TakeView, ToExtension, ToPage } from "../messages";
-import { button, cleanHtml, el, svg } from "./dom";
+import { blockIcon, button, cleanHtml, el, svg } from "./dom";
 import { BLOCK_WIDTH, Box, Point, between, fitView, portPoint, toPaper, touches, wirePath, zoomAt } from "./geometry";
 import { Panel } from "./panel";
 
@@ -158,7 +159,12 @@ window.addEventListener("message", (e: MessageEvent<ToPage>) => {
     showDrawer();
     void palette.offsetWidth;
     document.body.classList.remove("still");
-  } else if (m.type === "makePipeline") makePipeline();
+  } else if (m.type === "quick") {
+    quick = m.kinds;
+    quickWrong = m.wrong;
+    drawQuick();
+  } else if (m.type === "unquick") setQuick(quick.filter((k) => k !== m.kind));
+  else if (m.type === "makePipeline") makePipeline();
   else if (m.type === "page") drawPage(m);
   else if (m.type === "refused") say(m.text);
   else if (m.type === "reveal") reveal(m.id);
@@ -749,20 +755,21 @@ function addBlock(kind: string, at?: Point): void {
 }
 
 function kindButton(k: BlockKind, cls: string): HTMLButtonElement {
-  const b = el("button", cls, k.title);
+  const b = el("button", cls, blockIcon(k.kind, 16), el("span", "", k.title));
   b.type = "button";
   b.dataset.kind = k.kind;
   b.title = k.description;
   return b;
 }
 
-// The toolbar at the left edge has a button for each drawer: the blocks, and the pipelines that can be blocks. One is out at a time.
+// The toolbar at the left edge has a button for each drawer: the blocks, and the pipelines that can be blocks. One is out
+// at a time. Under them, past a line, are the quick access tools: what the person dragged there from a drawer.
 let drawer: Drawer = { open: false, closed: [] };
 const pipesShown = () => drawer.shows === "pipelines";
 const rail = el("div");
 rail.id = "rail";
 rail.setAttribute("role", "toolbar");
-rail.setAttribute("aria-label", "Drawers");
+rail.setAttribute("aria-label", "Tools");
 const drawerButton = (shows: "blocks" | "pipelines", words: string, icon: SVGSVGElement) => {
   const b = button("", `Show or hide the drawer of ${words.toLowerCase()}`, () => {
     const now = (drawer.shows ?? "blocks") === shows;
@@ -774,7 +781,49 @@ const drawerButton = (shows: "blocks" | "pipelines", words: string, icon: SVGSVG
 };
 const blocksButton = drawerButton("blocks", "Blocks", blocksIcon());
 const pipesButton = drawerButton("pipelines", "Pipelines", pipesIcon());
-rail.append(blocksButton, pipesButton);
+const quickList = el("div");
+quickList.id = "quick";
+quickList.setAttribute("role", "group");
+quickList.setAttribute("aria-label", "Quick access");
+rail.append(blocksButton, pipesButton, el("hr"), quickList);
+
+/** The kinds in quick access, in order, and why one cannot be used here. */
+let quick: string[] = [];
+let quickWrong: Record<string, string> = {};
+
+function drawQuick(): void {
+  if (!quick.length) {
+    const hint = el("p", "", "Drag here");
+    hint.title = "Quick access: drag a block or a pipeline here from its drawer, to have it at hand on every canvas";
+    return quickList.replaceChildren(hint);
+  }
+  quickList.replaceChildren(...quick.map((kind) => {
+    const k = blockKind(kind);
+    const name = k?.title ?? (kind.startsWith(PIPELINE_PREFIX) ? kind.split(/[\\/]/).pop()!.replace(/\.factory\.json$/i, "") : kind);
+    const b = el("button", quickWrong[kind] ? "off" : "", blockIcon(kind, 22));
+    b.type = "button";
+    b.dataset.kind = kind;
+    b.title = [name, quickWrong[kind] ?? k?.description].filter(Boolean).join("\n");
+    b.setAttribute("aria-label", name);
+    if (quickWrong[kind]) b.setAttribute("aria-disabled", "true");
+    b.dataset.vscodeContext = JSON.stringify({ edgefactoryQuick: kind, preventDefaultContextMenuItems: true });
+    return b;
+  }));
+}
+
+/** Changes the tools here, and on every other canvas. */
+function setQuick(kinds: string[]): void {
+  if (kinds.join("\n") === quick.join("\n")) return;
+  quick = kinds;
+  drawQuick();
+  vscode.postMessage({ type: "quick", kinds });
+}
+
+/** Adds a tool's block, or says why it cannot. */
+function useQuick(kind: string, at?: Point, by?: PointerEvent): void {
+  if (quickWrong[kind]) say(quickWrong[kind], by);
+  else addBlock(kind, at);
+}
 
 const palette = el("nav");
 palette.id = "palette";
@@ -912,28 +961,60 @@ pageView.addEventListener("click", (e) => {
   vscode.postMessage({ type: "link", url: a.href });
 });
 
-paletteList.addEventListener("pointerdown", (e) => {
+/** Where the tool dragged would go, among those there. */
+const quickMark = el("i");
+quickMark.className = "mark";
+function markQuick(m: PointerEvent | undefined): number | undefined {
+  const over = m && document.elementFromPoint(m.clientX, m.clientY)?.closest("#rail");
+  rail.classList.toggle("over", !!over);
+  quickMark.remove();
+  if (!m || !over) return undefined;
+  const tools = [...quickList.querySelectorAll<HTMLElement>("[data-kind]")];
+  const at = tools.filter((t) => { const r = t.getBoundingClientRect(); return m.clientY > r.top + r.height / 2; }).length;
+  if (tools.length) quickList.insertBefore(quickMark, tools[at] ?? null);
+  return at;
+}
+
+/** A drag of a block from a drawer or from quick access: onto the paper it is added there, onto the toolbar it is kept in quick access. */
+function dragKind(e: PointerEvent): void {
   const from = (e.target as Element).closest<HTMLElement>("[data-kind]");
   if (!from || e.button !== 0) return;
+  const kind = from.dataset.kind!;
   const start = { x: e.clientX, y: e.clientY };
   let ghost: HTMLElement | undefined;
   paletteDragged = false;
   begin(from, e, {
     move(m) {
       if (!ghost && Math.hypot(m.clientX - start.x, m.clientY - start.y) < 5) return;
-      if (!ghost) document.body.append((ghost = el("div", "ghost", from.textContent ?? "")));
-      ghost.style.transform = `translate(${m.clientX}px, ${m.clientY}px) translate(-50%, -50%)`;
+      if (!ghost) {
+        document.body.append((ghost = el("div", "ghost", blockIcon(kind, 16), el("span", "", from.textContent || from.getAttribute("aria-label") || ""))));
+        rail.classList.add("takes");
+      }
+      // Over the toolbar it stands beside it: the place it would go to shows, and its name.
+      ghost.style.transform = markQuick(m) === undefined ? `translate(${m.clientX}px, ${m.clientY}px) translate(-50%, -50%)` : `translate(${rail.offsetWidth + 8}px, ${m.clientY}px) translateY(-50%)`;
     },
     end(m) {
       ghost?.remove();
+      const at = ghost && markQuick(m);
+      markQuick(undefined);
+      rail.classList.remove("takes");
       paletteDragged = !!ghost;
       if (!ghost || !m) return;
       if (document.elementFromPoint(m.clientX, m.clientY)?.closest("#paper")) {
-        addBlock(from.dataset.kind!, toPaper(view, inPaper(m)));
+        useQuick(kind, toPaper(view, inPaper(m)), m);
         paper.focus();
-      }
+      } else if (at !== undefined) setQuick(putQuick(quick, kind, at));
     },
   });
+}
+paletteList.addEventListener("pointerdown", dragKind);
+quickList.addEventListener("pointerdown", dragKind);
+// A click on a tool adds it in the middle; the second click of a double one does not add another.
+quickList.addEventListener("click", (e) => {
+  const k = (e.target as Element).closest<HTMLElement>("[data-kind]");
+  if (e.detail) paper.focus(); // the press put the keyboard on the tool: Delete is for the block, not for it
+  if (k && e.detail < 2 && !paletteDragged) useQuick(k.dataset.kind!);
+  paletteDragged = false;
 });
 paletteList.addEventListener("dblclick", (e) => {
   const k = (e.target as Element).closest<HTMLElement>("[data-kind]");
@@ -1263,6 +1344,7 @@ window.addEventListener("keydown", () => (menuAt = undefined), true);
 window.addEventListener("contextmenu", (e) => {
   const on = e.target as Element;
   if (on.closest("input, textarea, #page")) return; // words, where the menu does its own part
+  if (on.closest("#quick [data-kind]")) return; // Remove from Quick Access
   if (!on.closest("#paper")) return e.preventDefault(); // nothing there to cut or paste
   menuAt = inPaper(e);
   const id = on.closest<HTMLElement>(".block")?.dataset.id;
@@ -1343,6 +1425,12 @@ window.addEventListener("keydown", (e) => {
   }
   if (inField(e) || drag || !pipeline) return;
   if (e.key === "Delete" || e.key === "Backspace") {
+    const tool = document.activeElement?.closest<HTMLElement>("#quick [data-kind]");
+    if (tool) {
+      setQuick(quick.filter((k) => k !== tool.dataset.kind));
+      paper.focus();
+      return handled();
+    }
     endNudge();
     removeSelected();
     return handled();

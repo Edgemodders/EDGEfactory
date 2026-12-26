@@ -12,6 +12,7 @@ A [pipeline](pipelines.html) opens as graph paper. Blocks stand on it, and wires
 |---|---|
 | Add a block | Drag it from the **Blocks** drawer at the left edge, or double-click the paper and search |
 | Add a pipeline as one block | Drag it from the **Pipelines** drawer |
+| Keep a block or a pipeline at hand | Drag it from its drawer onto the toolbar at the left edge, under the line: [quick access](#quick-access) |
 | Wire two blocks | Drag from an output on the right of a block to an input on the left of another. The ports it fits light up. A wire that does not fit is refused, with the reason |
 | Take a wire out | Drag it off its input, or click it and press Delete |
 | Change a block's settings | The settings button in its title bar, or double-click the block |
@@ -23,6 +24,18 @@ A [pipeline](pipelines.html) opens as graph paper. Blocks stand on it, and wires
 | Copy them beside themselves, or remove them | Ctrl+D, Delete |
 | Move and zoom | Drag the paper; the wheel; **Fit** shows every block |
 | Undo, redo, save | Ctrl+Z, Ctrl+Y, Ctrl+S |
+
+## Quick access
+
+The toolbar at the left edge has the two drawers' buttons, and under the line your own tools: any block or pipeline you drag there. Each is its icon; point at it for its name. They are the same on every canvas on this PC.
+
+| To | Do |
+|---|---|
+| Add its block | Drag it onto the paper, or click it for the middle of the view |
+| Change the order | Drag it up or down: a yellow line shows where it goes |
+| Take it off | Right-click it, **Remove from Quick Access**. The block or pipeline itself stays |
+
+A dim one cannot be used on this canvas, such as the pipeline you are in. Its tooltip says why.
 
 ## Running
 

@@ -163,6 +163,18 @@ textarea { resize: vertical; user-select: text; }
 /* ---- the toolbar at the left edge, its drawer of blocks, and the search on the paper */
 #rail { position: absolute; left: 0; top: 0; bottom: 0; width: 52px; display: flex; flex-direction: column; gap: 6px; padding: 10px 4px; background: var(--vscode-sideBar-background, var(--surface)); border-right: 1px solid var(--line); }
 :where(#rail button) { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 0 4px; font-size: 10px; letter-spacing: -.2px; }
+#rail > * { flex: none; }
+#rail hr { width: 32px; margin: 4px auto; border: 0; border-top: 1px solid var(--dim); opacity: .6; }
+/* The quick access tools: the rest of the toolbar, which takes a drop anywhere on it. */
+#rail #quick { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: none; display: flex; flex-direction: column; gap: 4px; }
+#quick > * { flex: none; }
+:where(#rail #quick button) { height: 36px; padding: 0; justify-content: center; border-color: transparent; background: none; cursor: grab; touch-action: none; }
+#quick .off { opacity: .4; }
+#quick p { margin: 0; padding: 10px 0; border: 1px dashed var(--line); color: var(--dim); font-size: 10px; text-align: center; }
+#rail.takes #quick { outline: 1px dashed var(--edge-accent); outline-offset: -1px; }
+#rail.over #quick { background: color-mix(in srgb, var(--edge-accent) 12%, transparent); }
+#quick .mark { height: 2px; margin: -3px 0; background: var(--edge-accent); }
+.tool-icon { flex: none; display: block; }
 #palette { position: absolute; left: 52px; top: 0; bottom: 0; width: 208px; transform: translateX(-100%); visibility: hidden; transition: transform .14s ease-out, visibility .14s; display: flex; flex-direction: column; gap: 6px; padding: 10px 8px 0; background: var(--vscode-sideBar-background, var(--surface)); border-right: 1px solid var(--line); }
 #palette.open { transform: none; visibility: visible; }
 @media (prefers-reduced-motion: reduce) { #palette { transition: none; } }
@@ -196,10 +208,11 @@ textarea { resize: vertical; user-select: text; }
 .list { overflow-y: auto; min-height: 0; padding-bottom: 10px; }
 .list h3 { margin: 12px 2px 4px; font-size: 11px; font-weight: 600; color: var(--dim); }
 .list p { margin: 10px 4px; }
-:where(.kind) { display: flex; justify-content: space-between; gap: 10px; width: 100%; text-align: left; padding: 4px 8px; margin-bottom: 3px; }
+:where(.kind) { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; padding: 4px 8px; margin-bottom: 3px; }
 #palette .kind { cursor: grab; touch-action: none; }
+.kind span { flex: 1; min-width: 0; }
 .kind small { color: var(--dim); }
-.ghost { position: fixed; left: 0; top: 0; z-index: 9; width: 200px; padding: 6px 10px; pointer-events: none; font-weight: 600; background: var(--surface); border: 1px solid var(--edge-accent); opacity: .9; }
+.ghost { display: flex; align-items: center; gap: 8px; position: fixed; left: 0; top: 0; z-index: 9; width: 200px; padding: 6px 10px; pointer-events: none; font-weight: 600; background: var(--surface); border: 1px solid var(--edge-accent); opacity: .9; }
 #search { position: absolute; width: 270px; max-height: 320px; display: flex; flex-direction: column; gap: 6px; padding: 8px; background: var(--surface); border: 1px solid var(--edge-accent); cursor: default; }
 #search .kind { border-color: transparent; margin: 0; }
 #search .kind.on { border-color: var(--edge-accent); }

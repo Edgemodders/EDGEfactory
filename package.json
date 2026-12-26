@@ -2,7 +2,7 @@
   "name": "edgefactory",
   "displayName": "EDGEfactory",
   "description": "An AI automation and pipeline builder for Cyberpunk 2077: turn a concept into a game-ready asset, step by step. In early development.",
-  "version": "0.15.0",
+  "version": "0.16.0",
   "publisher": "edgemodders",
   "preview": true,
   "pricing": "Free",
@@ -87,6 +87,11 @@
       {
         "command": "edgefactory.makePipeline",
         "title": "Make Pipeline...",
+        "category": "EDGEfactory"
+      },
+      {
+        "command": "edgefactory.removeQuick",
+        "title": "Remove from Quick Access",
         "category": "EDGEfactory"
       },
       {
@@ -518,6 +523,10 @@
           "when": "activeCustomEditorId == edgefactory.canvas"
         },
         {
+          "command": "edgefactory.removeQuick",
+          "when": "false"
+        },
+        {
           "command": "edgefactory.deletePipeline",
           "when": "false"
         },
@@ -551,6 +560,11 @@
           "command": "edgefactory.makePipeline",
           "when": "webviewId == 'edgefactory.canvas' && edgefactoryBlocks",
           "group": "6_pipeline"
+        },
+        {
+          "command": "edgefactory.removeQuick",
+          "when": "webviewId == 'edgefactory.canvas' && edgefactoryQuick",
+          "group": "1_quick"
         }
       ]
     },

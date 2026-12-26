@@ -81,6 +81,8 @@ export type ToExtension =
   /** The blocks selected, as the clipboard has them, to make a pipeline of. */
   | { type: "makePipeline"; clip: string; scope: string[] }
   | { type: "drawer"; drawer: Drawer }
+  /** The quick access tools, in order. */
+  | { type: "quick"; kinds: string[] }
   /** Opens a block's picture in a tab. */
   | { type: "picture"; id: string; take?: string; port?: string; inside?: string };
 
@@ -94,6 +96,10 @@ export type ToPage =
   /** Every block kind there is, and the groups to list them in. With no groups of pipelines, they are still being looked for. */
   | { type: "catalogue"; kinds: readonly BlockKind[]; groups: Groups; pipes: { kinds: readonly BlockKind[]; groups?: Groups } }
   | { type: "drawer"; drawer: Drawer }
+  /** The quick access tools, for every canvas on this PC; and why one cannot be used on this canvas. */
+  | { type: "quick"; kinds: string[]; wrong: Record<string, string> }
+  /** Remove from Quick Access was chosen on one. */
+  | { type: "unquick"; kind: string }
   /** The page asked for; with no html, the editor cannot draw markdown. */
   | { type: "page"; kind: string; text: string; html?: string }
   | { type: "refused"; text: string }

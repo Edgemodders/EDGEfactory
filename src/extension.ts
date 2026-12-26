@@ -52,6 +52,7 @@ export function activate(context: vscode.ExtensionContext): void {
       command(`edgefactory.${id}.filter`, () => narrow.ask()), command(`edgefactory.${id}.filterOn`, () => narrow.ask()), command(`edgefactory.${id}.clearFilter`, () => narrow.set("")),
     ]),
     command("edgefactory.makePipeline", () => canvas.makePipeline()),
+    command("edgefactory.removeQuick", (on?: { edgefactoryQuick?: unknown }) => typeof on?.edgefactoryQuick === "string" && canvas.removeQuick(on.edgefactoryQuick)),
     command("edgefactory.refreshPipelines", () => pipelines.refresh()),
     command("edgefactory.deletePipeline", (uri?: PipelineRow) => uri instanceof vscode.Uri && pipelines.deleteFromDesk(uri)),
     command("edgefactory.newPipelineGroup", () => pipelines.newGroup()),

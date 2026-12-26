@@ -1,3 +1,5 @@
+import { iconOf } from "../core/icons";
+
 /** An element with a class, text and children, in one line. */
 export function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls = "", ...inside: (Node | string)[]): HTMLElementTagNameMap[K] {
   const e = document.createElement(tag);
@@ -18,6 +20,14 @@ export function svg<K extends keyof SVGElementTagNameMap>(tag: K, attributes: Re
   const e = document.createElementNS("http://www.w3.org/2000/svg", tag);
   for (const [k, v] of Object.entries(attributes)) e.setAttribute(k, v);
   return e;
+}
+
+/** A block's icon (core/icons.ts). */
+export function blockIcon(kind: string, size: number): SVGSVGElement {
+  const i = iconOf({ kind });
+  const s = svg("svg", { viewBox: "0 0 24 24", width: `${size}`, height: `${size}`, class: "tool-icon", "aria-hidden": "true" });
+  s.append(svg("path", { d: i.lines, stroke: "currentColor", "stroke-width": "1.6", fill: "none" }), ...(i.filled ? [svg("path", { d: i.filled, fill: "currentColor" })] : []));
+  return s;
 }
 
 /** What markdown can make; the rest of a page's HTML is left out, its words kept. Pages come from assistants too. */

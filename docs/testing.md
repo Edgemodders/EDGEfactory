@@ -12,7 +12,7 @@ Every test of EDGEfactory, with its steps for running again and each run's resul
 |---|---|
 | `npm run typecheck` | The extension's types |
 | `npm run build` | The bundle |
-| `npm test` | Unit tests in `test/` (77 at 0.15.0): the pipeline file, every check, the block catalogue, the changes, the canvas's sums; the runner (order, side by side, failures, Pick, Stop, the spend check, out of date), the results folder, Upscale, OpenAI's calls against a stand-in on this PC; the groups, a person's own blocks and their scripts, and the MCP server as an assistant's client talks to it |
+| `npm test` | Unit tests in `test/` (80 at 0.16.0): the pipeline file, every check, the block catalogue, the changes, the canvas's sums; the runner (order, side by side, failures, Pick, Stop, the spend check, out of date), the results folder, Upscale, OpenAI's calls against a stand-in on this PC; the groups, a person's own blocks and their scripts, and the MCP server as an assistant's client talks to it |
 | `npm run package`, then `npm run smoke` | Four parts of about a minute or less each (canvas, blocks, pipes, embedded), on this PC only: the packaged extension in a VS Code of its own with the REDnode HUD theme, laying out the owner's example with the mouse and the keyboard, then saving, closing and opening it again, and running a second pipeline against a stand-in for the image service; then groups, a block's properties, and a block made and changed over MCP (`tools/smoke/smoke.mjs`). Its blocks folder is its own, never this user's. Pictures in `.vscode-test/smoke/` |
 
 ## Hand tests
@@ -306,6 +306,26 @@ Every test of EDGEfactory, with its steps for running again and each run's resul
 | Run | By | Result |
 |---|---|---|
 | 2026-12-26 | Claude, by script (`node tools/smoke/smoke.mjs embedded`) and unit tests | 1 to 6 passed. Not run: a filter kept across a restart, and 7, the owner's |
+
+### Quick access and icons (EDGEfactory 0.16.0)
+
+**Cost:** nothing.
+
+**Before:** close the test window and press F5 again. Open a pipeline, with one or more others in the Pipelines view.
+
+| # | Do | Should see |
+|---|---|---|
+| 1 | **Look:** open the **Blocks** drawer. Does each icon fit its block? | Yes or no; name any that do not |
+| 2 | Drag **Text to image** from the drawer onto the toolbar at the left edge, under the line. Then **Text**, and a pipeline from the **Pipelines** drawer | The place lights up while you drag. Each stays there as its icon, and its name shows when you point at it |
+| 3 | Drag one of the icons onto the paper | Its block is added where you drop it |
+| 4 | Click an icon | Its block is added in the middle of the view |
+| 5 | Drag an icon above another | A yellow line shows where it goes, and they change places |
+| 6 | Right-click an icon, **Remove from Quick Access** | It is gone from the toolbar, and still in its drawer |
+| 7 | Open another pipeline, then close the test window and press F5 again | The same icons, both times |
+
+| Run | By | Result |
+|---|---|---|
+| 2026-12-26 | Claude, by script (`node tools/smoke/smoke.mjs pipes`) and unit tests | 2 to 6 passed, and another pipeline in 7. Not run: the restart in 7, and 1, the owner's |
 
 The owner's observations while testing and using it:
 

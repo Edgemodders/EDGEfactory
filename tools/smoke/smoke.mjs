@@ -1061,6 +1061,52 @@ try {
   const google = await goes('Make It');
   check(/1 call to Google Gemini, about \$0\.03/.test(google) && /thinks/.test(google), `the cost question names it: ${google.replaceAll('\n', ' ').slice(0, 200)}`);
   check(await until(async () => (await state('b2')) === 'done') && service.calls.at(-1).url === '/v1beta/interactions' && service.calls.at(-1).key === 'stand-in', 'and it makes the picture');
+
+  // Quick access: what is dragged under the drawers' buttons stays there, and is dragged onto the paper from there.
+  const tools = () => ask("[...d.querySelectorAll('#quick [data-kind]')].map((e) => e.getAttribute('aria-label')).join(', ')");
+  const tool = (name) => `[...d.querySelectorAll('#quick [data-kind]')].find((e) => e.getAttribute('aria-label') === '${name}')`;
+  const row = (name) => `[...d.querySelectorAll('#palette [data-kind]')].find((e) => e.innerText === '${name}')`;
+  const show = async (name) => { const b = `[...d.querySelectorAll('#rail button')].find((b) => b.innerText === '${name}')`; if (!(await ask(`${b}.classList.contains('on')`))) await pressIn(b); await wait(250); };
+  await show('Blocks');
+  check(await ask("[...d.querySelectorAll('#palette [data-kind]')].every((e) => e.querySelector('svg.tool-icon path'))") && (await ask(q('#quick') + '.innerText')) === 'Drag here', 'every block in the drawer has its icon, and the empty place says what it is for');
+  let to = await at(q('#quick'), 0.5, 0.5);
+  await drag(await at(row('Text to image')), to);
+  check(await ask(`${q('#rail')}.matches('.takes.over')`), 'the place lights up under a block dragged over it');
+  await shoot('quick-drag.png');
+  await drop(to);
+  to = await at(tool('Text to image'), 0.5, 0.1);
+  await drag(await at(row('Note')), to);
+  await drop(to);
+  await show('Pipelines');
+  for (const name of ['inner', 'outer']) { to = await at(q('#quick'), 0.5, 0.9); await drag(await at(row(name)), to); await drop(to); }
+  check((await tools()) === 'Note, Text to image, inner, outer', `blocks and pipelines go where they are dropped: ${await tools()}`);
+  check(/^Text to image\nMakes a picture/.test(await ask(`${tool('Text to image')}.title`)) && (await ask(`${tool('inner')}.innerText`)) === '' && (await count('.block')) === 2, 'each is an icon with its name in the tooltip, and nothing went onto the paper');
+  to = await at(tool('Note'), 0.5, 0.1);
+  await drag(await at(tool('inner')), to);
+  await drop(to);
+  check((await tools()) === 'inner, Note, Text to image, outer', `dragged among themselves, they change places: ${await tools()}`);
+  const free = await at(q('#paper'), 0.5, 0.22);
+  await drag(await at(tool('Text to image')), free);
+  await drop(free);
+  check(await until(async () => (await count('.block')) === 3) && (await ask(`${q('.block.selected .title')}.innerText`)) === 'Text to image' && Math.abs((await at(q('.block.selected header'))).x - free.x) < 30, 'dragged onto the paper, one is added where it is dropped');
+  await double(...Object.values(await at(tool('Note'))));
+  check(await until(async () => (await count('.block')) === 4) && !(await wait(300)) && (await count('.block')) === 4, 'a click adds one, and a double click no more than one');
+  await key('Delete');
+  check((await count('.block')) === 3 && (await tools()) === 'inner, Note, Text to image, outer', 'and Delete after it takes the block, not the tool');
+  await shoot('quick.png');
+  await fromMenu(await at(tool('Note')), 'Remove from Quick Access');
+  check(await until(async () => (await tools()) === 'inner, Text to image, outer'), `Remove from Quick Access, in the right-click menu: ${await tools()}`);
+  for (let i = 0; i < 2; i++) await key('z', 2);
+  await key('s', 2);
+  await until(async () => !(await dirty()));
+  await press(pipeRow('outer'));
+  await until(() => win.run("/^outer/.test(document.querySelector('.tab.active')?.innerText ?? '')"));
+  await openPage();
+  check(await until(async () => (await tools()) === 'inner, Text to image, outer'), 'another canvas has the same ones');
+  const had = await count('.block');
+  await pressIn(tool('outer'));
+  check((await ask(`${tool('outer')}.getAttribute('aria-disabled')`)) === 'true' && /cannot hold itself/.test(await ask(`${q('#note')}.innerText`)) && (await count('.block')) === had, `a pipeline that cannot be in this one is dim, and a click says why: ${await ask(`${q('#note')}.innerText`)}`);
+  await shoot('quick-other.png');
   }
   if (PART === 'embedded') {
   // An error inside an embedded pipeline: its message goes to the block in there.

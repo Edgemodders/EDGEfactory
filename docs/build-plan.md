@@ -236,6 +236,18 @@ Asked for by the owner on 2026-12-25: a third choice in Make Pipeline, a pipelin
 | The drawer | It no longer lists blocks of hidden groups, since a filter adds no rows, and no longer looks in descriptions. The search on the paper does both |
 | Expand All and Collapse All | One way for both now, `foldAll`: the groups come again as new rows |
 
+## Quick access and icons, as built (EDGEfactory 0.16.0)
+
+Asked for by the owner on 2026-12-26: a place under the drawers' buttons for blocks and pipelines dragged there, and icons for the blocks.
+
+| Part | How |
+|---|---|
+| Icons | `src/core/icons.ts`: paths on a 24 grid in one colour, one entry for each shipped block (a unit test asks for it with each new block), one for any pipeline, one for any own block. `blockIcon` in `src/webview/dom.ts` draws them |
+| Kept | The kinds, in order, in VS Code's global state (`edgefactory.quick`), so on every canvas and in every folder. The editor sends every open canvas the change |
+| A pipeline from another folder | Known when a canvas opens (`Pipes.know`). One that is gone, or that would hold itself, is dim with the reason |
+| The drag | `dragKind` in `src/webview/canvas.ts`, the same for the drawers and the tools |
+| A click | Adds in the middle, as a toolbar's button does something at once. In a drawer a click still opens the block's page |
+
 ## F3 Images to a model: the plan (agreed with the owner 2026-12-25)
 
 **Goal:** from a picture to a textured 3D model, on the canvas, the model seen turning in its block. Asked for by the owner with the EDGEfx blocks below.
