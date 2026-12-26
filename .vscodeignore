@@ -13,7 +13,7 @@ tools/**
 dist-test/**
 dist/**/*.map
 dist/*.zip
-dist/nexus/**
+dist/nexus-*/**
 node_modules/**
 esbuild.mjs
 tsconfig*.json

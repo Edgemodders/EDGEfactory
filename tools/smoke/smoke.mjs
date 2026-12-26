@@ -34,7 +34,12 @@ if (!fs.existsSync(vsix)) throw new Error(`${path.basename(vsix)} is missing: ru
 const PART = process.argv[2];
 if (!['canvas', 'blocks', 'pipes', 'embedded'].includes(PART)) throw new Error('Which part: canvas, blocks, pipes or embedded? npm run smoke runs them all.');
 const T = path.join(repo, '.vscode-test', 'smoke', PART);
+// Only a folder an earlier run made is cleared: it has this mark in it.
+const MARK = path.join(T, 'made-by-edgefactory-smoke');
+if (fs.existsSync(T) && !fs.existsSync(MARK)) throw new Error(`${T} is there and this test did not make it. Look at what is in it, and move it away.`);
 fs.rmSync(T, { recursive: true, force: true });
+fs.mkdirSync(T, { recursive: true });
+fs.writeFileSync(MARK, '');
 const work = path.join(T, 'work');
 fs.mkdirSync(path.join(T, 'ud', 'User'), { recursive: true });
 fs.mkdirSync(work, { recursive: true });

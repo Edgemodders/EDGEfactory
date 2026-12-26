@@ -10,13 +10,12 @@ import { fileURLToPath } from "node:url";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const { name, version } = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
 const vsix = [path.join(root, "dist", `${name}-${version}.vsix`), path.join(root, `${name}-${version}.vsix`)].find((p) => fs.existsSync(p));
-const stage = path.join(root, "dist", "nexus");
 const zip = path.join(root, "dist", `EDGEfactory-${version}-nexus.zip`);
 
 if (!vsix) throw new Error(`${name}-${version}.vsix is missing: package the extension first (npm run package)`);
-fs.rmSync(stage, { recursive: true, force: true });
 fs.rmSync(zip, { force: true });
-fs.mkdirSync(stage, { recursive: true });
+fs.mkdirSync(path.join(root, "dist"), { recursive: true });
+const stage = fs.mkdtempSync(path.join(root, "dist", "nexus-")); // of this run, so clearing it takes nothing else
 
 fs.copyFileSync(vsix, path.join(stage, path.basename(vsix)));
 fs.copyFileSync(path.join(root, "LICENSE"), path.join(stage, "LICENSE.txt"));
