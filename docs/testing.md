@@ -245,6 +245,7 @@ Every test of EDGEfactory, with its steps for running again and each run's resul
 | Run | By | Result |
 |---|---|---|
 | 2026-12-24 | Claude, by script and unit tests, with a stand-in for Google | 2 and 3 passed; the order of references, the shape and the size sent, the cost, and Google's refusals in words by unit tests. Not run: any real call to Google |
+| 2026-12-26 | The owner | Passed, all 5 steps, no notes: the first real calls to Google from EDGEfactory. The Current Tests page's answers |
 
 ### Embedded pipelines (EDGEfactory 0.13.0)
 
@@ -266,6 +267,7 @@ Every test of EDGEfactory, with its steps for running again and each run's resul
 | Run | By | Result |
 |---|---|---|
 | 2026-12-25 | Claude, by script (`node tools/smoke/smoke.mjs pipes` and `embedded`) and unit tests, with a stand-in for OpenAI | 1 to 4 and 7 passed, 7 by the file saved and one opened from a file written by hand; also an error inside, **Show Block** and **Resume** in there, one embedded in another, and a pipeline from a file in one. 5 by a unit test. Not run: a real call |
+| 2026-12-26 | The owner | Passed, all 8 steps, 8 with yes, no notes. The Current Tests page's answers |
 
 ### Pictures for a model (EDGEfactory 0.14.0)
 

@@ -28,8 +28,8 @@ As of 2026-12-26. Each phase ends with a hand test by the owner.
 | The drawer of blocks | Done 2026-12-24 (EDGEfactory 0.5.0, a block's page beside it in 0.7.0), asked for by the owner; the hand test passed ([Tests](testing.html)) |
 | Properties view and books | Done 2026-12-24 (EDGEfactory 0.6.0), asked for by the owner while testing; the hand test passed ([Tests](testing.html)) |
 | Pipelines as blocks | Done 2026-12-24 (EDGEfactory 0.8.0 the block, its drawer and pipeline groups; 0.9.0 running; 0.10.0 Make Pipeline and the Desk; 0.11.0 opened from its block), asked for by the owner; the hand tests passed ([Tests](testing.html)) |
-| Embedded pipelines | Built 2026-12-25 (EDGEfactory 0.13.0), asked for by the owner; the hand test not run ([Tests](testing.html)) |
-| Google Gemini | Built 2026-12-24 (EDGEfactory 0.12.0), Text to image's second service; the hand test not run ([Tests](testing.html)) |
+| Embedded pipelines | Done 2026-12-26 (EDGEfactory 0.13.0), asked for by the owner; the hand test passed ([Tests](testing.html)) |
+| Google Gemini | Done 2026-12-26 (EDGEfactory 0.12.0), Text to image's second service; the hand test passed ([Tests](testing.html)) |
 | Filter | Built 2026-12-26 (EDGEfactory 0.15.0), the owner's rule for every EDGE tool: a Filter on both side bar lists and in the drawers; the hand test not run ([Tests](testing.html)) |
 | Quick access and icons | Built 2026-12-26 (EDGEfactory 0.16.0): the owner's idea, blocks and pipelines kept on the canvas's toolbar, and an icon for every block; the hand test not run ([Tests](testing.html)) |
 | New pipeline in a group | Built 2026-12-26 (EDGEfactory 0.17.0): the owner's request, with a new pipeline on the Desk listed at once; the hand test not run ([Tests](testing.html)) |
