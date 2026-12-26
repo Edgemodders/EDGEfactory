@@ -44,7 +44,8 @@ A dim one cannot be used on this canvas, such as the pipeline you are in. Its to
 | To | Do |
 |---|---|
 | Run what is not done | **Run All**. Branches run side by side |
-| Run one block, or run it again for another result | The ▶ in its title bar. What it needs before it runs first, if that is not done. The blocks after it do not run: press ▶ on the last one you want, or **Run All** |
+| Run one block, or run it again for another result | The ▶ in its title bar. What it needs before it runs first, if that is not done. The blocks after it do not run |
+| Run a block and every one after it | **Run from Here**, beside the ▶, on a block with one that runs after it. One question for what the whole run costs. The block makes another result, also when it has one. A **Pick** on the way asks you again. Blocks beside the way do not run. Ctrl+Shift+Enter does it for the blocks selected |
 | Go through a block's results | The arrows under its picture. The one shown goes on to the blocks after it |
 | Choose among results before going on | A **Pick** block: the run waits there for your click |
 | Stop | **Stop**, or the ■ on a block. What is already made is kept |

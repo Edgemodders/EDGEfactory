@@ -272,6 +272,16 @@ The plan is below, "EDGEfx's blocks: the plan". EDGEfx gives other extensions no
 | Names | `nameIn` in `src/core/groups.ts`: a tool's own group lists its blocks without the tool's name, in the drawer and the Blocks view. In any other group, in the search on the paper and in a block's title it stays |
 | Not seen in a real call yet | An effect picture from EDGEfactory, with either service: the hand test makes the first. EDGEfx has made them with OpenAI. How well Google draws one is not known |
 
+## Run from Here, as built (EDGEfactory 0.19.0)
+
+| Part | How |
+|---|---|
+| What runs | `onward` in `src/run/runner.ts`: the block and all that its wires lead to, on the flattened pipeline, so also into and out of pipeline blocks. They are named to `start`, which runs them again even when they are done, with what they need before them |
+| A pipeline block | Runs what in it is not done, or all of it when all is, as its ▶ does; then what is after it |
+| A Pick on the way | What was picked before is taken away once the cost is agreed, so nothing after it is made from the old picture. The same now for a Pick among blocks selected and run with Ctrl+Enter |
+| The button | Only on a block with one that runs after it (`leadsOn` in `src/webview/canvas.ts`) |
+| An error that lasts | "This block does not run in this version yet" stays on its block until it is cleared. Before, it went when the result before it changed |
+
 ## F3 Images to a model: the plan (agreed with the owner 2026-12-25)
 
 **Goal:** from a picture to a textured 3D model, on the canvas, the model seen turning in its block. Asked for by the owner with the EDGEfx blocks below.

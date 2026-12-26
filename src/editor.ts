@@ -244,12 +244,12 @@ class CanvasSession implements Canvas {
   }
 
   /** Runs blocks; inside another's run, that runs this pipeline's file, so what is changed here is saved first. */
-  private async start(ids?: string[]): Promise<boolean> {
+  private async start(ids?: string[], onward?: boolean): Promise<boolean> {
     if (this.look.path.length && this.document.isDirty) {
       await this.document.save();
       await this.pipes.refresh();
     }
-    return this.look.run.start(ids, this.place());
+    return this.look.run.start(ids, this.place(), onward);
   }
 
   /** Brings the canvas to the front, at a block. A page that is not there yet asks for it (ready). */
@@ -335,7 +335,7 @@ class CanvasSession implements Canvas {
         return;
       case "run":
         // After the changes sent before it; the question it may ask holds up nothing.
-        this.queue(() => void this.start(m.ids).then((some) => {
+        this.queue(() => void this.start(m.ids, m.onward).then((some) => {
           if (!some) this.post({ type: "refused", text: "Every block is done. Press ▶ on a block to run it again." });
         }));
         return;

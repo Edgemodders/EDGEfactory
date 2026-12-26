@@ -272,7 +272,7 @@ function render(): void {
   for (const b of p?.blocks ?? []) {
     const mine = problems.filter((x) => x.block === b.id).map((x) => x.text);
     const wired = p!.wires.filter((w) => w.from.block === b.id || w.to.block === b.id);
-    const as = JSON.stringify([edition, b.kind, b.settings, mine, wired, blockKind(b.kind)?.outputs.map((o) => outputType(p!, { block: b.id, port: o.id })), runs[b.id], [...outside].filter((x) => x.split(/[ .]/)[1] === b.id)]);
+    const as = JSON.stringify([edition, b.kind, b.settings, mine, wired, leadsOn(b.id), blockKind(b.kind)?.outputs.map((o) => outputType(p!, { block: b.id, port: o.id })), runs[b.id], [...outside].filter((x) => x.split(/[ .]/)[1] === b.id)]);
     let d = drawn.get(b.id);
     if (!d) {
       d = { element: el("section", "block"), as: "", pictures: new Map() };
@@ -329,9 +329,15 @@ function fillBlock(element: HTMLElement, b: Block, wrong: string[], wired: Wire[
       flush();
       vscode.postMessage({ type: "resume", id: b.id });
     }, "icon go resume"));
-  } else if (kind?.works && makesTakes(b.kind)) {
+  } else if (canRun(b)) {
     bar.append(going ? button("■", "Stop. A picture being made may still be charged", () => vscode.postMessage({ type: "stop", id: b.id }), "icon go")
       : button("▶", run?.take ? "Run again, for another result" : "Run this block, with what it needs before it", () => runBlocks([b.id]), "icon go"));
+    if (!going && leadsOn(b.id)) {
+      const on = button("", "Run from Here: this block, then every block after it", () => runBlocks([b.id], true), "icon onward");
+      on.setAttribute("aria-label", `${titleOf(b)}: run from here`);
+      on.append(onwardIcon());
+      bar.append(on);
+    }
   }
   bar.append(gear);
 
@@ -538,10 +544,23 @@ function drawTimes(): void {
 }
 setInterval(drawTimes, 1000);
 
-function runBlocks(ids?: string[]): void {
+function runBlocks(ids?: string[], onward = false): void {
   endNudge();
   flush();
-  vscode.postMessage({ type: "run", ...(ids ? { ids } : {}) });
+  vscode.postMessage({ type: "run", ...(ids ? { ids, onward } : {}) });
+}
+
+const canRun = (b: Block): boolean => !!blockKind(b.kind)?.works && makesTakes(b.kind);
+
+/** Whether a block that runs comes somewhere after this one, here or outside the embedded pipeline shown. */
+function leadsOn(id: string): boolean {
+  const reached = new Set([id]);
+  for (const x of reached) {
+    if (x !== id && pipeline!.blocks.some((b) => b.id === x && canRun(b))) return true;
+    if ([...outside].some((o) => o.startsWith(`out ${x}.`))) return true;
+    for (const w of pipeline!.wires) if (w.from.block === x) reached.add(w.to.block);
+  }
+  return false;
 }
 
 function drawRunning(): void {
@@ -560,7 +579,7 @@ function drawRunning(): void {
     topFill.style.width = `${at}%`;
     topLine.setAttribute("aria-valuenow", String(at));
   }
-  runButton.disabled = !pipeline?.blocks.some((b) => blockKind(b.kind)?.works && makesTakes(b.kind));
+  runButton.disabled = !pipeline?.blocks.some(canRun);
   drawTimes();
 }
 
@@ -618,6 +637,13 @@ function pipesIcon(): SVGSVGElement {
 function chevron(): SVGSVGElement {
   const s = svg("svg", { viewBox: "0 0 16 16", width: "12", height: "12" });
   s.append(line("M5.5 3l5 5-5 5"));
+  return s;
+}
+
+/** Run, and on to the next block. */
+function onwardIcon(): SVGSVGElement {
+  const s = svg("svg", { viewBox: "0 0 16 16", width: "14", height: "14" });
+  s.append(svg("path", { d: "M1 3.5l6 4.5-6 4.5z", fill: "currentColor" }), svg("path", { d: "M7 8h3.5M10.5 5.5h4v5h-4z", stroke: "currentColor", "stroke-width": "1.4", fill: "none" }));
   return s;
 }
 
@@ -1463,7 +1489,7 @@ window.addEventListener("keydown", (e) => {
     return handled();
   }
   if (ctrl && key === "enter") {
-    runBlocks(selected.size ? [...selected] : undefined);
+    runBlocks(selected.size ? [...selected] : undefined, e.shiftKey);
     return handled();
   }
   if (ctrl && !e.shiftKey && key === "d") {
@@ -1500,7 +1526,7 @@ const problemButton = button("", "What is wrong in this pipeline", () => (proble
 const problemList = el("div");
 problemList.id = "problems";
 problemList.hidden = true;
-const runButton = button("Run All", "Run every block that is not done (Ctrl+Enter runs the blocks selected)", () => runBlocks());
+const runButton = button("Run All", "Run every block that is not done (Ctrl+Enter runs the blocks selected, Ctrl+Shift+Enter also every block after them)", () => runBlocks());
 const stopButton = button("Stop", "Stop every block. A picture being made may still be charged", () => vscode.postMessage({ type: "stop" }));
 const resumeButton = button("Resume", "Go on with what the run left undone. What is done stays", () => {
   endNudge();

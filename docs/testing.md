@@ -12,7 +12,7 @@ Every test of EDGEfactory, with its steps for running again and each run's resul
 |---|---|
 | `npm run typecheck` | The extension's types |
 | `npm run build` | The bundle |
-| `npm test` | Unit tests in `test/` (83 at 0.18.0): the pipeline file, every check, the block catalogue, the changes, the canvas's sums; the runner (order, side by side, failures, Pick, Stop, the spend check, out of date), the results folder, Upscale, OpenAI's calls against a stand-in on this PC; the groups, a person's own blocks and their scripts, and the MCP server as an assistant's client talks to it |
+| `npm test` | Unit tests in `test/` (84 at 0.19.0): the pipeline file, every check, the block catalogue, the changes, the canvas's sums; the runner (order, side by side, failures, Pick, Stop, the spend check, out of date), the results folder, Upscale, OpenAI's calls against a stand-in on this PC; the groups, a person's own blocks and their scripts, and the MCP server as an assistant's client talks to it |
 | `npm run package`, then `npm run smoke` | Four parts of about a minute or less each (canvas, blocks, pipes, embedded), on this PC only: the packaged extension in a VS Code of its own with the REDnode HUD theme, laying out the owner's example with the mouse and the keyboard, then saving, closing and opening it again, and running a second pipeline against a stand-in for the image service; then groups, a block's properties, and a block made and changed over MCP (`tools/smoke/smoke.mjs`). Its blocks folder is its own, never this user's. Pictures in `.vscode-test/smoke/` |
 
 ## Hand tests
@@ -367,6 +367,24 @@ Every test of EDGEfactory, with its steps for running again and each run's resul
 |---|---|---|
 | 2026-12-26 | Claude, by script (`node tools/smoke/smoke.mjs canvas` and `embedded`) and unit tests, with a stand-in for OpenAI | 1, 2, 4 and 7 passed with the stand-in's picture: it plays a frame at a time in the block, in Upscale and in a Pick. 5 by a unit test: the words, the picture sent on black, and an effect picture back. Not run: a real call, so 3, and 6 |
 
+### Run from Here (EDGEfactory 0.19.0)
+
+**Cost:** about $0.11 of your OpenAI credit for step 4. The rest is free.
+
+**Before:** close the test window and press F5 again. Make a new pipeline.
+
+| # | Do | Should see |
+|---|---|---|
+| 1 | Wire an **Image file** with a small picture into **Upscale**, and that into a second **Upscale** | The first Upscale has a new button beside its ▶: a triangle that leads to a box. The second has only ▶ |
+| 2 | Press the new button, **Run from Here** | Both run, one after the other |
+| 3 | Put a **Pick** between the two. Press **Run from Here** on the first, and choose a picture in the Pick. Then press **Run from Here** once more | The run waits at the Pick and goes on when you choose. The second time it waits again, and does not go on with the picture you chose before |
+| 4 | Wire an **Image file** into **Image to views**, and that into **Upscale**. Press **Run from Here** on Image to views | One question, 1 picture, about $0.11. The four views come, and then the larger ones by themselves |
+| 5 | **Look:** is it clear which of the two buttons does what? | Yes or no |
+
+| Run | By | Result |
+|---|---|---|
+| 2026-12-26 | Claude, by script (`node tools/smoke/smoke.mjs embedded`) and unit tests, with a stand-in for OpenAI | 1 to 4 passed, 4 with an effect picture in place of the views; also from a pipeline block. Not run: a real call |
+
 The owner's observations while testing and using it:
 
 | # | Date | Observation | Answer |
@@ -390,5 +408,5 @@ The owner's observations while testing and using it:
 | 17 | 2026-12-24 | The first pipeline clicked in a new window was empty for a second or two: show that it is busy | Filmed by script: the tab is empty while VS Code makes the page. Since 0.11.1 the Pipelines view's line moves meanwhile, a message comes after a second, and the page itself has a line and words until its blocks are drawn. The canvas also no longer waits for the search of the open folder for pipelines, which only the drawer needs: "Opening a pipeline" above |
 | 18 | 2026-12-25 | Make Pipeline should also make an embedded pipeline: no file of its own, only in the pipeline it was made in and with only that one's state, for parts not meant to be used again | Built in 0.13.0: "Embedded pipelines" above. Its blocks keep their results, so it needs no switch between two sets |
 | 19 | 2026-12-25 | The usual yellow moving line while a pipeline opens, in addition to the text | The tab had a line since 0.11.1, but cyan, and it stood still or did not show while the page was busy. Yellow and always moving since 0.14.1: "Opening a pipeline", step 2 |
-| 20 | 2026-12-26 | ▶ on Image to views did not run the Upscale after it: does ▶ run only its own block, or what comes after too? | Its own block, and what that one needs before it. What comes after runs with its own ▶, or with **Run All**. Said on the canvas's docs page since 0.18.0; a way to run a block and all after it is offered |
+| 20 | 2026-12-26 | ▶ on Image to views did not run the Upscale after it: does ▶ run only its own block, or what comes after too? | Its own block, and what that one needs before it. What comes after runs with its own ▶, or with **Run All**. Said on the canvas's docs page since 0.18.0; for a block and all after it, the owner said yes the same day to **Run from Here**, built in 0.19.0 |
 | 21 | 2026-12-26 | In the drawer's groups for EDGEfab and EDGEmat the blocks need not say the tool's name again; the laid block keeps it. And blocks for EDGEfx, to test pipelines with | Built in 0.18.0: "Effect pictures" above. Effect picture works; three more wait for EDGEfx |

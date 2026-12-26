@@ -266,6 +266,49 @@ test("a Pick waits for a choice, then the run goes on; a changed prompt asks aga
   assert.deepEqual(t.ran.filter((x) => x === "upscale"), ["upscale"]);
 });
 
+test("from a block on: it runs again with all after it, asked once, and nothing beside it; a Pick on the way asks again", async () => {
+  const t = bench([...chain.slice(0, 2), add("b3", "pick"), add("b4", "upscale"), wire("b1", "text", "b2", "prompt"), wire("b2", "image", "b3", "in"), wire("b3", "out", "b4", "image"),
+    add("b5", "text-to-image"), wire("b4", "image", "b5", "references"), wire("b1", "text", "b5", "prompt"), add("b6", "text-to-image"), wire("b1", "text", "b6", "prompt")]);
+  const pick = (take: string) => t.change({ op: "take", id: "b3", take: `b2/${take}`, key: t.runner.see().get("b3")!.key });
+  const from = (id: string) => t.runner.start([...t.runner.onward([id])]);
+  await from("b2");
+  assert.deepEqual(t.asked, [2], "both paid pictures in one question");
+  await until(() => t.status("b3") === "pick" && t.status("b4") === "waiting");
+  pick("t1");
+  await until(() => t.status("b5") === "done" && !t.runner.busy);
+  assert.equal(t.status("b6"), "idle", "the branch beside it did not run");
+
+  // Again, with everything done: what was picked is not used for the new run.
+  t.box.yes = false;
+  await from("b2");
+  assert.equal(t.status("b5"), "done", "a no changes nothing, what was picked neither");
+  t.box.yes = true;
+  await from("b2");
+  await until(() => t.store.takes("b2").length === 2 && t.status("b3") === "pick");
+  assert.deepEqual([t.store.takes("b4").length, t.store.takes("b5").length], [1, 1], "nothing after the Pick ran on the old choice");
+  pick("t2");
+  await until(() => t.store.takes("b5").length === 2 && !t.runner.busy);
+  assert.equal(t.store.takes("b4").length, 2);
+
+  // One that cannot run in this version stays red whatever comes into it, until it is cleared.
+  t.change(add("b7", "image-to-3d"), wire("b2", "image", "b7", "image"));
+  t.box.yes = false;
+  await from("b7");
+  assert.equal(t.status("b7"), "failed");
+  t.change({ op: "set", id: "b1", key: "text", value: "a barrel" });
+  assert.equal(t.status("b7"), "failed");
+  t.change({ op: "set", id: "b1", key: "text", value: "a crate" });
+  t.runner.clear(["b7"]);
+  assert.equal(t.status("b7"), "idle");
+  t.change({ op: "remove", ids: ["b7"] });
+  t.box.yes = true;
+
+  // From after the Pick: its choice stays.
+  await from("b4");
+  await until(() => t.store.takes("b5").length === 3 && !t.runner.busy);
+  assert.deepEqual([t.store.takes("b2").length, t.p.blocks.find((b) => b.id === "b3")!.take], [2, "b2/t2"]);
+});
+
 test("a Pick stops waiting when what it chooses among fails", async () => {
   let bad = false;
   const t = bench([...chain.slice(0, 2), add("b3", "pick"), chain[3], wire("b2", "image", "b3", "in")], { "text-to-image": { run: async (w) => {

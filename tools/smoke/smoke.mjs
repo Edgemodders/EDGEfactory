@@ -227,6 +227,7 @@ try {
   const file = path.join(work, 'crate.factory.json');
   const saved = () => JSON.parse(fs.readFileSync(file, 'utf8'));
   const ends = (s) => { const [b, p] = s.split('.'); return { block: b, port: p }; };
+  const endsIn = (s) => { const [b, ...p] = s.split('.'); return { block: b, port: p.join('.') }; };
   const inBar = (words) => `[...d.querySelectorAll('#bar button')].find((b) => b.innerText === '${words}')`;
   const pressIn = (find, more) => surely(ask, find, () => at(find), more);
   const state = (id) => ask(`${block(id, '.made')}?.dataset.status`);
@@ -1277,8 +1278,12 @@ try {
   const magic = await goes('Make It');
   check(/1 call to OpenAI, about \$0\.11/.test(magic), `an effect picture is one paid picture: ${magic.replaceAll('\n', ' ').slice(0, 200)}`);
   check(await until(async () => (await state('b2')) === 'done'), 'an effect picture is made');
-  await pressIn(inBar('Run All'));
-  check(await until(async () => (await state('b3')) === 'done' && (await state('b4')) === 'pick'), 'it is made larger, and waits in a Pick');
+  const onward = (id) => ask(`!!${block(id, '.onward')}`);
+  check((await onward('b2')) && !(await onward('b3')) && !(await onward('b1')), 'Run from Here is on a block with one that runs after it, and on no other');
+  const calls = service.calls.length;
+  await pressIn(block('b2', '.onward'));
+  await goes('Make It');
+  check(await until(async () => (await state('b3')) === 'done' && (await state('b4')) === 'pick') && service.calls.length === calls + 1 && (await count('.block.failed')) === 2, 'from the effect picture on: it is made again and made larger, and waits in a Pick; the two that do not run yet say so');
   const frame = (id) => ask(`(() => { const s = ${block(id)}.querySelector('.sheet'), i = s?.querySelector('img'); if (!i) return ''; const [a, b] = [s.getBoundingClientRect(), i.getBoundingClientRect()]; return [Math.round(b.width / a.width), Math.round((a.top - b.top) / a.height) * 8 + Math.round((a.left - b.left) / a.width)].join(); })()`);
   for (const id of ['b2', 'b3', 'b4']) {
     const seen = [];
@@ -1287,6 +1292,18 @@ try {
     check(seen.every((s) => /^8,\d+$/.test(s)) && shown.every((n) => n >= 0 && n < 64) && new Set(shown).size >= 4, `${id} plays it, a frame at a time: ${shown}`);
   }
   await shoot('effect-picture.png');
+  await key('w', 2);
+  // Run from Here on a pipeline block: what is in it, then what is after it; again when all of it is done.
+  fs.writeFileSync(path.join(work, 'on.factory.json'), JSON.stringify({ format: 1, name: 'on', blocks: [{ id: 'b1', kind: 'image-file', x: 0, y: 0, settings: { file: 'mine.png' } }, { id: 'b2', kind: 'pipeline', x: 320, y: 0, settings: { name: 'Kit' }, pipeline: { blocks: [{ id: 'b3', kind: 'upscale', x: 0, y: 0, settings: {} }], wires: [] } }, { id: 'b4', kind: 'upscale', x: 640, y: 0, settings: {} }, { id: 'b5', kind: 'upscale', x: 640, y: 400, settings: {} }], wires: [['b1.image', 'b2.b3.image'], ['b2.b3.image', 'b4.image'], ['b1.image', 'b5.image']].map(([from, to]) => ({ from: endsIn(from), to: endsIn(to) })) }));
+  fs.writeFileSync(path.join(work, 'mine.png'), picture(64, 5));
+  await until(() => boxOf(pipeRow('on')));
+  await press(pipeRow('on'));
+  await openPage();
+  await until(async () => (await count('.block')) === 4);
+  await pressIn(block('b2', '.onward'));
+  check(await until(async () => (await state('b2')) === 'done' && (await state('b4')) === 'done') && (await state('b5')) === 'idle', 'Run from Here on a pipeline block runs what is in it and what is after it, and not what is beside it');
+  await pressIn(block('b2', '.onward'));
+  check(await until(async () => /2 of 2/.test(await ask(`${block('b4')}.innerText`)) && (await state('b4')) === 'done') && fs.readdirSync(path.join(work, 'on.factory')).length === 2, 'and again when all of it is done');
   await key('w', 2);
   await until(async () => boxOf(pipeRow('nest')));
   await press(pipeRow('nest'));

@@ -45,6 +45,8 @@ export interface Trouble {
   block: string;
   title: string;
   why: string;
+  /** Nothing the block is given changes it: it lasts until it is cleared. */
+  lasts?: boolean;
 }
 
 export interface Host {
@@ -84,7 +86,7 @@ const markOf = (s: BlockState): string => `${s.key}|${s.missing ?? ""}`;
 export class Runner {
   private readonly plan = new Set<string>();
   private readonly running = new Map<string, { since: number; stop: AbortController; service: string }>();
-  private readonly failed = new Map<string, { mark: string; why: string }>();
+  private readonly failed = new Map<string, { mark?: string; why: string }>();
   /** What a run left undone, with the blocks that stopped it. */
   private readonly halted = new Set<string>();
   /** The blocks the run is over, for how far it is. */
@@ -123,7 +125,8 @@ export class Runner {
   }
 
   private failsNow(id: string, s: BlockState): boolean {
-    return this.failed.get(id)?.mark === markOf(s);
+    const f = this.failed.get(id);
+    return !!f && (f.mark === undefined || f.mark === markOf(s));
   }
 
   progress(seen: ReadonlyMap<string, Seen>): Progress | undefined {
@@ -144,12 +147,19 @@ export class Runner {
     this.host.changed();
   }
 
+  /** These blocks and every block after them, however far. */
+  onward(from: readonly string[]): Set<string> {
+    const { wires } = this.host.pipeline();
+    const reached = new Set(from);
+    // A set grows while it is gone through.
+    for (const id of reached) for (const w of wires) if (w.from.block === id) reached.add(w.to.block);
+    return reached;
+  }
+
   /** Goes on with what a run left undone: all of it, or the part from some blocks on. What is done stays. */
   async resume(from?: readonly string[]): Promise<boolean> {
     const p = this.host.pipeline();
-    const reached = new Set(from ?? p.blocks.map((b) => b.id));
-    // A set grows while it is gone through.
-    for (const id of reached) for (const w of p.wires) if (w.from.block === id) reached.add(w.to.block);
+    const reached = from ? this.onward(from) : new Set(p.blocks.map((b) => b.id));
     const ids = p.blocks.filter((b) => this.halted.has(b.id) && reached.has(b.id) && makesTakes(b.kind)).map((b) => b.id);
     return ids.length ? this.start(ids, false) : false;
   }
@@ -183,7 +193,7 @@ export class Runner {
         const kind = blockKind(b.kind)!;
         if (!isPick(b.kind)) {
           const worker = this.host.worker(b.kind);
-          if (!worker) return trouble(id, "This block does not run in this version yet");
+          if (!worker) return { ...trouble(id, "This block does not run in this version yet"), lasts: true };
           const refused = worker.refuses?.(this.settings(p, id));
           if (refused) return trouble(id, refused);
         }
@@ -225,6 +235,8 @@ export class Runner {
         if (!key) return true;
         this.keys.set(service, key);
       }
+      // A Pick among results about to be made again asks again: what was picked before is not what this run is for.
+      if (what !== "all") for (const id of what) if (isPick(findBlock(p, id)!.kind) && states.get(id)!.fresh && next.has(states.get(id)!.picksFrom ?? "")) await this.host.newest(id);
     } finally {
       this.asking = false;
     }
@@ -245,7 +257,7 @@ export class Runner {
     if (!each.length) return;
     for (const e of each) {
       this.halted.add(e.block);
-      this.failed.set(e.block, { mark: markOf(states.get(e.block)!), why: e.why });
+      this.failed.set(e.block, { ...(e.lasts ? {} : { mark: markOf(states.get(e.block)!) }), why: e.why });
     }
     this.host.changed();
     this.host.failed(each);

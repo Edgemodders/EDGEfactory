@@ -223,9 +223,10 @@ export class Run {
 
   /**
    * Runs blocks again, or with none named, every block that is not done. A pipeline block runs what in it is not
-   * done, and when all of it is, all of it again. False when there was nothing to do.
+   * done, and when all of it is, all of it again. `onward`: with every block after them. False when there was nothing
+   * to do.
    */
-  async start(ids?: readonly string[], at = TOP): Promise<boolean> {
+  async start(ids?: readonly string[], at = TOP, onward = false): Promise<boolean> {
     if (!ids && !at.path.length) return this.runner.start("all");
     const flat = this.flat();
     const seen = this.runner.see();
@@ -243,7 +244,10 @@ export class Run {
       const { makes, left } = undone(inner);
       return left.length ? left : makes;
     });
-    return this.runner.start(what);
+    if (!onward) return this.runner.start(what);
+    // After what a pipeline block has done already, only what is not done.
+    const rest = undone([...this.runner.onward(ids.flatMap((id) => this.within(id, at, flat)!))]).left;
+    return this.runner.start([...new Set([...this.runner.onward(what), ...rest])]);
   }
 
   private changed(): void {

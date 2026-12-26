@@ -59,8 +59,8 @@ export type ToExtension =
   | { type: "ops"; seq: number; ops: Op[]; scope: string[] }
   | { type: "undo" | "redo" | "save" | "openText" }
   | { type: "browse"; id: string; key: string }
-  /** Runs blocks again, or with none named, every block that is not done. */
-  | { type: "run"; ids?: string[] }
+  /** Runs blocks again, or with none named, every block that is not done. `onward`: with every block after them. */
+  | { type: "run"; ids?: string[]; onward?: boolean }
   | { type: "stop"; id?: string }
   /** Goes on with what a run left undone, from a block on or all of it. */
   | { type: "resume"; id?: string }
