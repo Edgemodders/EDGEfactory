@@ -8,12 +8,15 @@ import { codeHash } from "./blocks/files";
 import { Catalogue } from "./catalogue";
 import { blockKind } from "./core/blocks";
 import { Op } from "./core/ops";
+import { Look } from "./core/effects";
 import { Block, Pipeline, findBlock, newPipeline, titleOf } from "./core/pipeline";
 import { Flat, Spot, flatten } from "./core/pipes";
 import { Progress, Take, Value, World, isPick, makesTakes } from "./core/state";
 import { isPicture } from "./core/types";
+import { edgefx } from "./edgefx";
 import { SERVICES, serviceKey } from "./keys";
 import { BlockView, TakeView } from "./messages";
+import { effectWorkers } from "./run/effects";
 import { upscale } from "./run/local";
 import { editImage, effectPicture, imageToViews, textToImage } from "./run/images";
 import { ownWorker } from "./run/own";
@@ -24,7 +27,10 @@ import { Store, resultsFolder } from "./run/store";
 /** A stand-in for the image services, for the tests: on this PC only, and no real key goes to it. */
 const STAND_IN = /^http:\/\/127\.0\.0\.1:\d+$/.exec(process.env.EDGEFACTORY_IMAGES ?? "")?.[0];
 const PICTURES = textToImage(STAND_IN);
-const WORKERS: Record<string, Worker> = { upscale, "text-to-image": PICTURES, "edit-image": editImage(STAND_IN), "image-to-views": imageToViews(STAND_IN), "edgefx-effect-picture": effectPicture(STAND_IN) };
+const WORKERS: Record<string, Worker> = { upscale, "text-to-image": PICTURES, "edit-image": editImage(STAND_IN), "image-to-views": imageToViews(STAND_IN), "edgefx-effect-picture": effectPicture(STAND_IN), ...effectWorkers(edgefx) };
+const PLAY = "edgefx-play";
+/** What plays in the game: the block, in its run, that had it played last. EDGEfx plays one at a time. */
+let playing: { run: Run; block: string } | undefined;
 const ALLOWED_KEY = "edgefactory.allowedScripts";
 /** The largest picture from outside the results folder shown in its block. */
 const PREVIEW_LIMIT = 16 * 1024 * 1024;
@@ -82,6 +88,8 @@ export class Run {
   private last: Pipeline = newPipeline("");
   private readonly world: World;
   private readonly previews = new Map<string, string | undefined>();
+  /** What each Play block had last, by its key: with Live on, it plays when that changes. */
+  private readonly had = new Map<string, string>();
 
   constructor(private readonly context: vscode.ExtensionContext, private readonly blocks: Catalogue, private readonly inside: (kind: string) => Pipeline | undefined, private readonly uri: vscode.Uri, private readonly over: () => void) {
     const folder = uri.scheme === "file" ? path.dirname(uri.fsPath) : undefined;
@@ -118,7 +126,51 @@ export class Run {
   private worker(kind: string): Worker | undefined {
     const does = this.blocks.behaviour(kind);
     const k = blockKind(kind);
-    return does && k ? ownWorker(k, does, PICTURES, (hash) => this.allowed().includes(hash)) : WORKERS[kind];
+    if (does && k) return ownWorker(k, does, PICTURES, (hash) => this.allowed().includes(hash));
+    const w = WORKERS[kind];
+    if (kind !== PLAY) return w;
+    return {
+      ...w,
+      run: (work) => w.run({
+        ...work,
+        keep: async (made) => {
+          const before = playing;
+          playing = { run: this, block: work.block };
+          await work.keep(made);
+          if (before && before.run !== this) before.run.changed();
+        },
+      }),
+    };
+  }
+
+  /** Stops what plays in the game. The block that had it played may play it again. */
+  async stopEffect(): Promise<void> {
+    const was = playing;
+    playing = undefined;
+    try {
+      await (await edgefx()).stop();
+    } finally {
+      was?.run.store.forget(was.block);
+      was?.run.changed();
+      if (was?.run !== this) this.changed();
+    }
+  }
+
+  /** Plays what is new in each Play block with Live on. What is there when the pipeline opens is not new. */
+  private live(): void {
+    const { pipeline } = this.flat();
+    const plays = pipeline.blocks.filter((b) => b.kind === PLAY);
+    if (!plays.length) return;
+    const seen = this.runner.see();
+    const now: string[] = [];
+    for (const b of plays) {
+      const s = seen.get(b.id)!;
+      if (!this.had.has(b.id)) this.had.set(b.id, s.key);
+      if (s.status === "running" || s.status === "waiting" || s.missing || !s.inputsFresh || this.had.get(b.id) === s.key) continue;
+      this.had.set(b.id, s.key);
+      if (b.settings.live === true && s.status !== "done" && s.status !== "failed") now.push(b.id);
+    }
+    if (now.length) void this.runner.start(now);
   }
 
   private allowed(): string[] {
@@ -183,6 +235,7 @@ export class Run {
 
   attach(canvas: Canvas): void {
     this.canvases.add(canvas);
+    this.live();
   }
 
   detach(canvas: Canvas): void {
@@ -251,6 +304,8 @@ export class Run {
   }
 
   private changed(): void {
+    // After what is under way: a run may be the one that says so.
+    if (this.canvases.size) setImmediate(() => this.live());
     for (const c of this.canvases) c.showState();
     for (const w of this.watchers) w.changed();
     if (!this.canvases.size && !this.runner.busy) this.over();
@@ -281,7 +336,7 @@ export class Run {
     }
     const s = seen.get(which.inside ?? flat.at([...at.path, id]) ?? "");
     const take = which.take ? s?.takes.find((t) => t.id === which.take) : s?.take;
-    return imageIn(take?.outputs ?? s?.outputs)?.file;
+    return shownOf(take?.outputs ?? s?.outputs)?.file;
   }
 
   /** What every block shows; `address` turns a result's file into one the page may load. For a place inside, what the blocks of its pipeline show. */
@@ -292,7 +347,7 @@ export class Run {
     const blocks = Object.fromEntries(shown.blocks.flatMap((b) => {
       const path = [...at.path, b.id];
       const s = seen.get(flat.at(path) ?? "");
-      if (s) return [[b.id, this.view(s, address)]];
+      if (s) return [[b.id, this.view(s, address, this.plays([flat.at(path)!]))]];
       const inner = flat.under(path);
       // Neither: one not saved yet, on a canvas of a pipeline inside.
       return inner.length || b.pipeline ? [[b.id, this.pipeView(b, { path, names: [...at.names, titleOf(b)] }, inner, flat, seen, address)]] : [];
@@ -319,12 +374,13 @@ export class Run {
       const end = portAt(at.path, o.id, flat);
       const v = seen.get(end.block)?.outputs[end.port];
       if (!v) return [];
-      const picture = v.file && isPicture(v.type) ? (this.store.holds(v.file) ? address(v.file) : this.preview(v.file)) : undefined;
+      const shown = shownOf({ v });
+      const picture = shown && (this.store.holds(shown.file) ? address(shown.file) : this.preview(shown.file));
       const text = picture ? undefined : v.text ?? (v.file && path.basename(v.file));
-      return [{ port: o.id, title: o.title, ...(picture ? { url: picture, type: v.type } : {}), ...(text ? { text: text.slice(0, 2000) } : {}) }];
+      return [{ port: o.id, title: o.title, ...(picture ? { url: picture, type: v.type, ...(shown.look ? { look: shown.look } : {}) } : {}), ...(text ? { text: text.slice(0, 2000) } : {}) }];
     });
     const picks = all.filter((x) => isPick(x.block.kind) && x.s.takes.length).map((x) => {
-      const v = this.view(x.s, address);
+      const v = this.view(x.s, address, false);
       return { inner: x.id, title: name(x.block), takes: v.takes, ...(v.take ? { take: v.take } : {}), waits: picking(x) };
     });
     return {
@@ -333,18 +389,24 @@ export class Run {
       ...(all.some((x) => x.s.halted) ? { halted: true } : {}),
       ...(missing ? { missing } : {}),
       ...(Number.isFinite(since) ? { since } : {}),
+      ...(this.plays(inner) ? { playing: true } : {}),
     };
   }
 
-  private view(s: Seen, address: (file: string) => string): BlockView {
+  /** One of these blocks had what plays in the game now played. */
+  private plays(ids: readonly string[]): boolean {
+    return playing?.run === this && ids.includes(playing.block);
+  }
+
+  private view(s: Seen, address: (file: string) => string, playing: boolean): BlockView {
     const takes = s.takes.map((t): TakeView => {
-      const image = imageIn(t.outputs);
+      const image = shownOf(t.outputs);
       const first = Object.values(t.outputs)[0];
-      const text = image ? undefined : first?.text ?? (first?.file && path.basename(first.file));
-      return { id: t.id, ...(image ? { url: address(image.file!), type: image.type } : {}), ...(text ? { text: text.slice(0, 2000) } : {}), about: aboutTake(t) };
+      const text = image ? undefined : first?.text ?? [...(first?.file ? [path.basename(first.file)] : []), ...(t.note ? [t.note] : [])].join("\n");
+      return { id: t.id, ...(image ? { url: address(image.file), type: image.type, ...(image.look ? { look: image.look } : {}) } : {}), ...(text ? { text: text.slice(0, 2000) } : {}), about: aboutTake(t) };
     });
-    const own = s.takes.length || s.picksFrom ? undefined : imageIn(s.outputs);
-    const url = own && this.preview(own.file!);
+    const own = s.takes.length || s.picksFrom ? undefined : shownOf(s.outputs);
+    const url = own && this.preview(own.file);
     return {
       status: s.status, takes,
       ...(s.take ? { take: s.take.id } : {}),
@@ -352,6 +414,7 @@ export class Run {
       ...(s.halted ? { halted: true } : {}),
       ...(s.missing ? { missing: s.missing } : {}),
       ...(s.since ? { since: s.since } : {}),
+      ...(playing ? { playing } : {}),
       ...(url ? { url } : {}),
     };
   }
@@ -377,7 +440,14 @@ export class Run {
 /** The port of the block that has it, for a port of a pipeline block at a place. */
 const portAt = ([block, ...inside]: readonly string[], port: string, flat: Flat) => flat.end({ block, port: [...inside, port].join(".") });
 
-const imageIn = (outputs: Record<string, Value> | undefined): Value | undefined => Object.values(outputs ?? {}).find((v) => isPicture(v.type) && v.file);
+/** The picture that shows what came out: a picture itself, or the one an effect plays, with how. */
+function shownOf(outputs: Record<string, Value> | undefined): { file: string; type: Value["type"]; look?: Look } | undefined {
+  for (const { type, file, look } of Object.values(outputs ?? {})) {
+    if (look) return { file: look.file, type, look: { columns: look.columns, rows: look.rows, seconds: look.seconds, ...(look.colour ? { colour: look.colour } : {}) } };
+    if (file && isPicture(type)) return { file, type };
+  }
+  return undefined;
+}
 
 const dollars = (usd: number, upTo?: boolean): string => (usd < 0.01 ? "less than $0.01" : `${upTo ? "up to" : "about"} $${usd.toFixed(2)}`);
 
@@ -387,7 +457,8 @@ function aboutTake(t: Take): string[] {
     `Made ${new Date(t.date).toLocaleString()}, in ${t.seconds} s`,
     ...(t.model ? [`By ${SERVICES[t.service ?? ""]?.name ?? t.service ?? ""} ${t.model}${t.usd !== undefined ? `, ${dollars(t.usd)}` : ""}`] : []),
     ...(words.length ? [`From: ${words.join("; ")}`] : []),
-    ...Object.entries(t.settings).filter(([k]) => k !== "count" && k !== "provider").map(([k, v]) => {
+    ...(t.note ? [t.note] : []),
+    ...Object.entries(t.settings).filter(([k, v]) => k !== "provider" && v !== "" && !blockKind(t.kind)?.settings.properties[k]?.runOnly).map(([k, v]) => {
       const s = blockKind(t.kind)?.settings.properties[k];
       return `${s?.title ?? k}: ${s?.enumTitles?.[s.enum?.indexOf(String(v)) ?? -1] ?? v}`;
     }),

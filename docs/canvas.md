@@ -100,9 +100,27 @@ OpenAI lists no price for a picture of 2048 by 2048. The figure is what EDGEfab'
 
 What the service draws is made ready as EDGEfx does it: the black becomes clear, and each frame fades out towards its edge.
 
-**To use it in the game today:** in EDGEfx, make an effect with **Create**, press **Picture...** on it, then **Use an Image of Your Own...**, and take the file from the block's folder in the pipeline's results (`<name>.factory`, beside the pipeline). Its name ends in `8x8.png`, so EDGEfx knows its grid.
+Its file is in the block's folder in the pipeline's results (`<name>.factory`, beside the pipeline). The name ends in `8x8.png`, so EDGEfx knows its grid when you use it there yourself.
 
-**EDGEfx: Effect**, **Change effect** and **Play in the game** can be laid out and wired. They do that for you once EDGEfx can be asked by other extensions ([EDGEfx #1](https://github.com/Edgemodders/EDGEfx/issues/1)).
+## Effects in the game
+
+Three more blocks have EDGEfx make an effect, change it and play it in the running game. They cost nothing.
+
+| Block | In | What it does |
+|---|---|---|
+| **EDGEfx: Effect** | An effect picture, or a picture of your own; or nothing | Makes the effect. The first four starts take the picture. The ten others copy an effect of the game's, such as its fire, which has pictures of its own |
+| **EDGEfx: Change effect** | An effect | A changed copy: larger or smaller, more or fewer, longer, faster, or in another colour. The effect before it stays as it is |
+| **EDGEfx: Play in the game** | An effect | Plays it in front of V, or where V looks, until **Stop the Effect** on the block. One effect plays at a time |
+
+**What they need:** EDGEfx with its API for other extensions (0.1.1 or newer), and REDcode, which EDGEfx reads the game's files with. **Play in the game** also needs the game running with REDnode, and a save loaded. A block says what is missing.
+
+**In the block:** an effect made from a picture shows that picture playing, in the effect's colour and at its speed. That is one particle's picture, not how the particles move: the game shows that. A copy of the game's effect shows only its name.
+
+**A picture of your own** with several frames in it: say how many **Columns** and **Rows** in Effect's settings. An effect picture's are known. The picture is used as it is, so what is not part of the effect should be clear (transparent).
+
+**Live**, in Play in the game's settings: each new effect that comes in plays by itself. Make another picture or change the colour, run the block before, and see it in the game. It does nothing when the pipeline is opened.
+
+Each effect is kept in its block's folder in the results, with its texture, laid out as a project's files are.
 
 ## The order of reference pictures
 

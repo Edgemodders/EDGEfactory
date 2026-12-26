@@ -110,6 +110,28 @@ check(installed(`edgemodders.edgefactory-${pkg.version}`), `the .vsix installs (
 try { install('edgemodders.rednode-hud-theme'); } catch { /* checked below */ }
 check(installed('edgemodders.rednode-hud-theme-'), 'the REDnode HUD theme installs, for the pictures');
 
+// EDGEfx's stand-in: an extension of its name with the calls the blocks make (EDGEfx's docs/api.md), which notes each
+// in a file and never looks for the game. In one part only: another checks what is said without EDGEfx.
+const FX_LOG = path.join(T, 'edgefx.jsonl');
+const fxAsked = () => (fs.existsSync(FX_LOG) ? fs.readFileSync(FX_LOG, 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []);
+if (PART === 'embedded') {
+  const at = path.join(T, 'edgefx');
+  fs.mkdirSync(at);
+  fs.writeFileSync(path.join(at, 'package.json'), JSON.stringify({ name: 'edgefx', publisher: 'edgemodders', version: '0.0.1', description: 'A stand-in', engines: { vscode: '^1.90.0' }, main: './main.js', activationEvents: [], contributes: {} }));
+  fs.writeFileSync(path.join(at, 'main.js'), `const fs = require('fs'), path = require('path');
+const note = (x) => fs.appendFileSync(${JSON.stringify(FX_LOG)}, JSON.stringify(x) + '\\n');
+const put = (into, name) => { const f = path.join(into, name + '.effect.asset', 'source', 'archive', 'edgefx', name + '.effect'); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, name); return f; };
+exports.activate = () => ({ apiVersion: 1, version: '0.0.1',
+  async create(a) { note({ create: a }); return { file: put(a.into, 'burst'), gamePath: 'edgefx/burst.effect' }; },
+  async change(file, changes, into) { note({ change: file, changes }); return { file: put(into, 'burst_changed'), gamePath: 'x', said: 'size: 2 times' }; },
+  async play(file, where) { note({ play: file, where }); return 'It plays 4 m in front of V, until stop.'; },
+  async stop() { note({ stop: true }); return true; } });`);
+  const fx = path.join(T, 'edgefx.vsix');
+  execFileSync(process.execPath, [path.join(repo, 'node_modules', '@vscode', 'vsce', 'vsce'), 'package', '--no-dependencies', '--allow-missing-repository', '--skip-license', '--out', fx], { cwd: at, stdio: 'ignore' });
+  install(fx);
+  check(installed('edgemodders.edgefx-0.0.1'), "EDGEfx's stand-in installs");
+}
+
 const PORT = { canvas: 9341, blocks: 9343, pipes: 9345, embedded: 9347 }[PART]; // one each: two parts may run side by side
 const code = spawn(CODE, [work, '--new-window', ...dirs, `--remote-debugging-port=${PORT}`, '--skip-welcome', '--skip-release-notes', '--disable-workspace-trust',
   '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows'], { env, stdio: 'ignore' });
@@ -675,6 +697,17 @@ try {
   await pressIn("[...d.querySelectorAll('#panel button')].find((b) => b.innerText === 'Guide')");
   check(await openPage('preview') && await until(() => ask(`/Gives a name/.test(${q('#preview')}.innerText)`)), 'Guide in its settings opens its page');
   await key('w', 2);
+  await key('w', 2);
+  await until(() => win.run("!document.querySelector('.tab')"));
+
+  // A block of EDGEfx's in an editor without EDGEfx says so.
+  fs.writeFileSync(path.join(work, 'nofx.factory.json'), JSON.stringify({ format: 1, name: 'nofx', blocks: [{ id: 'b1', kind: 'edgefx-effect', x: 0, y: 0, settings: {} }], wires: [] }));
+  await until(() => win.run("[...document.querySelectorAll('.sidebar .monaco-list-row .label-name')].some((e) => e.innerText === 'nofx')"));
+  await press(`[...document.querySelectorAll('.sidebar .monaco-list-row')].find((e) => e.querySelector('.label-name')?.innerText === 'nofx')`);
+  await openPage();
+  await until(async () => (await count('.block')) === 1);
+  await pressIn(inBar('Run All'));
+  check(await until(async () => /made by EDGEfx, which is not in this editor/.test(await ask(`${block('b1', '.why')}?.innerText ?? ''`))), 'without EDGEfx, its block says what to install');
   await key('w', 2);
   await until(() => win.run("!document.querySelector('.tab')"));
 
@@ -1279,7 +1312,7 @@ try {
   await shoot('views.png');
   await key('w', 2);
   // An effect picture plays in its block, made larger and in a Pick too; EDGEfx's other blocks can be wired after it.
-  fs.writeFileSync(path.join(work, 'magic.factory.json'), JSON.stringify({ format: 1, name: 'magic', blocks: [{ id: 'b1', kind: 'text', x: 0, y: 0, settings: { text: 'a burst of magic' } }, { id: 'b2', kind: 'edgefx-effect-picture', x: 320, y: 0, settings: {} }, { id: 'b3', kind: 'upscale', x: 640, y: 0, settings: {} }, { id: 'b4', kind: 'pick', x: 960, y: 0, settings: {} }, { id: 'b5', kind: 'edgefx-effect', x: 1280, y: 0, settings: {} }, { id: 'b6', kind: 'edgefx-play', x: 1600, y: 0, settings: {} }], wires: [['b1.text', 'b2.words'], ['b2.sheet', 'b3.image'], ['b3.image', 'b4.in'], ['b4.out', 'b5.picture'], ['b5.effect', 'b6.effect']].map(([from, to]) => ({ from: ends(from), to: ends(to) })) }));
+  fs.writeFileSync(path.join(work, 'magic.factory.json'), JSON.stringify({ format: 1, name: 'magic', blocks: [{ id: 'b1', kind: 'text', x: 0, y: 0, settings: { text: 'a burst of magic' } }, { id: 'b2', kind: 'edgefx-effect-picture', x: 320, y: 0, settings: {} }, { id: 'b3', kind: 'upscale', x: 640, y: 0, settings: {} }, { id: 'b4', kind: 'pick', x: 960, y: 0, settings: {} }, { id: 'b5', kind: 'edgefx-effect', x: 1280, y: 0, settings: { name: 'Burst', colour: 'green', seconds: 1 } }, { id: 'b6', kind: 'edgefx-play', x: 1600, y: 0, settings: { live: true } }], wires: [['b1.text', 'b2.words'], ['b2.sheet', 'b3.image'], ['b3.image', 'b4.in'], ['b4.out', 'b5.picture'], ['b5.effect', 'b6.effect']].map(([from, to]) => ({ from: ends(from), to: ends(to) })) }));
   await until(() => boxOf(pipeRow('magic')));
   await press(pipeRow('magic'));
   await openPage();
@@ -1290,11 +1323,11 @@ try {
   check(/1 call to OpenAI, about \$0\.11/.test(magic), `an effect picture is one paid picture: ${magic.replaceAll('\n', ' ').slice(0, 200)}`);
   check(await until(async () => (await state('b2')) === 'done'), 'an effect picture is made');
   const onward = (id) => ask(`!!${block(id, '.onward')}`);
-  check((await onward('b2')) && !(await onward('b3')) && !(await onward('b1')), 'Run from Here is on a block with one that runs after it, and on no other');
+  check((await onward('b2')) && (await onward('b5')) && !(await onward('b6')) && !(await onward('b1')), 'Run from Here is on a block with one that runs after it, and on no other');
   const calls = service.calls.length;
   await pressIn(block('b2', '.onward'));
   await goes('Make It');
-  check(await until(async () => (await state('b3')) === 'done' && (await state('b4')) === 'pick') && service.calls.length === calls + 1 && (await count('.block.failed')) === 2, 'from the effect picture on: it is made again and made larger, and waits in a Pick; the two that do not run yet say so');
+  check(await until(async () => (await state('b3')) === 'done' && (await state('b4')) === 'pick') && service.calls.length === calls + 1 && !(await count('.block.failed')) && !fxAsked().length, 'from the effect picture on: it is made again and made larger, and waits in a Pick');
   const frame = (id) => ask(`(() => { const s = ${block(id)}.querySelector('.sheet'), i = s?.querySelector('img'); if (!i) return ''; const [a, b] = [s.getBoundingClientRect(), i.getBoundingClientRect()]; return [Math.round(b.width / a.width), Math.round((a.top - b.top) / a.height) * 8 + Math.round((a.left - b.left) / a.width)].join(); })()`);
   for (const id of ['b2', 'b3', 'b4']) {
     const seen = [];
@@ -1303,6 +1336,29 @@ try {
     check(seen.every((s) => /^8,\d+$/.test(s)) && shown.every((n) => n >= 0 && n < 64) && new Set(shown).size >= 4, `${id} plays it, a frame at a time: ${shown}`);
   }
   await shoot('effect-picture.png');
+  // Picked, it goes on to EDGEfx: an effect that plays in its colour and time, and plays in the game once.
+  await pressIn(block('b4', '.take'));
+  check(await until(async () => (await state('b5')) === 'done' && (await state('b6')) === 'done'), 'picked, the effect is made and played');
+  await wait(400);
+  const [made, played, ...further] = fxAsked();
+  check(made?.create.name === 'Burst' && made.create.colour === 'green' && made.create.seconds === 1 && made.create.picture?.columns === 8 && /b3[\\/]t1-image\.8x8\.png$/.test(made.create.picture.file) && /b5[\\/]t1-files$/.test(made.create.into) && /burst\.effect$/.test(played?.play) && played.where.where === 'ahead' && !further.length, `EDGEfx is asked for it with its picture, then to play it, once: ${JSON.stringify(fxAsked()).slice(0, 700)}`);
+  const look = await ask(`(() => { const s = ${block('b5')}.querySelector('.sheet'); const v = d.defaultView; return s && [v.getComputedStyle(s, '::after').backgroundColor, v.getComputedStyle(s, '::after').mixBlendMode, v.getComputedStyle(s.firstChild).animationDuration, s.querySelector('img').naturalWidth > 0].join(' '); })()`);
+  check(look === 'rgb(40, 230, 80) multiply 1s true', `the effect's picture plays in its colour and time: ${look}`);
+  const seen5 = [];
+  for (let i = 0; i < 6; i++) { seen5.push(await frame('b5')); await wait(90); }
+  check(new Set(seen5).size >= 4 && seen5.every((s) => /^8,\d+$/.test(s)), `a frame at a time: ${seen5.join(' ')}`);
+  check(/plays 4 m in front of V/.test(await ask(`${block('b6')}.innerText`)), 'the block says where it plays');
+  await shoot('effects.png');
+  const stopFx = block('b6', '.made > button');
+  await pressIn(stopFx);
+  check(await until(async () => fxAsked().at(-1).stop && !(await ask(`!!${stopFx}`)) && (await state('b6')) === 'idle'), 'Stop the Effect stops it, and the block may play it again');
+  // Live: a new effect plays by itself, though only the effect was run.
+  await pressIn(`[...${block('b5')}.querySelectorAll('button')].find((b) => /^Run again/.test(b.title))`);
+  check(await until(async () => (await state('b6')) === 'done' && /b5[\\/]t2-files/.test(fxAsked().at(-1).play ?? '')), 'with Live on, a new effect plays by itself');
+  await wait(400);
+  check(fxAsked().length === 5, `and once: ${fxAsked().map((x) => Object.keys(x)[0]).join(', ')}`);
+  await key('s', 2);
+  await until(async () => !(await dirty()));
   await key('w', 2);
   // Run from Here on a pipeline block: what is in it, then what is after it; again when all of it is done.
   fs.writeFileSync(path.join(work, 'on.factory.json'), JSON.stringify({ format: 1, name: 'on', blocks: [{ id: 'b1', kind: 'image-file', x: 0, y: 0, settings: { file: 'mine.png' } }, { id: 'b2', kind: 'pipeline', x: 320, y: 0, settings: { name: 'Kit' }, pipeline: { blocks: [{ id: 'b3', kind: 'upscale', x: 0, y: 0, settings: {} }], wires: [] } }, { id: 'b4', kind: 'upscale', x: 640, y: 0, settings: {} }, { id: 'b5', kind: 'upscale', x: 640, y: 400, settings: {} }], wires: [['b1.image', 'b2.b3.image'], ['b2.b3.image', 'b4.image'], ['b1.image', 'b5.image']].map(([from, to]) => ({ from: endsIn(from), to: endsIn(to) })) }));

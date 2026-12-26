@@ -3,6 +3,7 @@
 // so undoing a change makes the result up to date again. No VS Code, no page and no disk in here.
 import { blockKind } from "./blocks";
 import { Block, Pipeline, checkPipeline, findBlock, titleOf } from "./pipeline";
+import { Look } from "./effects";
 import { settingKeys, settingValue } from "./settings";
 import { PortType } from "./types";
 
@@ -11,6 +12,8 @@ export interface Value {
   type: PortType;
   text?: string;
   file?: string;
+  /** For an effect made with a picture: the picture, and how it plays. */
+  look?: Look & { file: string };
 }
 
 /** One result of a block, kept in the results folder. */
@@ -32,6 +35,8 @@ export interface Take {
   model?: string;
   /** What it cost, in US dollars, worked out from what the service counted. */
   usd?: number;
+  /** What the tool that made it said of it. */
+  note?: string;
 }
 
 export interface World {

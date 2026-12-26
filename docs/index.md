@@ -36,7 +36,7 @@ As of 2026-12-26. Each phase ends with a hand test by the owner.
 | Run from Here | Built 2026-12-26 (EDGEfactory 0.19.0), agreed with the owner: a block and every one after it, in one run; the hand test not run ([Tests](testing.html)) |
 | Connect an Assistant | Built 2026-12-26 (EDGEfactory 0.20.0), the owner's pattern for every EDGE tool: Claude Code and Codex; the hand test not run ([Tests](testing.html)) |
 | F3 Images to a model | In progress, its plan agreed 2026-12-25. Edit image and Image to views built (EDGEfactory 0.14.0), the hand test not run ([Tests](testing.html)); next Image to 3D |
-| EDGEfx's blocks | In progress. Effect picture built 2026-12-26 (EDGEfactory 0.18.0), the hand test not run ([Tests](testing.html)). Effect, Change effect and Play in the game can be laid out, and wait for EDGEfx's API ([EDGEfx #1](https://github.com/Edgemodders/EDGEfx/issues/1)) |
+| EDGEfx's blocks | In progress. Effect picture built 2026-12-26 (EDGEfactory 0.18.0), the hand test not run ([Tests](testing.html)). Effect, Change effect and Play in the game built 2026-12-26 (EDGEfactory 0.21.0) on EDGEfx's API, the hand test not run |
 | F4 to F6 | Planned: into the game, the rest of agents, other tools' blocks |
 
 EDGEfactory is not affiliated with CD Projekt RED. Source code and issues: [github.com/Edgemodders/EDGEfactory](https://github.com/Edgemodders/EDGEfactory)

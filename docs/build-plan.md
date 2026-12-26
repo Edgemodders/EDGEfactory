@@ -262,15 +262,30 @@ The plan is below, "EDGEfx's blocks: the plan". EDGEfx gives other extensions no
 
 | Part | How |
 |---|---|
-| Effect picture | A job of `src/run/images.ts`, so both services, the cost question and the keys are as for the other pictures. Its words (`sheetPrompt` in `src/core/sheet.ts`) and what is done with the picture (`readySheet` in `src/run/sheet.ts`) are EDGEfx's own, copied from its `src/work/words.ts` at 5a8b4ff. Compared on 2026-12-26: the same words, and the same bytes from the same picture. EDGEfx's own are called once its API has them |
+| Effect picture | A job of `src/run/images.ts`, so both services, the cost question and the keys are as for the other pictures. Its words (`sheetPrompt` in `src/core/sheet.ts`) and what is done with the picture (`readySheet` in `src/run/sheet.ts`) are EDGEfx's own, copied from its `src/work/words.ts` at 5a8b4ff. Compared on 2026-12-26: the same words, and the same bytes from the same picture. EDGEfx's API gives them too; the copies stay, so an effect picture needs no EDGEfx installed |
 | Off the main thread | `src/run/picture-worker.ts`, which was Upscale's thread: 0.2 seconds of sums for a sheet, and more for the PNG |
 | One that cannot be made a sheet | Kept as it came, since it is paid for, and the block says so |
 | Its name | It ends in `8x8.png`: EDGEfx reads the grid from the name |
 | Changed or sent along | Put on black first: it is clear where it is dark. Edit image asks for the whole sheet again and makes it ready again |
 | Playing | Two CSS animations of eight steps, one along the row and one down the rows (`framed` in `src/webview/canvas.ts`). Two seconds for all 64. EDGEfx's session confirmed the order and the time: a sheet from words plays once over each particle's life, 2 seconds by default |
-| Effect, Change effect, Play in the game | In the catalogue with their ports and settings, taken from EDGEfx's `fx_create`, `fx_change` and `fx_play`. They do not run yet |
+| Effect, Change effect, Play in the game | In the catalogue with their ports and settings, taken from EDGEfx's `fx_create`, `fx_change` and `fx_play`. They run since 0.21.0, below |
 | Names | `nameIn` in `src/core/groups.ts`: a tool's own group lists its blocks without the tool's name, in the drawer and the Blocks view. In any other group, in the search on the paper and in a block's title it stays |
 | Not seen in a real call yet | An effect picture from EDGEfactory, with either service: the hand test makes the first. EDGEfx has made them with OpenAI. How well Google draws one is not known |
+
+## EDGEfx's blocks, the rest, as built (EDGEfactory 0.21.0)
+
+On EDGEfx's API (EDGEfx #1, built on 2026-12-26 at 09f87c4; its docs/api.md).
+
+| Part | How |
+|---|---|
+| Reaching EDGEfx | `src/edgefx.ts`: the extension by its id, `apiVersion` 1. Not installed, too old, newer than known, or not starting: each in words on the block |
+| The three blocks | `src/run/effects.ts`. EDGEfx is asked for one thing at a time, since it makes its files in one folder of its own. A stop is answered at once; EDGEfx has no way to be stopped, so it goes on to its end, and an effect that starts to play after a stop is stopped |
+| Where an effect is kept | It is a file with others beside it, in folders its game path comes from. So the store gives a result a folder of its own, `<block>/t<n>-files` (`Store.room`), which EDGEfx writes into. A result without one in the end leaves no folder. A result's JSON may name a file in there, and still nothing outside its block's folder |
+| What the block shows | The picture it was made from, copied beside the effect, with its grid, time and colour (`Look` in `src/core/effects.ts`). Change effect carries it on. The colour is laid over it by multiplying, since the picture is white and grey |
+| Play in the game | It gives nothing on, so nothing is kept on the disk: it is done until the pipeline is closed or its effect is stopped. `playing` in `src/running.ts` is the block with **Stop the Effect** on it |
+| Live | `Run.live` in `src/running.ts`: when what comes in is up to date and is another than before. What is there on opening is not new. Live is a `runOnly` setting, so turning it on plays nothing |
+| A name with no letter or digit | Refused here: EDGEfx's search for a free name would not end |
+| An error about a block's own settings | It stays until they change. Before, it went when the block before it had a new result |
 
 ## Run from Here, as built (EDGEfactory 0.19.0)
 

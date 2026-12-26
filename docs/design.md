@@ -55,7 +55,7 @@ Each port has a type. The type decides which wires fit and what a block may show
 | `model` | A 3D model file (GLB) with its parts and textures | A turnable preview of the model |
 | `prop` | An EDGEfab prop: its id on EDGEfab's Desk and its files | The prop's picture, its parts |
 | `material` | A game material in a project (`.mi`), or a match to one of the game's | A swatch and the surface's name |
-| `effect` | An effect for the game, made by EDGEfx | To be settled with EDGEfx's blocks |
+| `effect` | An effect for the game, made by EDGEfx | Its picture, playing in its colour and time; else its name |
 | `project` | A WolvenKit project folder | Its name and path |
 | `gameobject` | Something the game can spawn: a mesh or an entity path in a project, with its appearance | Its picture; the Shadow Box button |
 
@@ -93,7 +93,7 @@ Where a tool has both, a block uses its core package (works the same in VS Code 
 | EDGEfab | EDGEfab: Game materials | `prop` | `prop`, `material` (list) | EDGE code: `fab_material` (the game's materials on the prop's parts, through EDGEmat's `mat_match`) |
 | EDGEmat | EDGEmat: New material | `text` or `image` | `material` | EDGE code: `mat_generate` (from words, through an image service) or `mat_from_image` (no service) |
 | EDGEfx | EDGEfx: Effect picture | `text`, `image` (optional) | `sheet` | Remote: an image model asked for 64 frames, in EDGEfx's words |
-| EDGEfx | EDGEfx: Effect | `sheet` or `image` (optional) | `effect` | Extension: EDGEfx's `create` (EDGEfx #1) |
+| EDGEfx | EDGEfx: Effect | `sheet` or `image` (optional) | `effect` | Extension: EDGEfx's `create` |
 | EDGEfx | EDGEfx: Change effect | `effect` | `effect` | Extension: EDGEfx's `change` |
 | EDGEfx | EDGEfx: Play in the game | `effect` | | Extension: EDGEfx's `play` |
 | Game | Add to project | `prop`, `project` | `gameobject` | EDGE code: `fab_add` |

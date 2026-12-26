@@ -6,14 +6,18 @@ import { blockKind } from "../core/blocks";
 import { Pipeline, findBlock, titleOf } from "../core/pipeline";
 import { settingKeys, settingValue } from "../core/settings";
 import { BlockState, Progress, Status, Value, World, evaluate, isInput, isPick, makesTakes } from "../core/state";
-import { Made, Store } from "./store";
+import { Made, Room, Store } from "./store";
 
 export interface Work {
+  /** The block's id. */
+  block: string;
   settings: Record<string, unknown>;
   inputs: Record<string, Value[]>;
   signal: AbortSignal;
   /** The service's key, for a paid block. */
   key?: string;
+  /** A new folder in the results for the next result's files, for a tool that writes them itself. Kept with that result, taken away without one. */
+  room(): Promise<string>;
   /** Keeps a result, as a take of its own. Called as soon as each is there: it may be paid for, and the next may fail. */
   keep(made: Made): Promise<void>;
 }
@@ -45,8 +49,8 @@ export interface Trouble {
   block: string;
   title: string;
   why: string;
-  /** Nothing the block is given changes it: it lasts until it is cleared. */
-  lasts?: boolean;
+  /** What the block is given does not change it: it lasts until its settings do, or for "always" until it is cleared. */
+  lasts?: "settings" | "always";
 }
 
 export interface Host {
@@ -86,7 +90,7 @@ const markOf = (s: BlockState): string => `${s.key}|${s.missing ?? ""}`;
 export class Runner {
   private readonly plan = new Set<string>();
   private readonly running = new Map<string, { since: number; stop: AbortController; service: string }>();
-  private readonly failed = new Map<string, { mark?: string; why: string }>();
+  private readonly failed = new Map<string, { mark: string; lasts?: Trouble["lasts"]; why: string }>();
   /** What a run left undone, with the blocks that stopped it. */
   private readonly halted = new Set<string>();
   /** The blocks the run is over, for how far it is. */
@@ -126,7 +130,12 @@ export class Runner {
 
   private failsNow(id: string, s: BlockState): boolean {
     const f = this.failed.get(id);
-    return !!f && (f.mark === undefined || f.mark === markOf(s));
+    return !!f && (f.lasts === "always" || f.mark === this.markFor(id, s, f.lasts));
+  }
+
+  private markFor(id: string, s: BlockState, lasts: Trouble["lasts"]): string {
+    const p = this.host.pipeline();
+    return lasts && blockKind(findBlock(p, id)!.kind) ? JSON.stringify(this.settings(p, id)) : markOf(s);
   }
 
   progress(seen: ReadonlyMap<string, Seen>): Progress | undefined {
@@ -193,9 +202,9 @@ export class Runner {
         const kind = blockKind(b.kind)!;
         if (!isPick(b.kind)) {
           const worker = this.host.worker(b.kind);
-          if (!worker) return { ...trouble(id, "This block does not run in this version yet"), lasts: true };
+          if (!worker) return { ...trouble(id, "This block does not run in this version yet"), lasts: "always" };
           const refused = worker.refuses?.(this.settings(p, id));
-          if (refused) return trouble(id, refused);
+          if (refused) return { ...trouble(id, refused), lasts: "settings" };
         }
         for (const w of p.wires.filter((x) => x.to.block === id && kind.inputs.some((i) => i.id === x.to.port))) {
           const before = need(w.from.block);
@@ -257,7 +266,7 @@ export class Runner {
     if (!each.length) return;
     for (const e of each) {
       this.halted.add(e.block);
-      this.failed.set(e.block, { ...(e.lasts ? {} : { mark: markOf(states.get(e.block)!) }), why: e.why });
+      this.failed.set(e.block, { mark: this.markFor(e.block, states.get(e.block)!, e.lasts), lasts: e.lasts, why: e.why });
     }
     this.host.changed();
     this.host.failed(each);
@@ -369,6 +378,7 @@ export class Runner {
       (inputs[w.to.port] ??= []).push(v);
       (used[w.to.port] ??= []).push(v.text ?? (from.take ? from.identity : v.file ?? ""));
     }
+    let room: Room | undefined;
     const work = async () => {
       const worker = this.host.worker(b.kind);
       if (!worker) throw new Error("This block is not in EDGEfactory any more");
@@ -383,12 +393,19 @@ export class Runner {
       // A result is kept even when the run was stopped or the block is gone by now.
       const keep = async (made: Made) => {
         const seconds = Math.round((Date.now() - since) / 100) / 10;
-        await this.host.store.save(made, { block: id, kind: b.kind, key: s.key, date: new Date().toISOString(), seconds, settings, inputs: used });
+        await this.host.store.save(made, { block: id, kind: b.kind, key: s.key, date: new Date().toISOString(), seconds, settings, inputs: used }, room);
+        room = undefined;
         // Before the blocks after it look: they go on from the newest.
         if (findBlock(this.host.pipeline(), id)?.take) await this.host.newest(id);
         this.host.changed();
       };
-      await worker.run({ settings, inputs, signal: stop.signal, key: this.keys.get(service), keep });
+      const makeRoom = async () => (room ??= await this.host.store.room(id)).folder;
+      try {
+        await worker.run({ block: id, settings, inputs, signal: stop.signal, key: this.keys.get(service), room: makeRoom, keep });
+      } finally {
+        // Not after a stop: the tool may still be writing in it.
+        if (room && !stop.signal.aborted) await this.host.store.drop(room).catch(() => undefined);
+      }
     };
     void work().then(
       () => this.running.delete(id),

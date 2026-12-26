@@ -348,6 +348,9 @@ class CanvasSession implements Canvas {
       case "stop":
         this.look.run.runner.stop(this.look.run.within(m.id, this.place()));
         return;
+      case "stopEffect":
+        void this.look.run.stopEffect().catch((err: Error) => this.post({ type: "refused", text: err.message }));
+        return;
       case "choose":
         void this.look.run.choose(m.id, m.take, m.inside, this.place()).catch((err: Error) => this.post({ type: "refused", text: err.message }));
         return;

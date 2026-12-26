@@ -3,6 +3,7 @@
 // change of the page's the answer holds, so the page can leave out an answer older than what it shows.
 import { BlockKind } from "./core/blocks";
 import { Shared } from "./core/embedded";
+import { Look } from "./core/effects";
 import { Op } from "./core/ops";
 import { Pipeline, View } from "./core/pipeline";
 import { Progress, Status } from "./core/state";
@@ -14,6 +15,8 @@ export interface TakeView {
   url?: string;
   /** What the picture is: four views (core/views.ts) or an effect's frames (core/sheet.ts) are shown as that. */
   type?: PortType;
+  /** How an effect's picture plays. */
+  look?: Look;
   /** Its words, or its file's name, when it is no picture. */
   text?: string;
   /** How it was made, a line each. */
@@ -33,10 +36,12 @@ export interface BlockView {
   missing?: string;
   /** When it started, for one that runs. */
   since?: number;
+  /** What it played plays in the game now. */
+  playing?: boolean;
   /** The picture of a block that was given one. */
   url?: string;
   /** A pipeline block's: what comes out of it, by its ports, and the Picks in it that have something to choose from; `inner` is the Pick as it runs. */
-  results?: { port: string; title: string; url?: string; type?: PortType; text?: string }[];
+  results?: { port: string; title: string; url?: string; type?: PortType; look?: Look; text?: string }[];
   picks?: { inner: string; title: string; takes: TakeView[]; take?: string; waits: boolean }[];
 }
 
@@ -62,6 +67,8 @@ export type ToExtension =
   /** Runs blocks again, or with none named, every block that is not done. `onward`: with every block after them. */
   | { type: "run"; ids?: string[]; onward?: boolean }
   | { type: "stop"; id?: string }
+  /** Stops what plays in the game. */
+  | { type: "stopEffect" }
   /** Goes on with what a run left undone, from a block on or all of it. */
   | { type: "resume"; id?: string }
   /** Takes a block's error away, or every one. */

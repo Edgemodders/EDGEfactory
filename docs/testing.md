@@ -12,7 +12,7 @@ Every test of EDGEfactory, with its steps for running again and each run's resul
 |---|---|
 | `npm run typecheck` | The extension's types |
 | `npm run build` | The bundle |
-| `npm test` | Unit tests in `test/` (88 at 0.20.0): the pipeline file, every check, the block catalogue, the changes, the canvas's sums; the runner (order, side by side, failures, Pick, Stop, the spend check, out of date), the results folder, Upscale, OpenAI's calls against a stand-in on this PC; the groups, a person's own blocks and their scripts, and the MCP server as an assistant's client talks to it |
+| `npm test` | Unit tests in `test/` (91 at 0.21.0): the pipeline file, every check, the block catalogue, the changes, the canvas's sums; the runner (order, side by side, failures, Pick, Stop, the spend check, out of date), the results folder, Upscale, OpenAI's calls against a stand-in on this PC; the groups, a person's own blocks and their scripts, and the MCP server as an assistant's client talks to it |
 | `npm run package`, then `npm run smoke` | Four parts of about a minute or less each (canvas, blocks, pipes, embedded), on this PC only: the packaged extension in a VS Code of its own with the REDnode HUD theme, laying out the owner's example with the mouse and the keyboard, then saving, closing and opening it again, and running a second pipeline against a stand-in for the image service; then groups, a block's properties, and a block made and changed over MCP (`tools/smoke/smoke.mjs`). Its blocks folder is its own, never this user's. Pictures in `.vscode-test/smoke/` |
 
 ## Hand tests
@@ -351,7 +351,7 @@ Every test of EDGEfactory, with its steps for running again and each run's resul
 
 **Cost:** about $0.11 of your OpenAI credit for step 2, and $0.11 more for step 5, which can be left out.
 
-**Before:** close the test window and press F5 again. Make a new pipeline. For step 6: the game running with a save loaded, and EDGEfx installed.
+**Before:** close the test window and press F5 again. Make a new pipeline.
 
 | # | Do | Should see |
 |---|---|---|
@@ -360,12 +360,10 @@ Every test of EDGEfactory, with its steps for running again and each run's resul
 | 3 | **Look:** does it play as one smooth motion, from small to faded out? | Yes or no |
 | 4 | Wire it into **Upscale** and press ▶ on Upscale | The same burst plays there, free |
 | 5 | Wire it into **Edit image**, with a **Text** such as `it swirls like a whirlpool`, and press ▶ on Edit image | A question about 1 picture, about $0.11. The changed burst plays |
-| 6 | In EDGEfx: **Create** a **One burst**, press **Picture...** on it, then **Use an Image of Your Own...**. Take the file ending in `8x8.png` from the folder `<your pipeline>.factory`, `b` and the Effect picture's number. Press **Save and Play** | EDGEfx fills in 8 columns and 8 rows, and your burst plays in the game |
-| 7 | Back on the canvas, wire Effect picture into **Effect**, and Effect into **Play in the game** | Both wires fit. The two blocks say **Comes in a later version**: they wait for EDGEfx, and do step 6 for you then |
 
 | Run | By | Result |
 |---|---|---|
-| 2026-12-26 | Claude, by script (`node tools/smoke/smoke.mjs canvas` and `embedded`) and unit tests, with a stand-in for OpenAI | 1, 2, 4 and 7 passed with the stand-in's picture: it plays a frame at a time in the block, in Upscale and in a Pick. 5 by a unit test: the words, the picture sent on black, and an effect picture back. Not run: a real call, so 3, and 6 |
+| 2026-12-26 | Claude, by script (`node tools/smoke/smoke.mjs canvas` and `embedded`) and unit tests, with a stand-in for OpenAI | 1, 2 and 4 passed with the stand-in's picture: it plays a frame at a time in the block, in Upscale and in a Pick. 5 by a unit test: the words, the picture sent on black, and an effect picture back. Not run: a real call, so 3. Steps 6 and 7, by hand in EDGEfx, are left out since 0.21.0: "Effects in the game" does it |
 
 ### Run from Here (EDGEfactory 0.19.0)
 
@@ -401,6 +399,27 @@ Every test of EDGEfactory, with its steps for running again and each run's resul
 |---|---|---|
 | 2026-12-26 | Claude, by script (`node tools/smoke/smoke.mjs blocks`) and unit tests, with a settings folder and commands of their own | 1 passed. 2 by unit tests with stand-in commands: what is run, in which order, and every refusal. Not run: a Connect row in the editor, as that writes your settings, and 3 |
 
+### Effects in the game (EDGEfactory 0.21.0)
+
+**Cost:** nothing, when you have an effect picture from "Effect pictures". Else about $0.11 of your OpenAI credit for one.
+
+**Before:** install the EDGEfx that can be asked by other extensions: in the Extensions view's **...** menu press **Install from VSIX...** and choose `E:\Modding\Cyberpunk 2077\EDGEfx\edgefx-0.1.1.vsix`. Then close the test window and press F5 again. Start the game with REDnode and load a save. Open the pipeline with your effect picture.
+
+| # | Do | Should see |
+|---|---|---|
+| 1 | Wire **Effect picture** into **EDGEfx: Effect**. In its settings choose **Colour** Green, then press ▶ on it | In some seconds your burst plays in the block, green |
+| 2 | Wire **Effect** into **EDGEfx: Play in the game** and press ▶ on that | The effect plays in front of V. The block says where, and has a button **Stop the Effect** |
+| 3 | **Look:** is what plays in the game the burst from the block, in green? | Yes or no |
+| 4 | Press **Stop the Effect** | It stops in the game, and the button goes |
+| 5 | Put **EDGEfx: Change effect** between the two: wire Effect into it, and it into Play in the game. Set **Size** 2 and **Colour** Blue, and press ▶ on Play in the game | It plays twice as large, in blue. The picture in Change effect is blue too |
+| 6 | In Play in the game's settings turn **Live** on. In Change effect choose **Colour** Red, and press ▶ on **Change effect** only | The red one plays in the game by itself |
+| 7 | Lay down another **Effect** with nothing wired into it, choose **Start from** Fire, medium and **Colour** Purple, wire it into a second **Play in the game** and press ▶ on that | The game's fire plays, in purple. The effect of step 6 is gone: one plays at a time |
+| 8 | Close the game, then press ▶ on Play in the game | The block turns red and says the game is not running |
+
+| Run | By | Result |
+|---|---|---|
+| 2026-12-26 | Claude, by script (`node tools/smoke/smoke.mjs embedded` and `blocks`) and unit tests, with a stand-in for EDGEfx; and once with EDGEfx's own code at 207e14b, the real REDbridge and the game's files, with a stand-in for the running game | 1, 2, 4 and 6 passed with the stand-in: the picture plays in its colour and time, the effect is played once, Stop, and Live. With the real EDGEfx: an effect from an effect picture, a copy twice as large in red, the game's fire in blue, and one with no picture were made, one was packed to be played, and all read back. Not run: anything in the running game, so 2 to 8 there |
+
 The owner's observations while testing and using it:
 
 | # | Date | Observation | Answer |
@@ -425,4 +444,4 @@ The owner's observations while testing and using it:
 | 18 | 2026-12-25 | Make Pipeline should also make an embedded pipeline: no file of its own, only in the pipeline it was made in and with only that one's state, for parts not meant to be used again | Built in 0.13.0: "Embedded pipelines" above. Its blocks keep their results, so it needs no switch between two sets |
 | 19 | 2026-12-25 | The usual yellow moving line while a pipeline opens, in addition to the text | The tab had a line since 0.11.1, but cyan, and it stood still or did not show while the page was busy. Yellow and always moving since 0.14.1: "Opening a pipeline", step 2 |
 | 20 | 2026-12-26 | ▶ on Image to views did not run the Upscale after it: does ▶ run only its own block, or what comes after too? | Its own block, and what that one needs before it. What comes after runs with its own ▶, or with **Run All**. Said on the canvas's docs page since 0.18.0; for a block and all after it, the owner said yes the same day to **Run from Here**, built in 0.19.0 |
-| 21 | 2026-12-26 | In the drawer's groups for EDGEfab and EDGEmat the blocks need not say the tool's name again; the laid block keeps it. And blocks for EDGEfx, to test pipelines with | Built in 0.18.0: "Effect pictures" above. Effect picture works; three more wait for EDGEfx |
+| 21 | 2026-12-26 | In the drawer's groups for EDGEfab and EDGEmat the blocks need not say the tool's name again; the laid block keeps it. And blocks for EDGEfx, to test pipelines with | Built in 0.18.0: "Effect pictures" above. Effect picture works; the three others since 0.21.0, when EDGEfx had its API: "Effects in the game" |

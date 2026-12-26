@@ -2,6 +2,7 @@
 // that run or give something today; the rest can be laid out and wired. The EDGE blocks' settings are the inputs of the functions
 // they will call (EDGEfab's fab_make, fab_material and fab_add, EDGEmat's mat_generate and mat_from_image, EDGEfx's fx_create,
 // fx_change and fx_play).
+import { EFFECT_COLOURS, PLAIN_STARTS } from "./effects";
 import { SettingsSchema, SettingSchema } from "./settings";
 import { WireType } from "./types";
 
@@ -99,9 +100,7 @@ const CHANGE_SETTINGS: Record<string, SettingSchema> = {
   count: PICTURE_SETTINGS.count,
 };
 
-/** EDGEfx's starts of its own making, which take a picture; the others are copies of effects of the game. */
-const PLAIN_STARTS = ["once", "steady", "many", "rising"];
-const COLOURS = ["red", "orange", "yellow", "green", "cyan", "blue", "purple", "pink"];
+const COLOURS = Object.keys(EFFECT_COLOURS);
 const effectColour: SettingSchema = {
   type: "string", title: "Colour", enum: ["", ...COLOURS], enumTitles: ["As it is", ...COLOURS.map((c) => c[0].toUpperCase() + c.slice(1))], default: "",
 };
@@ -241,7 +240,7 @@ export const BLOCK_KINDS: BlockKind[] = [
     settings: settings(CHANGE_SETTINGS),
   },
   {
-    kind: "edgefx-effect", title: "EDGEfx: Effect", group: "EDGEfx", runner: "extension",
+    kind: "edgefx-effect", title: "EDGEfx: Effect", group: "EDGEfx", runner: "extension", works: true,
     description: "Makes an effect for the game with EDGEfx, from an effect picture or a picture of your own. With neither, a puff of the game's smoke.",
     inputs: [{ id: "picture", title: "Effect picture or image", accepts: ["sheet", "image"], optional: true }],
     outputs: [{ id: "effect", title: "Effect", type: "effect" }],
@@ -261,7 +260,7 @@ export const BLOCK_KINDS: BlockKind[] = [
     }),
   },
   {
-    kind: "edgefx-change-effect", title: "EDGEfx: Change effect", group: "EDGEfx", runner: "extension",
+    kind: "edgefx-change-effect", title: "EDGEfx: Change effect", group: "EDGEfx", runner: "extension", works: true,
     description: "Makes a changed copy of an effect: larger or smaller, more or fewer, longer, faster, or in another colour.",
     inputs: [{ id: "effect", title: "Effect", accepts: ["effect"] }],
     outputs: [{ id: "effect", title: "Effect", type: "effect" }],
@@ -274,13 +273,13 @@ export const BLOCK_KINDS: BlockKind[] = [
     }),
   },
   {
-    kind: "edgefx-play", title: "EDGEfx: Play in the game", group: "EDGEfx", runner: "extension",
-    description: "Plays the effect in the running game, in front of V or where V looks.",
+    kind: "edgefx-play", title: "EDGEfx: Play in the game", group: "EDGEfx", runner: "extension", works: true,
+    description: "Plays the effect in the running game, in front of V or where V looks, until Stop.",
     inputs: [{ id: "effect", title: "Effect", accepts: ["effect"] }],
     outputs: [],
     settings: settings({
       where: { type: "string", title: "Where", enum: ["ahead", "look"], enumTitles: ["In front of V", "Where V looks"], default: "ahead" },
-      live: { type: "boolean", title: "Live", description: "Each new result plays by itself.", default: false },
+      live: { type: "boolean", title: "Live", description: "Each new effect that comes in plays by itself.", default: false, runOnly: true },
     }),
   },
   {

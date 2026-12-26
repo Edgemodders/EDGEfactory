@@ -1,7 +1,7 @@
 // An effect picture: 64 frames of one motion, 8 by 8, which the game plays from the top left along each row. The words
 // that ask for one are EDGEfx's (its src/work/words.ts at 5a8b4ff, MIT), which won its trial in the game: `sheetPrompt`
-// is its `promptFor('sheet', ...)`, with a picture to go by added. EDGEfx's own is called once it has an API for it
-// (Edgemodders/EDGEfx#1).
+// is its `promptFor('sheet', ...)`, with a picture to go by added. EDGEfx's API gives the same (its docs/api.md); the copy
+// stays so that an effect picture can be made without EDGEfx installed.
 
 /** Frames along each side. */
 export const SHEET_SIDE = 8;

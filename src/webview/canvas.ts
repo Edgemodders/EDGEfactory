@@ -2,6 +2,7 @@
 // the right. Blocks are elements, wires one SVG layer. A change shows here at once and goes to the
 // extension as data (core/ops.ts), which writes it into the file and sends the file's pipeline back.
 import { BlockKind, InputPort, OutputPort, PIPELINE_PREFIX, allKinds, blockKind, findKinds, pipelineKinds, setKinds, setPipelineKinds } from "../core/blocks";
+import { EFFECT_COLOURS, Look } from "../core/effects";
 import { knowEmbedded } from "../core/embedded";
 import { Filter } from "../core/filter";
 import { nameIn } from "../core/groups";
@@ -9,6 +10,7 @@ import { Op, applyOps, clipOf, clipText, connectOps, duplicateOps, pasteOps, rea
 import { Block, End, GRID, Pipeline, Problem, View, Wire, checkPipeline, findBlock, highestId, nextId, outputType, sameWire, snap, titleOf } from "../core/pipeline";
 import { settingValue } from "../core/settings";
 import { putQuick } from "../core/quick";
+import { SHEET_SIDE } from "../core/sheet";
 import { Progress, isPick, makesTakes } from "../core/state";
 import { PortType, typeName, typeNames } from "../core/types";
 import { VIEW_NAMES } from "../core/views";
@@ -331,7 +333,7 @@ function fillBlock(element: HTMLElement, b: Block, wrong: string[], wired: Wire[
     }, "icon go resume"));
   } else if (canRun(b)) {
     bar.append(going ? button("■", "Stop. A picture being made may still be charged", () => vscode.postMessage({ type: "stop", id: b.id }), "icon go")
-      : button("▶", run?.take ? "Run again, for another result" : "Run this block, with what it needs before it", () => runBlocks([b.id]), "icon go"));
+      : button("▶", run?.take ? (blockKind(b.kind)!.outputs.length ? "Run again, for another result" : "Run again") : "Run this block, with what it needs before it", () => runBlocks([b.id]), "icon go"));
     if (!going && leadsOn(b.id)) {
       const on = button("", "Run from Here: this block, then every block after it", () => runBlocks([b.id], true), "icon onward");
       on.setAttribute("aria-label", `${titleOf(b)}: run from here`);
@@ -434,20 +436,28 @@ function picture(id: string, url: string, alt: string): HTMLImageElement {
   return img;
 }
 
-/** A picture: one of four views with each of them named, an effect picture playing. */
-function framed(id: string, { url, type }: { url?: string; type?: PortType }, alt: string): HTMLElement[] {
+/** A picture: one of four views with each of them named, an effect picture or an effect's own playing. */
+function framed(id: string, { url, type, look }: { url?: string; type?: PortType; look?: Look }, alt: string): HTMLElement[] {
   const img = picture(id, url!, alt);
-  if (type === "sheet") {
+  const plays = look ?? (type === "sheet" ? SHEET_PLAYS : undefined);
+  if (plays) {
     const play = el("div", "sheet", el("div", "", img));
+    const { columns, rows, seconds, colour } = plays;
     // Filled again, it goes on from where it was.
-    play.style.setProperty("--since", `${-(performance.now() % SHEET_PLAYS)}ms`);
+    const values = { columns, rows, plays: `${seconds}s`, since: `${-(performance.now() % (seconds * 1000))}ms`, ...(colour ? { tint: EFFECT_COLOURS[colour] } : {}) };
+    for (const [k, v] of Object.entries(values)) play.style.setProperty(`--${k}`, String(v));
+    play.classList.toggle("tinted", !!colour);
+    // A frame of a picture of one's own may be wide or tall.
+    const shape = () => void (img.naturalWidth && (play.style.aspectRatio = String((img.naturalWidth / columns) / (img.naturalHeight / rows))));
+    if (img.complete) shape();
+    else img.addEventListener("load", shape, { once: true });
     return [play];
   }
   return type === "views" ? [el("div", "views", img, ...VIEW_NAMES.map((n) => el("span", "", el("i", "", n))))] : [img];
 }
 
-/** How long an effect picture takes to play, as media/canvas.css has it: EDGEfx's own default. */
-const SHEET_PLAYS = 2000;
+/** How an effect picture plays before it is in an effect: in EDGEfx's own default time. */
+const SHEET_PLAYS: Look = { columns: SHEET_SIDE, rows: SHEET_SIDE, seconds: 2 };
 
 /** Inside a block that runs or picks: its picture, the takes, and what it is doing. */
 function runResult(b: Block, kind: BlockKind): HTMLElement {
@@ -459,6 +469,7 @@ function runResult(b: Block, kind: BlockKind): HTMLElement {
   if (r.results) {
     pipeResult(box, b, r);
     box.append(lineOf(r, r.status === "idle" ? r.missing : undefined));
+    if (r.playing) box.append(stopEffect());
     return box;
   }
   const at = r.takes.findIndex((t) => t.id === r.take);
@@ -487,8 +498,11 @@ function runResult(b: Block, kind: BlockKind): HTMLElement {
     line.prepend(go(-1, "‹", "Previous Result"), el("span", "count", `${at + 1} of ${r.takes.length}`), go(1, "›", "Next Result"));
   }
   if (line.childNodes.length) box.append(line);
+  if (r.playing) box.append(stopEffect());
   return box;
 }
+
+const stopEffect = (): HTMLElement => button("Stop the Effect", "It plays in the game until this is pressed", () => vscode.postMessage({ type: "stopEffect" }));
 
 /** What a block is doing, in words, and for how long. */
 function lineOf(r: BlockView, instead?: string): HTMLElement {
