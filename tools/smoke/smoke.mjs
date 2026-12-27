@@ -1272,6 +1272,23 @@ try {
   await key('Escape');
   await plus('Desk', 'on desk');
   check(await listed('on desk', 'the + of the Desk') && (await under('on desk')) === 'Desk', 'and the + of the Desk makes one there');
+  // More pipelines than the view has room for, and a new one outside the open folder whose row is below them.
+  for (let i = 0; i < 20; i++) fs.writeFileSync(path.join(work, `many${i}.factory.json`), JSON.stringify({ format: 1, name: `many${i}`, blocks: [], wires: [] }));
+  await until(() => boxOf(pipeRow('many2')));
+  await openPage();
+  check(!(await boxOf(pipeRow('outer'))), 'the list is longer than its view');
+  const elsewhere = path.join(T, 'elsewhere');
+  fs.mkdirSync(elsewhere, { recursive: true });
+  await hover(`${pipesPane}.querySelector('.pane-header')`);
+  await press(`${pipesPane}.querySelector('.action-label[aria-label^="New Pipeline"]')`);
+  await inQuick();
+  await win.run('document.activeElement.select()');
+  await win.send('Input.insertText', { text: path.join(elsewhere, 'zz.factory.json') });
+  await wait(500);
+  await key('Enter');
+  const inSight = `(() => { const r = ${pipeRow('zz')}?.getBoundingClientRect(), p = ${pipesPane}.querySelector('.pane-body').getBoundingClientRect(); return !!r && r.top >= p.top - 1 && r.bottom <= p.bottom + 1 && ${pipeRow('zz')}.classList.contains('selected'); })()`;
+  check(await until(() => win.run(inSight), 60, 50), 'a new pipeline whose row is below those that fit is scrolled to, and selected');
+  await shoot('new-far.png');
   }
   if (PART === 'judge') {
   // A model chooses between the two results of one block and a file; only the one it chose goes on, and a click overrules it.

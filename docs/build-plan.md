@@ -253,6 +253,7 @@ Asked for by the owner on 2026-12-26: a place under the drawers' buttons for blo
 | Part | How |
 |---|---|
 | Where the file goes | A group is only a list, so its folder is the one most of its pipelines are in (`usualFolder` in `src/core/groupFolder.ts`). Empty: the first open folder, or the Desk. The box that asks for the name says which |
+| In sight at once (0.25.1) | A new pipeline's row is scrolled to and selected (`made` in `src/views.ts`): in a long list it was below those that fit. The open folders are searched again only when a pipeline file in them comes or goes, or the window is come back to |
 | Listed at once | `PipelinesView.made` tells the view itself. Before, one saved on the Desk was not listed until the window was left and come back to: nothing watched the Desk, which has a watcher of its own now |
 | A search under way | What it finds may be from before a change, so a change makes the next `list()` look again |
 

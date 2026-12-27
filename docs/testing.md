@@ -12,7 +12,7 @@ Every test of EDGEfactory, with its steps for running again and each run's resul
 |---|---|
 | `npm run typecheck` | The extension's types |
 | `npm run build` | The bundle |
-| `npm test` | Unit tests in `test/` (102 at 0.25.0): the pipeline file, every check, the block catalogue, the changes, the canvas's sums; the runner (order, side by side, failures, Pick, Stop, the spend check, out of date), the results folder, Upscale, OpenAI's calls against a stand-in on this PC; the groups, a person's own blocks and their scripts, and the MCP server as an assistant's client talks to it |
+| `npm test` | Unit tests in `test/` (102 at 0.25.1): the pipeline file, every check, the block catalogue, the changes, the canvas's sums; the runner (order, side by side, failures, Pick, Stop, the spend check, out of date), the results folder, Upscale, OpenAI's calls against a stand-in on this PC; the groups, a person's own blocks and their scripts, and the MCP server as an assistant's client talks to it |
 | `npm run package`, then `npm run smoke` | Five parts of about a minute or less each (canvas, blocks, pipes, embedded, judge), on this PC only: the packaged extension in a VS Code of its own with the REDnode HUD theme, laying out the owner's example with the mouse and the keyboard, then saving, closing and opening it again, and running a second pipeline against a stand-in for the image service; then groups, a block's properties, and a block made and changed over MCP (`tools/smoke/smoke.mjs`). Its blocks folder is its own, never this user's. Pictures in `.vscode-test/smoke/` |
 
 ## Hand tests
@@ -288,6 +288,7 @@ Every test of EDGEfactory, with its steps for running again and each run's resul
 | Run | By | Result |
 |---|---|---|
 | 2026-12-25 | Claude, by script (`node tools/smoke/smoke.mjs embedded`) and unit tests, with a stand-in for both services | 2, 4 and 7 passed with the stand-in's pictures: the names on their quarters, in a Pick too, the words and sizes sent, the prices, a views picture that stays one. Google's change by a unit test. Not run: any real call, so 1, 3, 5 and 6 |
+| 2026-12-27 | The owner, on the Current Tests page, EDGEfactory 0.24.0 | All 7 steps passed, with the first real calls for both blocks: the views cost $0.116, and the change $0.120 with OpenAI and $0.067 with Google. **Passed** |
 
 ### Filter (EDGEfactory 0.15.0)
 
@@ -298,7 +299,7 @@ Every test of EDGEfactory, with its steps for running again and each run's resul
 | # | Do | Should see |
 |---|---|---|
 | 1 | Point at the **Blocks** view's title, press the funnel, **Filter...**, type `image`, and press Enter | Only blocks with that in their name or group. The funnel is filled, and a line above the rows says `Filter "image"` and how many blocks it keeps |
-| 2 | Close the group **Images**, press the funnel again and type `up` | Images shows, still closed |
+| 2 | Close the group **Images**, press the funnel again and type `up` | Images opens and shows Upscale: a filter opens what its matches are in |
 | 3 | Press **Clear the Filter**, beside the funnel | Every group is back, Images still closed. The line and the button are gone |
 | 4 | In the **Pipelines** view, filter by a part of one pipeline's name | Only the pipelines with it, with their groups |
 | 5 | Filter the Pipelines view by `zzz` | No rows, and the line says that the filter did it. **Clear the Filter** brings them back |
@@ -308,6 +309,7 @@ Every test of EDGEfactory, with its steps for running again and each run's resul
 | Run | By | Result |
 |---|---|---|
 | 2026-12-26 | Claude, by script (`node tools/smoke/smoke.mjs embedded`) and unit tests | 1 to 6 passed. Not run: a filter kept across a restart, and 7, the owner's |
+| 2026-12-27 | The owner, on the Current Tests page, EDGEfactory 0.24.0 | All 7 steps passed. In 2 the group Images opened and showed Upscale, which the owner finds right, and in 3 it was closed again. That is the rule for a group closed before a filter comes on, and what 2 should have said. **Passed** |
 
 ### Quick access and icons (EDGEfactory 0.16.3)
 
@@ -329,6 +331,7 @@ Every test of EDGEfactory, with its steps for running again and each run's resul
 | Run | By | Result |
 |---|---|---|
 | 2026-12-26 | Claude, by script (`node tools/smoke/smoke.mjs pipes`) and unit tests | 2 to 7 passed. Not run: the restart in 8, and 1, the owner's |
+| 2026-12-27 | The owner, on the Current Tests page, EDGEfactory 0.24.0 | All 8 steps passed. **Passed** |
 
 ### New pipeline in a group (EDGEfactory 0.17.0)
 
@@ -341,11 +344,13 @@ Every test of EDGEfactory, with its steps for running again and each run's resul
 | 1 | In the **Pipelines** view, point at your group and press its **+** | A box asks for the name only, and says which folder the file goes in: the one the group's pipelines are in |
 | 2 | Type a name and press Enter | It is in the group at once, and its canvas opens |
 | 3 | Do the same on the **Desk** group | It is on the Desk at once |
-| 4 | Press **New Pipeline...**, the **+** on the view's title, and make one where you made the one that was slow to show | It is in the list at once |
+| 4 | Press **New Pipeline...**, the **+** on the view's title, and make one where you made the one that was slow to show, in Documents | The list goes to it at once, and its row is selected |
 
 | Run | By | Result |
 |---|---|---|
 | 2026-12-26 | Claude, by script (`node tools/smoke/smoke.mjs pipes`) | 1 to 4 passed: each was listed in under a tenth of a second. On 0.16.3, one made on the Desk with **New Pipeline...** was not listed |
+| 2026-12-27 | The owner, on the Current Tests page, EDGEfactory 0.24.0 | 1 to 3 passed. **4 failed:** one made in Documents did not show at once. The list had about 16 rows by then and the view room for about 10, so its row was most likely below those in sight. Since 0.25.1 the view goes to a new pipeline and selects it. 4 is to be run again |
+| 2026-12-27 | Claude, by script (`node tools/smoke/smoke.mjs pipes`) on 0.25.1, with 20 pipelines more than fit and one made outside the open folder | 4 passed: scrolled to and selected |
 
 ### Effect pictures (EDGEfactory 0.18.0)
 
@@ -364,6 +369,7 @@ Every test of EDGEfactory, with its steps for running again and each run's resul
 | Run | By | Result |
 |---|---|---|
 | 2026-12-26 | Claude, by script (`node tools/smoke/smoke.mjs canvas` and `embedded`) and unit tests, with a stand-in for OpenAI | 1, 2 and 4 passed with the stand-in's picture: it plays a frame at a time in the block, in Upscale and in a Pick. 5 by a unit test: the words, the picture sent on black, and an effect picture back. Not run: a real call, so 3. Steps 6 and 7, by hand in EDGEfx, are left out since 0.21.0: "Effects in the game" does it |
+| 2026-12-27 | The owner, on the Current Tests page, EDGEfactory 0.24.0 | All 5 steps passed, with the first real calls. **Passed** |
 
 ### Run from Here (EDGEfactory 0.19.0)
 
@@ -508,3 +514,4 @@ The owner's observations while testing and using it:
 | 23 | 2026-12-27 | Three blocks for the build list: Project's action Pack, for mods made of several REDcode projects; one that has an agent choose the best of its inputs by a prompt; one that sends the flow through yes or no by a prompt | The order agreed the same day. Judge built in 0.24.0: above. The other two are in the build plan, "On the list" |
 | 24 | 2026-12-27 | An Upscale wired after Text to image did not run once the picture was made | Its results show it ran 15 seconds after the picture, so most likely by its own ▶: the ▶ of a block does not run what comes after it (as in 20). **Run from Here** and **Run All** do. The second time this was not clear, so a **Run On** button under a new result is proposed, and waits for the owner's word |
 | 25 | 2026-12-27 | A pipeline being edited should save itself every so often | Built in 0.25.0: "Auto-save" above |
+| 26 | 2026-12-27 | A new pipeline made in Documents still does not show at once | Most likely its row was below those in sight. Since 0.25.1 the view goes to it and selects it: "New pipeline in a group", step 4 |

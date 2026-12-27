@@ -18,6 +18,7 @@ export function activate(context: vscode.ExtensionContext): void {
   const log = (line: string) => out.appendLine(line);
   const pipelines = new PipelinesView(context);
   const files = vscode.window.createTreeView<PipelineRow>("edgefactory.pipelines", { treeDataProvider: pipelines, dragAndDropController: pipelines, canSelectMany: true });
+  pipelines.view = files;
   const pipes = new Pipes(pipelines);
   void pipes.refresh();
   const canvas = new CanvasProvider(context, catalogue, pipes, (file) => void pipelines.remember(file));

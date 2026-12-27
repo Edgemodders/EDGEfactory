@@ -42,6 +42,8 @@ export class PipelinesView implements vscode.TreeDataProvider<PipelineRow>, vsco
   readonly onDidChangeTreeData = this.drawn.event;
   private readonly subs: vscode.Disposable[];
   readonly narrow: ViewFilter<PipelineRow>;
+  /** Its rows on the screen, for showing one. */
+  view: vscode.TreeView<PipelineRow> | undefined;
 
   constructor(private readonly context: vscode.ExtensionContext) {
     this.narrow = new ViewFilter(context, "pipelines", "Pipelines", () => this.drawn.fire());
@@ -49,7 +51,8 @@ export class PipelinesView implements vscode.TreeDataProvider<PipelineRow>, vsco
     // The Desk is outside the folders, so it has a watcher of its own.
     const desk = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(vscode.Uri.file(deskFolder()), `*${FILE_ENDING}`), false, true, false);
     const refresh = () => this.refresh();
-    this.subs = [desk, desk.onDidCreate(refresh), desk.onDidDelete(refresh), this.changed, this.drawn, this.changed.event(() => this.drawn.fire()), watcher, watcher.onDidCreate(refresh), watcher.onDidDelete(refresh), vscode.workspace.onDidChangeWorkspaceFolders(refresh),
+    const again = () => this.refresh(false);
+    this.subs = [desk, desk.onDidCreate(again), desk.onDidDelete(again), this.changed, this.drawn, this.changed.event(() => this.drawn.fire()), watcher, watcher.onDidCreate(refresh), watcher.onDidDelete(refresh), vscode.workspace.onDidChangeWorkspaceFolders(refresh),
       // Nothing watches the files outside the folders: coming back to the window looks again.
       vscode.window.onDidChangeWindowState((e) => e.focused && this.known().length && refresh())];
   }
@@ -83,9 +86,18 @@ export class PipelinesView implements vscode.TreeDataProvider<PipelineRow>, vsco
     return [...(all.some((u) => groupOf(u) === DESK) ? [DESK] : []), ...l.groups, ...all.filter((u) => !groupOf(u))];
   }
 
-  /** Something changed: what a search under way finds may be from before it, so the next one looks again. */
-  refresh(): void {
+  /** VS Code asks for it to show a row (reveal). */
+  getParent(row: PipelineRow): PipelineRow | undefined {
+    return row instanceof vscode.Uri ? this.groupOf(row) : undefined;
+  }
+
+  /**
+   * Something changed: a look under way may be from before it, so the next one looks again. The open folders, which may
+   * be large, are searched again only when what is in them may have changed.
+   */
+  refresh(folders = true): void {
     this.looking = undefined;
+    if (folders) this.found = undefined;
     this.changed.fire();
   }
 
@@ -96,9 +108,12 @@ export class PipelinesView implements vscode.TreeDataProvider<PipelineRow>, vsco
       const { [file.toString()]: _before, ...placed } = l.placed; // one of this name may have been elsewhere, and is gone
       await this.context.globalState.update(GROUPS_KEY, { ...l, placed: l.groups.includes(group) ? { ...placed, [file.toString()]: group } : placed });
     }
+    if (this.found && vscode.workspace.getWorkspaceFolder(file)) this.found = this.found.then((all) => (all.some((f) => f.toString() === file.toString()) ? all : [...all, file]));
     await this.remember(file);
-    this.refresh();
+    this.refresh(false);
     if (group !== undefined) this.narrow.open(group);
+    // Its row may be below those that fit. One the filter keeps out is not there to show.
+    if (this.view?.visible) void this.view.reveal(file, { select: true, focus: false }).then(undefined, () => undefined);
   }
 
   /** New Pipeline...: asks where, writes an empty pipeline and opens it. */
@@ -179,9 +194,15 @@ export class PipelinesView implements vscode.TreeDataProvider<PipelineRow>, vsco
     return look;
   }
   private looking: Promise<vscode.Uri[]> | undefined;
+  /** Those in the open folders, as last searched for. */
+  private found: Promise<vscode.Uri[]> | undefined;
 
   private async look(): Promise<vscode.Uri[]> {
-    const found = await vscode.workspace.findFiles(PIPELINES, "**/node_modules/**");
+    const search = (this.found ??= Promise.resolve(vscode.workspace.findFiles(PIPELINES, "**/node_modules/**")));
+    const found = await search.catch((err) => {
+      if (this.found === search) this.found = undefined; // the next look tries again
+      throw err;
+    });
     const here = new Set(found.map((f) => f.toString()));
     const desk = deskFiles().map((f) => vscode.Uri.file(f));
     for (const f of desk) here.add(f.toString());
@@ -201,14 +222,14 @@ export class PipelinesView implements vscode.TreeDataProvider<PipelineRow>, vsco
     const all = this.context.globalState.get<string[]>(KNOWN_KEY, []);
     if (all.includes(uri.toString())) return;
     await this.context.globalState.update(KNOWN_KEY, [...all.slice(-49), uri.toString()]);
-    this.refresh();
+    this.refresh(false);
   }
 
   /** Takes one outside the open folders off the list; its file stays. */
   async forget(uri: vscode.Uri): Promise<void> {
     const all = this.context.globalState.get<string[]>(KNOWN_KEY, []);
     await this.context.globalState.update(KNOWN_KEY, all.filter((s) => s !== uri.toString()));
-    this.refresh();
+    this.refresh(false);
   }
 
   private layout(): PipelineLayout {
@@ -217,7 +238,7 @@ export class PipelinesView implements vscode.TreeDataProvider<PipelineRow>, vsco
 
   private async arrange(change: (l: PipelineLayout) => PipelineLayout): Promise<void> {
     await this.context.globalState.update(GROUPS_KEY, change(this.layout()));
-    this.refresh();
+    this.refresh(false);
   }
 
   /** New Group...: a group of pipelines of the person's own, to drag pipelines into. */
@@ -288,6 +309,7 @@ export class PipelinesView implements vscode.TreeDataProvider<PipelineRow>, vsco
     }
     const uri = row;
     const item = new vscode.TreeItem(nameOf(uri));
+    item.id = uri.toString();
     const desk = onDesk(uri.fsPath);
     const inside = !desk && !!vscode.workspace.getWorkspaceFolder(uri);
     item.description = whereOf(uri);

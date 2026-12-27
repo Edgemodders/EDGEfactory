@@ -33,7 +33,7 @@ How to keep it (the Edgemodders convention):
 - **Embedded pipelines**: **Make Pipeline...** can also put the blocks selected inside one block that is only in this pipeline, with no file of its own. They keep their results. A double-click opens it in the same tab, with the way back above it.
 - Each block's settings slide out from the right. Undo and redo are the editor's own.
 - A pipeline saves itself a second after each change. Undo goes back past it, and the setting **EDGEfactory: Auto Save** turns it off.
-- The side bar lists the pipelines in the open folder and those you made or opened elsewhere, with **New Pipeline...**, and every block, with **Expand All** and **Collapse All**.
+- The side bar lists the pipelines in the open folder and those you made or opened elsewhere, with **New Pipeline...**, which goes to the new one in the list, and every block, with **Expand All** and **Collapse All**.
 - **Quick access**: drag a block or a pipeline from its drawer onto the canvas's left toolbar, under the line, and it stays there as an icon, on every canvas. Drag it from there onto the paper. A click shows its page; a pipeline's has **Open**, for its own tab. Drag the icons to change their order; **Remove from Quick Access** is in the right-click menu.
 - Every block has an icon of its own, beside its name in the drawers and in the search on the paper. Pipelines share one, and so do blocks of your own.
 - **Filter...** on the Pipelines and Blocks views, the funnel, keeps the rows with every word you type in their name or group; for a pipeline, its folder too. A line above the rows says what it is and how many it keeps, also after a restart, until **Clear the Filter**. The canvas's drawers have the same filter in a box at the top.
