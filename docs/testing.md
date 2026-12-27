@@ -12,7 +12,7 @@ Every test of EDGEfactory, with its steps for running again and each run's resul
 |---|---|
 | `npm run typecheck` | The extension's types |
 | `npm run build` | The bundle |
-| `npm test` | Unit tests in `test/` (102 at 0.25.1): the pipeline file, every check, the block catalogue, the changes, the canvas's sums; the runner (order, side by side, failures, Pick, Stop, the spend check, out of date), the results folder, Upscale, OpenAI's calls against a stand-in on this PC; the groups, a person's own blocks and their scripts, and the MCP server as an assistant's client talks to it |
+| `npm test` | Unit tests in `test/` (105 at 0.26.0): the pipeline file, every check, the block catalogue, the changes, the canvas's sums; the runner (order, side by side, failures, Pick, Stop, the spend check, out of date), the results folder, Upscale, OpenAI's calls against a stand-in on this PC; the groups, a person's own blocks and their scripts, and the MCP server as an assistant's client talks to it |
 | `npm run package`, then `npm run smoke` | Five parts of about a minute or less each (canvas, blocks, pipes, embedded, judge), on this PC only: the packaged extension in a VS Code of its own with the REDnode HUD theme, laying out the owner's example with the mouse and the keyboard, then saving, closing and opening it again, and running a second pipeline against a stand-in for the image service; then groups, a block's properties, and a block made and changed over MCP (`tools/smoke/smoke.mjs`). Its blocks folder is its own, never this user's. Pictures in `.vscode-test/smoke/` |
 
 ## Hand tests
@@ -485,6 +485,24 @@ Every test of EDGEfactory, with its steps for running again and each run's resul
 |---|---|---|
 | 2026-12-27 | Claude, by script (`node tools/smoke/smoke.mjs canvas`) | A choice, words and a move are saved by themselves; typing and a drag go on through a save; undo goes back past three of them. Not run: the owner's |
 
+### Run On (EDGEfactory 0.26.0)
+
+**Cost:** about $0.08 of your OpenAI credit: $0.04 in step 1 and again in step 4.
+
+**Before:** close the test window and press F5 again. Make a new pipeline.
+
+| # | Do | Should see |
+|---|---|---|
+| 1 | Wire a **Text** into **Text to image**, and that into **Upscale**. Write a few words, and press ▶ on Text to image | The picture comes. Upscale does not run, and under the picture is a button, **Run On: Upscale** |
+| 2 | Press **Run On: Upscale** | Only Upscale runs, with no question, and the button goes |
+| 3 | Wire Upscale's picture into a second **Upscale** | The button is now on the first Upscale. Text to image has none |
+| 4 | Press ▶ on Text to image again | A new picture, and its button says **Run On: 2 blocks**. Pointing at it names them |
+| 5 | **Look:** is it plain now what ▶ does and what Run On does? | Yes or no |
+
+| Run | By | Result |
+|---|---|---|
+| 2026-12-27 | Claude, by script (`node tools/smoke/smoke.mjs judge`) and unit tests, with a stand-in for OpenAI | 2 passed, from a Judge to Upscale, and where the button is and is not, by unit tests. Not run: 1, 3 and 4 as written, and 5, the owner's |
+
 The owner's observations while testing and using it:
 
 | # | Date | Observation | Answer |
@@ -512,6 +530,6 @@ The owner's observations while testing and using it:
 | 21 | 2026-12-26 | In the drawer's groups for EDGEfab and EDGEmat the blocks need not say the tool's name again; the laid block keeps it. And blocks for EDGEfx, to test pipelines with | Built in 0.18.0: "Effect pictures" above. Effect picture works; the three others since 0.21.0, when EDGEfx had its API: "Effects in the game" |
 | 22 | 2026-12-26 | Keep an effect's design apart from its motion: describe the motion in two or three blocks side by side, see each play, and pick the best or change one | Built in 0.22.0, in the simplest way that fits EDGEfx: "Variations of an effect" above |
 | 23 | 2026-12-27 | Three blocks for the build list: Project's action Pack, for mods made of several REDcode projects; one that has an agent choose the best of its inputs by a prompt; one that sends the flow through yes or no by a prompt | The order agreed the same day. Judge built in 0.24.0: above. The other two are in the build plan, "On the list" |
-| 24 | 2026-12-27 | An Upscale wired after Text to image did not run once the picture was made | Its results show it ran 15 seconds after the picture, so most likely by its own ▶: the ▶ of a block does not run what comes after it (as in 20). **Run from Here** and **Run All** do. The second time this was not clear, so a **Run On** button under a new result is proposed, and waits for the owner's word |
+| 24 | 2026-12-27 | An Upscale wired after Text to image did not run once the picture was made | Its results show it ran 15 seconds after the picture, so most likely by its own ▶: the ▶ of a block does not run what comes after it (as in 20). **Run from Here** and **Run All** do. The second time this was not clear, so a **Run On** button under a result was proposed; the owner said yes, and it is built in 0.26.0: "Run On" above |
 | 25 | 2026-12-27 | A pipeline being edited should save itself every so often | Built in 0.25.0: "Auto-save" above |
 | 26 | 2026-12-27 | A new pipeline made in Documents still does not show at once | Most likely its row was below those in sight. Since 0.25.1 the view goes to it and selects it: "New pipeline in a group", step 4 |

@@ -288,6 +288,16 @@ On EDGEfx's API (EDGEfx #1, built on 2026-12-26 at 09f87c4; its docs/api.md).
 | A name with no letter or digit | Refused here, before EDGEfx is asked: the effect's file is named by them. EDGEfx refuses it too since f767980 |
 | An error about a block's own settings | It stays until they change. Before, it went when the block before it had a new result |
 
+## Run On, as built (EDGEfactory 0.26.0)
+
+**Agreed with the owner, 2026-12-27**, after ▶ on a block was twice taken to run what comes after it too: ▶ stays as it is, and a finished block offers to go on.
+
+| Part | How |
+|---|---|
+| What it runs | `runOn` in `src/core/runOn.ts`: the blocks after a done one that are not done. They are named to an ordinary run, with what else they need, so the cost question and the errors are the same |
+| Where it shows | Under the result, on the last done block of a line: past another done block it does not look, since that one has its own. On a Pick once something is chosen, and on a Judge |
+| Where it does not | While a run is at the blocks after it or waits for them; where a run stopped, which **Resume** is for; before a Pick that waits for a choice; for blocks that do not run in this version. In an embedded pipeline, blocks outside it are not counted: the button is on its block, in the pipeline around it |
+
 ## Auto-save, as built (EDGEfactory 0.25.0)
 
 **The owner's request, 2026-12-27:** a pipeline being edited should save itself every so often.

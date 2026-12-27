@@ -11,6 +11,7 @@ import { Block, End, GRID, Pipeline, Problem, View, Wire, checkPipeline, findBlo
 import { settingValue } from "../core/settings";
 import { putQuick } from "../core/quick";
 import { SIDES, isForEffects } from "../core/sheet";
+import { runOn } from "../core/runOn";
 import { Progress, isJudge, isPick, makesTakes } from "../core/state";
 import { PortType, typeName, typeNames } from "../core/types";
 import { VIEW_NAMES } from "../core/views";
@@ -284,7 +285,7 @@ function render(): void {
   for (const b of p?.blocks ?? []) {
     const mine = problems.filter((x) => x.block === b.id).map((x) => x.text);
     const wired = p!.wires.filter((w) => w.from.block === b.id || w.to.block === b.id);
-    const as = JSON.stringify([edition, b.kind, b.settings, mine, wired, leadsOn(b.id), blockKind(b.kind)?.outputs.map((o) => outputType(p!, { block: b.id, port: o.id })), runs[b.id], [...outside].filter((x) => x.split(/[ .]/)[1] === b.id)]);
+    const as = JSON.stringify([edition, b.kind, b.settings, mine, wired, leadsOn(b.id), nextOf(b.id), blockKind(b.kind)?.outputs.map((o) => outputType(p!, { block: b.id, port: o.id })), runs[b.id], [...outside].filter((x) => x.split(/[ .]/)[1] === b.id)]);
     let d = drawn.get(b.id);
     if (!d) {
       d = { element: el("section", "block"), as: "", pictures: new Map() };
@@ -377,7 +378,14 @@ function fillBlock(element: HTMLElement, b: Block, wrong: string[], wired: Wire[
   if (inputs.length || outputs.length) ports.append(column("in"), column("out"));
   // A pipeline's ports have long names: each has a row of its own, the outputs below the inputs.
   ports.classList.toggle("stacked", stacked(b));
-  const parts: HTMLElement[] = [bar, ports, ...(kind?.writes ? [editorOf(b, kind)] : []), resultOf(b, kind)];
+  const made = resultOf(b, kind);
+  const next = nextOf(b.id);
+  if (next.length) {
+    const names = next.map((id) => titleOf(findBlock(pipeline!, id)!));
+    const on = button(`Run On: ${names.length === 1 ? names[0] : `${names.length} blocks`}`, `Goes on from this result: runs ${names.join(", ")}. This block does not run again`, () => runBlocks(next), "run-on");
+    made.append(on);
+  }
+  const parts: HTMLElement[] = [bar, ports, ...(kind?.writes ? [editorOf(b, kind)] : []), made];
   if (run?.status === "running") parts.push(el("div", "working"));
   if (failure) {
     const why = el("div", "why", failure);
@@ -597,6 +605,12 @@ function runBlocks(ids?: string[], onward = false): void {
 }
 
 const canRun = (b: Block): boolean => !!blockKind(b.kind)?.works && makesTakes(b.kind);
+
+/** The blocks a done block would go on to. */
+const nextOf = (id: string): string[] => runOn(pipeline!, id, runs, (x) => {
+  const b = findBlock(pipeline!, x);
+  return !!b && canRun(b);
+});
 
 /** Whether a block that runs comes somewhere after this one, here or outside the embedded pipeline shown. */
 function leadsOn(id: string): boolean {

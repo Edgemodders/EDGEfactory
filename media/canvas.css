@@ -164,6 +164,7 @@ textarea { resize: vertical; user-select: text; }
 .picture.choose:hover { outline: 1px solid var(--edge-accent); }
 .made .line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; min-height: 24px; padding-top: 4px; color: var(--dim); overflow-wrap: anywhere; }
 .made .words { flex: 1 1 100px; min-width: 0; }
+.run-on { display: block; width: 100%; margin-top: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .made .count, .made .since { font-variant-numeric: tabular-nums; }
 .gone { color: var(--wrong); }
 .made[data-status="stale"] .picture img { opacity: .45; }

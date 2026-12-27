@@ -39,6 +39,7 @@ As of 2026-12-26. Each phase ends with a hand test by the owner.
 | EDGEfx's blocks | In progress. Effect picture built 2026-12-26 (EDGEfactory 0.18.0), the hand test passed 2026-12-27 ([Tests](testing.html)). Effect, Change effect and Play in the game built 2026-12-26 (EDGEfactory 0.21.0) on EDGEfx's API, the hand test not run. Effect design, Animate effect and a Pick among several blocks built 2026-12-26 (EDGEfactory 0.22.0), the hand test not run |
 | Judge | Built 2026-12-27 (EDGEfactory 0.24.0), the owner's idea: a model chooses the best of several results by what you write; the hand test not run ([Tests](testing.html)) |
 | Auto-save | Built 2026-12-27 (EDGEfactory 0.25.0), the owner's request: a pipeline saves itself a second after each change; the hand test not run ([Tests](testing.html)) |
+| Run On | Built 2026-12-27 (EDGEfactory 0.26.0), agreed with the owner: a finished block offers to run what comes after it; the hand test not run ([Tests](testing.html)) |
 | Yes or No; Project: Pack | Planned, the owner's ideas of 2026-12-27 |
 | F4 to F6 | Planned: into the game, the rest of agents, other tools' blocks |
 

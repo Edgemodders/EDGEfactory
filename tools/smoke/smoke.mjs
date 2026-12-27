@@ -1319,9 +1319,14 @@ try {
   const asked2 = service.calls.length;
   await pressIn(block('b4', '.take:nth-child(3)'));
   check(await until(async () => (await numbers()) === '1 b2/t1, 2 b2/t2, 3 b3/t0*') && (await verdict()) === 'You chose Image 3. The model chose Image 2: Its edges are cleaner and it shows more detail.' && (await state('b5')) === 'stale', `a click on another overrules it: ${await verdict()}`);
+  // Run On: from the choice to Upscale, without asking the model again; not on the block before, whose Judge is done.
+  const goesOn = (id) => ask(`${block(id, '.run-on')}?.innerText ?? ''`);
+  check((await goesOn('b4')) === 'Run On: Upscale' && !(await goesOn('b2')) && !(await goesOn('b3')) && !(await goesOn('b5')), `it offers to go on: ${await goesOn('b4')}`);
   await shoot('judge-overruled.png');
+  await pressIn(block('b4', '.run-on'));
+  check(await until(async () => (await state('b5')) === 'done' && !(await goesOn('b4'))) && service.calls.length === asked2 && JSON.parse(fs.readFileSync(path.join(work, 'best.factory', 'b5', 't2.json'), 'utf8')).inputs.image[0].startsWith('file:'), 'Run On runs only what comes after, then goes');
   await pressIn(block('b4', '.take:nth-child(2)'));
-  check(await until(async () => (await verdict()).startsWith('Image 2:') && (await state('b5')) === 'done') && service.calls.length === asked2, "a click on the model's own takes that back, and nothing was asked again");
+  check(await until(async () => (await verdict()).startsWith('Image 2:') && (await goesOn('b4')) === 'Run On: Upscale') && service.calls.length === asked2, "a click on the model's own takes that back, and nothing was asked again");
   await pressIn(block('b4', '.gear'));
   const inPanel = () => ask("[...d.querySelectorAll('#panel .field:not([hidden]) > label')].map((l) => l.innerText).join(', ') + ' | ' + [...d.querySelectorAll('.sources li')].map((r) => r.querySelector('.number').innerText).join() + ' | ' + d.querySelector('.sources .hint').innerText");
   check(await until(async () => /^In, in order, What to go by, Provider \| 1,2 \| Numbered in this order/.test(await inPanel())), `its settings: ${await inPanel()}`);

@@ -47,6 +47,7 @@ A dim one cannot be used on this canvas, such as the pipeline you are in. Its to
 | Run what is not done | **Run All**. Branches run side by side |
 | Run one block, or run it again for another result | The ▶ in its title bar. What it needs before it runs first, if that is not done. The blocks after it do not run |
 | Run a block and every one after it | **Run from Here**, beside the ▶, on a block with one that runs after it. One question for what the whole run costs. The block makes another result, also when it has one. A **Pick** on the way asks you again. Blocks beside the way do not run. Ctrl+Shift+Enter does it for the blocks selected |
+| Go on from a result, without making it again | **Run On**, under a result while a block after it is not done. It says what it runs, such as **Run On: Upscale**. A paid block among them asks first |
 | Go through a block's results | The arrows under its picture. The one shown goes on to the blocks after it |
 | Choose among results before going on | A **Pick** block: the run waits there for your click |
 | Have a model choose | A **Judge** block: write in it what to go by. See [Judge](#judge) |
