@@ -374,6 +374,76 @@ On EDGEfx's API (EDGEfx #1, built on 2026-12-26 at 09f87c4; its docs/api.md).
 
 **Order agreed:** the request to EDGEfx first, since its session needs time to build it. F3a meanwhile, then EDGEfx's blocks as soon as the API is there, else F3b and F3c.
 
+## On the list: the owner's block ideas of 2026-12-27
+
+Asked for by the owner for the build list. Not started. What the owner said is marked; the rest is this session's proposal, to settle before each is built.
+
+### Actions: one block, several jobs
+
+**The owner's idea:** a setting in a block chooses what it does, and its ports follow. For Project first; perhaps for every block.
+
+| Part | Proposal |
+|---|---|
+| In the catalogue | A port gets `when`, as a setting has already: it is there only for the actions named |
+| Wires on a port that goes away | Taken off in the same change, with a message; one Undo brings back the action and the wires |
+| Pipelines saved before | A block with no action keeps the ports it has today |
+| Finding one | The search and the drawer list each action by name, such as **Project: Pack**, and lay the block down set to it |
+| Where it fits | Blocks that do several things to one thing, such as a project. Not a way to join blocks that differ: Effect design and Animate effect stay two |
+
+### Project: Pack
+
+**The owner's idea:** Project gets the action **Pack**, with a project folder in its settings or the project open in REDcode. What it packs goes out of one port into another Project block, a master, also set to Pack, which adds what comes in to its own and packs all of it into one mod. A build workflow for mods made of several projects.
+
+| Part | Proposal, and what was found |
+|---|---|
+| On the wire | A new type, `mod`: what was packed. **Not only the archive:** a mod's ArchiveXL files (`.xl`), tweaks and scripts lie beside it, and a master with only the archives would lose them |
+| Pack's ports | In: **Mods**, any number, in order, may be empty. Out: **Mod** |
+| One archive from several | The game files of every project are gathered in one folder and packed once. Gathered in the results folder: no project's `source` is written to |
+| The same file in two projects | Said on the block, with both names. The later one in the list wins, and the order can be dragged as reference pictures are; the master's own files win over all. A setting stops the run instead |
+| Packed again only when needed | A block's result is out of date when a file in its project changes. So a change in A packs A and the master, not B |
+| What REDcode has | Its extension API's `pack()` packs only the open project. Its rules for everything beside the archive are in its own `src/pack.ts`. Needed: `pack` for a named project folder, with the folders to add and where to put the result. A `request` issue, once the owner says yes |
+
+More for it, later: **Pack and Play** (into the running game through REDnode), **Install** (through EDGEdeck, with its question), **Release zip**, **Check** (files with the same path, missing files) before a pack; and **Add to project** (F4) in front of it, so that a made prop or effect goes on into the packed mod in one run.
+
+### Judge: an agent picks the best
+
+**The owner's idea:** two or more pictures come in, in order, as Text to image's references do. A prompt says what to go by, such as "the more detailed one", and only the one chosen goes on.
+
+| Part | Proposal |
+|---|---|
+| How it works | Pick's insides with another chooser. The same wires, any number, and the same view with every one side by side, numbered Image 1, Image 2 as the prompt can name them |
+| The prompt | Typed in the block, as Animate effect's motion is |
+| What it shows | The one chosen, framed, and why in a sentence. A click on another overrules it |
+| Asked again | Only when a picture or the prompt changes |
+| What it takes | Pictures and words first. A 3D model or an effect through its picture, later |
+
+### Yes or No: the flow takes one way
+
+**The owner's idea:** one port in for any number of things, a prompt that asks something, such as "is there a car in this image?", and two ports out. What came in goes on through **Yes** or through **No**.
+
+| Part | Proposal |
+|---|---|
+| Several things in | **Together** (one answer for all) or **Each** (each goes its own way, which sorts them). Each needs several results on one wire, which the runner does not have yet, so Together comes first |
+| The way not taken | A new state, *skipped*: grey, not an error, costs nothing, and counts as done in the progress |
+| Ways that meet again | A Pick, or any port that takes several wires, goes on with what came. A port that needs its one wire is skipped with it |
+| Not sure | The answer is yes, no or not sure, with the reason. Not sure stops and asks the person |
+| Asking before it costs | The way is not known before the run, so the question says "up to" |
+
+Later: **Try again until yes**. A No that sends the picture back to be drawn again would be a loop, which the canvas refuses. A block that does it by itself, with a highest number of tries, can say what it may cost.
+
+### What Judge and Yes or No share
+
+A model that reads words and looks at pictures, with the person's own key: OpenAI and Google Gemini, whose keys EDGEfactory uses already, and Claude, whose key the EDGE tools' store knows (`anthropic`). One new file in `src/run/`, with the answer in a fixed form. The cost of a question is to be looked up and shown before a run, as for pictures. Judge comes first: it needs nothing new in the runner. Yes or No needs *skipped*.
+
+### The order proposed
+
+| # | What | Why there |
+|---|---|---|
+| 1 | Judge | The least new, and it can choose among effect variations and views at once |
+| 2 | Yes or No | On Judge's service; adds *skipped* |
+| 3 | Image to 3D (F3b, F3c), then EDGEfab's and EDGEmat's blocks (F4) | As agreed |
+| 4 | Actions and Project: Pack | With F4's Add to project, which fills the projects it packs. REDcode's part can be built meanwhile |
+
 ## Later phases: what each builds on
 
 | Phase | Builds on | First steps |
