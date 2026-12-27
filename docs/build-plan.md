@@ -310,6 +310,26 @@ On EDGEfx's API (EDGEfx #1, built on 2026-12-26 at 09f87c4; its docs/api.md).
 | The page stays still | A save makes every pipeline be read again. The drawer, quick access and the blocks are drawn again only when something other than this pipeline itself changed, so a click under way is not lost |
 | Off | `edgefactory.autoSave`, on by default. VS Code's own Auto Save works beside it |
 
+## Yes or No, as built (EDGEfactory 0.27.0)
+
+**The owner's idea, 2026-12-27:** one port in for any number of things, a prompt that asks something, such as "is there a car in this image?", and two ports out. What came in goes on through **Yes** or through **No**.
+
+| Part | How |
+|---|---|
+| The block | `yes-or-no` in `src/core/blocks.ts`. Both ports out give what comes in (`follows`) |
+| What goes through | Keeps its own identity, as if wired straight to the next block: `brings()` in `src/core/state.ts` follows a wire through an answered Yes or No to the wires into it. So the next block's results hold when only the reason changes, and several come through in order |
+| The answer | A take of its own: yes, no or not sure (`outputs.answer`) and why (`note`). It holds while the question and all that comes in are the same. The person's is kept beside it (`take`: `yes` or `no`) |
+| Skipped | A state of its own: every wire of one of its ports comes from the way not taken. It costs nothing, counts as done, and has no ▶. Its older results are kept for when the way changes |
+| Ways that meet | A Pick with only one thing left coming in passes it on |
+| Not sure | The question stays in the plan (`open` in `src/run/runner.ts`) with all that waits behind it, as a Pick does. **Run All** and Resume wait for the person; its own ▶ asks the model again |
+| The question changed while it waits | The run ends there, and Resume goes on: asking again is paid for, so the person starts it |
+| Before a run | What comes after an unasked one is counted in full and marked (`maybe`) |
+| Asking | `src/run/yesno.ts`; what it and Judge share, the numbered pictures and the price, is `src/run/look.ts` |
+| Not built | **Each**: every thing in its own way, which sorts them. It needs several results on one wire |
+| Not measured yet | As Judge's: **no real call yet**, the hand test makes the first |
+
+Later: **Try again until yes**. A No that sends the picture back to be drawn again would be a loop, which the canvas refuses. A block that does it by itself, with a highest number of tries, can say what it may cost.
+
 ## Judge, as built (EDGEfactory 0.24.0)
 
 **The owner's idea, 2026-12-27:** two or more pictures come in, in order, as Text to image's references do. A prompt says what to go by, such as "the more detailed one", and only the one chosen goes on.
@@ -321,7 +341,7 @@ On EDGEfx's API (EDGEfx #1, built on 2026-12-26 at 09f87c4; its docs/api.md).
 | The verdict | A take of its own: the number (`outputs.choice`), what it chose among (`inputs.in`) and why (`note`). It holds while what it was asked is the same. A click on another is kept beside it and overrules it |
 | The same one again | What comes after is not made again: `must` in `src/run/runner.ts` leaves out a block that is up to date when its turn comes |
 | A file wired in | Known by what it is, not only as "the file". Before, a Pick with a file in it did not notice that the file had changed |
-| Asking | `src/run/ask.ts`: one question with pictures, answered in a fixed form, at OpenAI, Google Gemini or Claude, over plain HTTPS as the other calls. Yes or No is to use it too |
+| Asking | `src/run/ask.ts`: one question with pictures, answered in a fixed form, at OpenAI, Google Gemini or Claude, over plain HTTPS as the other calls. Yes or No uses it too |
 | A picture as it is sent | A JPEG, 1536 at most on its longest side, clear parts white (black for an effect). Made in the picture worker |
 | Not measured yet | What the model thinks, which is most of the cost: 1000 tokens are taken. How many tokens OpenAI counts for a picture with this model, which its docs do not name: its sibling models' sum is used. **No real call yet**: the hand test makes the first |
 
@@ -414,7 +434,7 @@ On EDGEfx's API (EDGEfx #1, built on 2026-12-26 at 09f87c4; its docs/api.md).
 
 ## On the list: the owner's block ideas of 2026-12-27
 
-Asked for by the owner for the build list. The order was agreed with the owner the same day. The first, Judge, is built (above); the rest is not started. What the owner said is marked; the rest is this session's proposal, to settle before each is built.
+Asked for by the owner for the build list. The order was agreed with the owner the same day. The first two, Judge and Yes or No, are built (above); the rest is not started. What the owner said is marked; the rest is this session's proposal, to settle before each is built.
 
 ### Actions: one block, several jobs
 
@@ -442,20 +462,6 @@ Asked for by the owner for the build list. The order was agreed with the owner t
 | What REDcode has | Its extension API's `pack()` packs only the open project. Its rules for everything beside the archive are in its own `src/pack.ts`. Needed: `pack` for a named project folder, with the folders to add and where to put the result. Asked for on 2026-12-27, with the owner's yes: Edgemodders/REDcode#67 |
 
 More for it, later: **Pack and Play** (into the running game through REDnode), **Install** (through EDGEdeck, with its question), **Release zip**, **Check** (files with the same path, missing files) before a pack; and **Add to project** (F4) in front of it, so that a made prop or effect goes on into the packed mod in one run.
-
-### Yes or No: the flow takes one way
-
-**The owner's idea:** one port in for any number of things, a prompt that asks something, such as "is there a car in this image?", and two ports out. What came in goes on through **Yes** or through **No**.
-
-| Part | Proposal |
-|---|---|
-| Several things in | **Together** (one answer for all) or **Each** (each goes its own way, which sorts them). Each needs several results on one wire, which the runner does not have yet, so Together comes first |
-| The way not taken | A new state, *skipped*: grey, not an error, costs nothing, and counts as done in the progress |
-| Ways that meet again | A Pick, or any port that takes several wires, goes on with what came. A port that needs its one wire is skipped with it |
-| Not sure | The answer is yes, no or not sure, with the reason. Not sure stops and asks the person |
-| Asking before it costs | The way is not known before the run, so the question says "up to" |
-
-Later: **Try again until yes**. A No that sends the picture back to be drawn again would be a loop, which the canvas refuses. A block that does it by itself, with a highest number of tries, can say what it may cost.
 
 ### Game: the running game in a block
 
@@ -498,14 +504,14 @@ Later: **Try again until yes**. A No that sends the picture back to be drawn aga
 
 ### What Judge and Yes or No share
 
-A model that reads words and looks at pictures, with the person's own key: `src/run/ask.ts`, built with Judge. Yes or No needs *skipped* in the runner besides.
+A model that reads words and looks at pictures, with the person's own key: `src/run/ask.ts`, built with Judge, and `src/run/look.ts`.
 
 ### The order, agreed 2026-12-27
 
 | # | What | Why there |
 |---|---|---|
 | 1 | Judge | Built in 0.24.0. The least new, and it can choose among effect variations and views at once |
-| 2 | Yes or No | On Judge's service; adds *skipped* |
+| 2 | Yes or No | Built in 0.27.0, on Judge's service; adds *skipped* |
 | 3 | Image to 3D (F3b, F3c), then EDGEfab's and EDGEmat's blocks (F4) | As agreed |
 | 4 | Actions and Project: Pack | With F4's Add to project, which fills the projects it packs. REDcode's part can be built meanwhile |
 

@@ -6,7 +6,7 @@ import { Shared } from "./core/embedded";
 import { Look } from "./core/effects";
 import { Op } from "./core/ops";
 import { Pipeline, View } from "./core/pipeline";
-import { Progress, Status } from "./core/state";
+import { Progress, Status, Way } from "./core/state";
 import { PortType } from "./core/types";
 
 export interface TakeView {
@@ -34,12 +34,14 @@ export interface BlockView {
   take?: string;
   /** A Judge's: its takes are numbered, and what was chosen, and why, in words. */
   verdict?: string;
+  /** A Yes or No's: the person may answer it, and the answer it has. Its takes are what it is asked about. */
+  asks?: { answer?: Way };
   failure?: string;
   /** A run stopped before it or on it: Resume goes on from here. */
   halted?: boolean;
   /** Why it has nothing and cannot run. */
   missing?: string;
-  /** What a waiting one waits for. */
+  /** What a waiting one waits for, or what skipped one, in words. */
   waits?: string;
   /** When it started, for one that runs. */
   since?: number;
@@ -47,9 +49,9 @@ export interface BlockView {
   playing?: boolean;
   /** The picture of a block that was given one. */
   url?: string;
-  /** A pipeline block's: what comes out of it, by its ports, and the Picks and Judges in it that have something to choose from; `inner` is the one as it runs. */
+  /** A pipeline block's: what comes out of it, by its ports, and the Picks, Judges and Yes or Nos in it that have something to choose from; `inner` is the one as it runs. */
   results?: { port: string; title: string; url?: string; type?: PortType; look?: Look; text?: string }[];
-  picks?: { inner: string; title: string; takes: TakeView[]; take?: string; verdict?: string; waits: boolean }[];
+  picks?: { inner: string; title: string; takes: TakeView[]; take?: string; verdict?: string; asks?: { answer?: Way }; waits: boolean }[];
 }
 
 /** The canvas's drawer of blocks: whether it is out, and the groups closed in it. Kept on this PC, for every canvas. */
@@ -80,7 +82,7 @@ export type ToExtension =
   | { type: "resume"; id?: string }
   /** Takes a block's error away, or every one. */
   | { type: "clear"; id?: string }
-  /** The take that goes on from a block. */
+  /** The take that goes on from a block; for a Yes or No, `yes` or `no`. */
   | { type: "choose"; id: string; take: string; inside?: string }
   /** Opens a block kind's page. */
   | { type: "guide"; kind: string }

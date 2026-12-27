@@ -104,6 +104,7 @@ Where a tool has both, a block uses its core package (works the same in VS Code 
 | Game | Game | an effect that plays (optional) | | On the list (the owner, 2026-12-27): a live picture of the running game in the block, at any size; docs/build-plan.md |
 | Flow | Pick | anything | the same | Local: stops the run until the creator picks a take, of one block or of several wired in. Several going on in parallel is not built yet |
 | Flow | Judge | pictures, effects and words | the same | Remote: a model that looks at pictures chooses one by the creator's words, and says why. A click overrules it |
+| Flow | Yes or No | pictures, effects and words | the same, through **Yes** or **No** | Remote: a model answers the creator's question about what comes in; the other way is skipped. A click overrules it, and one it is not sure of waits for the creator |
 | Flow | Note | | | A comment on the paper |
 
 ### Blocks from the other EDGE tools

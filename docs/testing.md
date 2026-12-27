@@ -12,7 +12,7 @@ Every test of EDGEfactory, with its steps for running again and each run's resul
 |---|---|
 | `npm run typecheck` | The extension's types |
 | `npm run build` | The bundle |
-| `npm test` | Unit tests in `test/` (105 at 0.26.0): the pipeline file, every check, the block catalogue, the changes, the canvas's sums; the runner (order, side by side, failures, Pick, Stop, the spend check, out of date), the results folder, Upscale, OpenAI's calls against a stand-in on this PC; the groups, a person's own blocks and their scripts, and the MCP server as an assistant's client talks to it |
+| `npm test` | Unit tests in `test/` (114 at 0.27.0): the pipeline file, every check, the block catalogue, the changes, the canvas's sums; the runner (order, side by side, failures, Pick, Stop, the spend check, out of date), the results folder, Upscale, OpenAI's calls against a stand-in on this PC; the groups, a person's own blocks and their scripts, and the MCP server as an assistant's client talks to it |
 | `npm run package`, then `npm run smoke` | Five parts of about a minute or less each (canvas, blocks, pipes, embedded, judge), on this PC only: the packaged extension in a VS Code of its own with the REDnode HUD theme, laying out the owner's example with the mouse and the keyboard, then saving, closing and opening it again, and running a second pipeline against a stand-in for the image service; then groups, a block's properties, and a block made and changed over MCP (`tools/smoke/smoke.mjs`). Its blocks folder is its own, never this user's. Pictures in `.vscode-test/smoke/` |
 
 ## Hand tests
@@ -505,6 +505,27 @@ Every test of EDGEfactory, with its steps for running again and each run's resul
 | Run | By | Result |
 |---|---|---|
 | 2026-12-27 | Claude, by script (`node tools/smoke/smoke.mjs judge`) and unit tests, with a stand-in for OpenAI | 2 passed, from a Judge to Upscale, and where the button is and is not, by unit tests. Not run: 1, 3 and 4 as written, and 5, the owner's |
+
+### Yes or No (EDGEfactory 0.27.0)
+
+**Cost:** about $0.07 of your OpenAI credit: a picture for $0.04, and two or three questions of about a cent each.
+
+**Before:** close the test window and press F5 again. Make a new pipeline.
+
+| # | Do | Should see |
+|---|---|---|
+| 1 | Wire a **Text** into **Text to image**, and that into a **Yes or No** (group **Flow**). Wire its **Yes** into an **Upscale** and its **No** into a second one | The wires fit |
+| 2 | Write `a red sports car on a street` in the Text and `Is there a car in this picture?` in the Yes or No. Press **Run All** | One question for both: 2 calls, up to about $0.05 |
+| 3 | Choose **Run Them** and wait | The Yes or No shows the picture, a sentence that begins with "Yes:", and **Yes** framed. The Upscale on Yes has its picture. The other is dim and says "Skipped: Yes or No said Yes" |
+| 4 | Click **No** in it | It says "You said No", with the model's own answer after it. Now the first Upscale is skipped, and under the Yes or No is **Run On: Upscale** |
+| 5 | Press **Run On: Upscale** | The second Upscale runs, with no question |
+| 6 | Write `Was this picture taken on a Tuesday?` in it instead, press **Run All** and choose **Ask It** | Most likely "Not sure:", with why, and "Choose Yes or No to go on". The Upscales say they wait for you. If the model says No instead, choose **Skip** |
+| 7 | Click **Yes** | The run goes on: the first Upscale has its picture, and the second is skipped |
+| 8 | **Look:** is it plain at a glance which way it went, and why? | Yes or no |
+
+| Run | By | Result |
+|---|---|---|
+| 2026-12-27 | Claude, by script (`node tools/smoke/smoke.mjs judge`) and unit tests, with a stand-in for OpenAI | 1 to 7 passed, with a picture from a file instead of a made one; also one inside a pipeline block, answered there, several things at once, one question after another, and ways that meet again in a Pick. Not run: a real call, and 8, the owner's |
 
 The owner's observations while testing and using it:
 

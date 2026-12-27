@@ -18,7 +18,7 @@ export function runOn(p: Pipeline, id: string, seen: Readonly<Record<string, { s
   for (const x of reached) {
     if (x !== id && offers(x)) {
       const s = seen[x];
-      if (s?.status === "done") continue;
+      if (s?.status === "done" || s?.status === "skipped") continue;
       if (s?.halted || s?.status === "running" || s?.status === "waiting") return [];
       if (!runs(x)) continue;
       left.push(x);

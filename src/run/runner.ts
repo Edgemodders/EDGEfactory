@@ -5,7 +5,7 @@
 import { blockKind } from "../core/blocks";
 import { Pipeline, findBlock, titleOf } from "../core/pipeline";
 import { settingKeys, settingValue } from "../core/settings";
-import { BlockState, Progress, Status, Value, World, evaluate, isInput, isJudge, isPick, judgedOfEach, makesTakes } from "../core/state";
+import { BlockState, Progress, Status, Value, World, evaluate, isInput, isJudge, isPick, isYesNo, judgedOfEach, makesTakes } from "../core/state";
 import { Made, Room, Store } from "./store";
 
 export interface Work {
@@ -34,6 +34,8 @@ export interface Estimate {
   besides?: string;
   /** It is the most it can be: what comes in is still to be made. */
   upTo?: boolean;
+  /** A Yes or No before it is asked in this run, so it may not run at all. */
+  maybe?: boolean;
 }
 
 /** What comes into each input, as far as it is known before a run: nothing for what is still to be made. */
@@ -96,6 +98,8 @@ export class Runner {
   private readonly must = new Set<string>();
   private readonly running = new Map<string, { since: number; stop: AbortController; service: string }>();
   private readonly failed = new Map<string, { mark: string; lasts?: Trouble["lasts"]; why: string }>();
+  /** Of the plan, each Yes or No that is not sure: it waits for the person, as a Pick does. */
+  private readonly open = new Set<string>();
   /** What a run left undone, with the blocks that stopped it. */
   private readonly halted = new Set<string>();
   /** The blocks the run is over, for how far it is. */
@@ -108,7 +112,7 @@ export class Runner {
   constructor(private readonly host: Host) {}
 
   get busy(): boolean {
-    return this.running.size > 0 || [...this.plan].some((id) => !isPick(findBlock(this.host.pipeline(), id)?.kind ?? "pick"));
+    return this.running.size > 0 || [...this.plan].some((id) => !this.open.has(id) && !isPick(findBlock(this.host.pipeline(), id)?.kind ?? "pick"));
   }
 
   /** Every block's state with what the run is doing to it. */
@@ -120,10 +124,11 @@ export class Runner {
       const run = this.running.get(id);
       const failedNow = this.failsNow(id, s);
       const status: Status = run ? "running"
-        : this.plan.has(id) && !isPick(kind) ? "waiting"
+        : this.plan.has(id) && !isPick(kind) && !s.asked?.unsure ? "waiting"
+          : s.skipped ? "skipped"
           : failedNow ? "failed"
             : s.fresh ? "done"
-              : isPick(kind) && !s.missing && s.picksFrom && s.takes.length ? "pick"
+              : s.asked?.unsure ? "pick" : s.asked ? "stale" : isPick(kind) && !s.missing && s.picksFrom && s.takes.length ? "pick"
                 : s.take ? "stale" : "idle";
       out.set(id, { ...s, status, ...(status === "failed" ? { failure: this.failed.get(id)!.why } : {}), ...(run ? { since: run.since } : {}) });
     }
@@ -149,7 +154,7 @@ export class Runner {
     const going = this.running.size > 0;
     const picking = !going && this.plan.size > 0;
     if (!all.length || !(going || picking || [...seen.values()].some((s) => s.failure || s.halted))) return undefined;
-    return { done: all.filter((s) => s.status === "done").length, total: all.length, going, picking };
+    return { done: all.filter((s) => s.status === "done" || s.status === "skipped").length, total: all.length, going, picking };
   }
 
   /** Takes errors away: some blocks', or all. One with an older result that still holds is done again. */
@@ -193,6 +198,8 @@ export class Runner {
     const trouble = (id: string, text: string): Trouble => ({ block: id, title: titleOf(findBlock(p, id)!), why: text });
 
     const aside: Trouble[] = [];
+    /** Each Yes or No that was asked before and waits for the person. */
+    const waits = new Set<string>();
     /** Puts a block and what it needs into the plan; answers what keeps it out. */
     const need = (id: string): Trouble | undefined => {
       if (why.has(id)) return why.get(id);
@@ -202,10 +209,21 @@ export class Runner {
       const no = ((): Trouble | undefined => {
         if (s.missing) return trouble(s.cause!, states.get(s.cause!)!.missing!);
         if (!isPick(b.kind) && !makesTakes(b.kind)) return undefined;
+        // The flow does not come here, unless what is asked or made again before it sends it here.
+        if (s.skipped) {
+          const before = [...new Set(p.wires.filter((x) => x.to.block === id).map((w) => w.from.block))];
+          if (before.flatMap((x) => need(x) ?? []).length || !before.some((x) => next.has(x))) return undefined;
+        }
         // One run again that failed keeps its older result: named, it runs once more; for a block after it, that result does.
         const named = what === "all" || what.includes(id);
         if (s.fresh && !(named && (this.failsNow(id, s) || (again && what !== "all")))) return undefined;
-        if (this.running.has(id) || this.plan.has(id)) return undefined;
+        if (this.running.has(id) || (this.plan.has(id) && !(named && this.open.has(id)))) return undefined;
+        // Asked already, and not sure: the person is to say, unless it was named to ask again.
+        if (s.asked?.unsure && !(named && again && what !== "all")) {
+          next.add(id);
+          waits.add(id);
+          return undefined;
+        }
         const kind = blockKind(b.kind)!;
         if (!isPick(b.kind)) {
           const worker = this.host.worker(b.kind);
@@ -245,10 +263,13 @@ export class Runner {
     if (![...next].some((id) => makesTakes(findBlock(p, id)!.kind))) return left.size > 0 || this.busy;
 
     // What it may cost, agreed before anything runs.
+    const turns = this.onward([...next].filter((id) => isYesNo(findBlock(p, id)!.kind)).flatMap((id) => p.wires.filter((w) => w.from.block === id).map((w) => w.to.block)));
     const costs = [...next].flatMap((id) => {
       const b = findBlock(p, id)!;
-      const worker = this.host.worker(b.kind);
-      return worker?.estimate ? [{ id, title: titleOf(b), estimate: worker.estimate(this.settings(p, id), this.coming(p, id, states, next)) }] : [];
+      const worker = waits.has(id) ? undefined : this.host.worker(b.kind);
+      if (!worker?.estimate) return [];
+      const estimate = worker.estimate(this.settings(p, id), this.coming(p, id, states, next));
+      return [{ id, title: titleOf(b), estimate: turns.has(id) ? { ...estimate, maybe: true } : estimate }];
     });
     this.asking = true;
     try {
@@ -271,6 +292,8 @@ export class Runner {
       this.failed.delete(id);
       this.halted.delete(id);
       this.plan.add(id);
+      if (waits.has(id)) this.open.add(id);
+      else this.open.delete(id);
       if (must.has(id)) this.must.add(id);
       else this.must.delete(id);
     }
@@ -294,6 +317,7 @@ export class Runner {
   stop(ids?: readonly string[]): void {
     if (!ids) {
       this.plan.clear();
+      this.open.clear();
       this.halted.clear();
     } else for (const id of ids) this.plan.delete(id);
     for (const [r, x] of this.running) if (!ids || ids.includes(r)) x.stop.abort();
@@ -319,14 +343,28 @@ export class Runner {
   private coming(p: Pipeline, id: string, states: ReadonlyMap<string, BlockState>, next: ReadonlySet<string>): Coming {
     const made = (from: string): boolean => next.has(from) || p.wires.some((w) => w.to.block === from && made(w.from.block));
     const out: Coming = {};
+    // Nothing before it runs: it is given what is there.
+    if (!p.wires.some((w) => w.to.block === id && made(w.from.block))) {
+      for (const f of states.get(id)?.feeds ?? []) (out[f.port] ??= []).push(f.value);
+      return out;
+    }
+    /** What a wire brings; through a Yes or No, what goes into it. */
+    const brings = (w: Pipeline["wires"][number]): (Value | undefined)[] => {
+      const from = w.from.block;
+      const s = states.get(from);
+      if (!isYesNo(findBlock(p, from)?.kind ?? "")) return [made(from) ? undefined : s?.outputs[w.from.port]];
+      if (made(from)) return p.wires.filter((x) => x.to.block === from).flatMap(brings);
+      return s?.asked?.answer === w.from.port ? (s.feeds ?? []).map((f) => f.value) : [];
+    };
     if (isJudge(findBlock(p, id)!.kind)) {
       // It looks at every result of a block: those there, and those the run adds.
       const from = [...new Set(p.wires.filter((w) => w.to.block === id).map((w) => w.from.block))];
       const among = states.get(id)?.among ?? [];
       out.in = from.flatMap((x) => {
+        const block = findBlock(p, x)!;
+        if (isYesNo(block.kind)) return p.wires.filter((w) => w.from.block === x && w.to.block === id).flatMap(brings);
         const there = among.filter((a) => a.name.startsWith(`${x}/`)).map((a) => a.value);
         if (!made(x)) return there;
-        const block = findBlock(p, x)!;
         const kind = blockKind(block.kind);
         const most = judgedOfEach(from.length);
         const adds = kind?.settings.properties.count ? Number(settingValue(kind.settings, block.settings, "count")) : kind?.own ? most : 1;
@@ -334,7 +372,7 @@ export class Runner {
       });
       return out;
     }
-    for (const w of p.wires) if (w.to.block === id) (out[w.to.port] ??= []).push(made(w.from.block) ? undefined : states.get(w.from.block)?.outputs[w.from.port]);
+    for (const w of p.wires) if (w.to.block === id) (out[w.to.port] ??= []).push(...brings(w));
     return out;
   }
 
@@ -363,6 +401,13 @@ export class Runner {
             this.plan.delete(id);
             continue;
           }
+          // Sent the other way: it is done with, at no cost.
+          if (s.skipped && !before.some((x) => this.plan.has(x) || this.running.has(x))) {
+            this.plan.delete(id);
+            this.agreed.delete(id);
+            again = true;
+            continue;
+          }
           if (s.missing) {
             drop();
             errors.push({ block: s.cause!, title: titleOf(findBlock(p, s.cause!)!), why: states.get(s.cause!)!.missing! });
@@ -376,6 +421,15 @@ export class Runner {
               again = true;
             } else if (!s.takes.length || !s.picksFrom?.some((x) => states.get(x)?.fresh)) drop(); // all it chooses among failed, was stopped, or changed again
             continue;
+          }
+          if (this.open.has(id)) {
+            if (s.asked?.unsure) continue; // until the person says
+            this.open.delete(id);
+            this.must.delete(id);
+            if (!s.fresh) {
+              drop(); // the question changed, or what comes in: asking again is for the person to start
+              continue;
+            }
           }
           // What came before came out as it was, such as the same choice of a Judge: nothing to make again.
           if (s.fresh && !this.must.has(id)) {
@@ -408,18 +462,11 @@ export class Runner {
     const since = Date.now();
     this.running.set(id, { since, stop, service });
     const settings = this.settings(p, id);
-    const states = evaluate(p, this.host.world);
     const inputs: Record<string, Value[]> = {};
     const used: Record<string, string[]> = {};
-    if (s.among) {
-      inputs.in = s.among.map((x) => x.value);
-      used.in = s.among.map((x) => x.name);
-    } else for (const w of p.wires.filter((x) => x.to.block === id)) {
-      const from = states.get(w.from.block)!;
-      const v = from.outputs[w.from.port];
-      if (!v) continue;
-      (inputs[w.to.port] ??= []).push(v);
-      (used[w.to.port] ??= []).push(v.text ?? (from.take ? from.identity : v.file ?? ""));
+    for (const f of s.feeds ?? []) {
+      (inputs[f.port] ??= []).push(f.value);
+      (used[f.port] ??= []).push(f.used);
     }
     let room: Room | undefined;
     const work = async () => {
@@ -451,7 +498,15 @@ export class Runner {
       }
     };
     void work().then(
-      () => this.running.delete(id),
+      () => {
+        this.running.delete(id);
+        // Not sure: it waits in the plan for the person, and what comes after it with it.
+        const now = this.host.pipeline();
+        if (!stop.signal.aborted && isYesNo(b.kind) && findBlock(now, id) && evaluate(now, this.host.world).get(id)?.asked?.unsure) {
+          this.plan.add(id);
+          this.open.add(id);
+        }
+      },
       (err: Error) => {
         this.running.delete(id);
         if (!stop.signal.aborted) this.fail([{ block: id, title: titleOf(b), why: err.message || String(err) }], new Map([[id, s]]));

@@ -62,13 +62,13 @@ const quarters = (side) => { const p = new PNG({ width: side, height: side }); f
 const VIEWS = quarters(2048);
 /** An effect picture as a service draws it: 64 frames on black, a spot that grows. */
 const FRAMES = (() => { const p = new PNG({ width: 2048, height: 2048 }); for (let i = 0; i < p.data.length; i += 4) { const [x, y] = [(i / 4) % 2048, Math.floor(i / 8192)]; const n = Math.floor(x / 256) + 8 * Math.floor(y / 256); const v = Math.hypot((x % 256) - 128, (y % 256) - 128) < 8 + n ? 230 : 0; p.data.set([v, v, v, 255], i); } return PNG.sync.write(p); })();
-const service = { calls: [], wait: 1500, refuse: '', choice: 2 };
+const service = { calls: [], wait: 1500, refuse: '', choice: 2, answer: 'yes' };
 const standIn = http.createServer((req, res) => {
   let body = '';
   req.on('data', (d) => (body += d)).on('end', () => {
     const google = req.url === '/v1beta/interactions';
     const n = service.calls.push({ key: req.headers.authorization ?? req.headers['x-goog-api-key'], body, url: req.url });
-    const judged = { status: 'completed', output: [{ type: 'message', content: [{ type: 'output_text', text: JSON.stringify({ why: 'Its edges are cleaner and it shows more detail.', choice: service.choice }) }] }], usage: { input_tokens: 3000, output_tokens: 400 } };
+    const judged = { status: 'completed', output: [{ type: 'message', content: [{ type: 'output_text', text: JSON.stringify({ why: 'Its edges are cleaner and it shows more detail.', choice: service.choice, answer: service.answer }) }] }], usage: { input_tokens: 3000, output_tokens: 400 } };
     const answer = req.url === '/v1/responses' ? [200, judged] : service.refuse ? [400, { error: { message: service.refuse } }] : google ? [200, { status: 'completed', steps: [{ type: 'model_output', content: [{ type: 'image', data: picture(128, n).toString('base64') }] }] }]
       : [200, { data: [{ b64_json: (/sprite sheet|particle texture/.test(body) ? FRAMES : /2 by 2 grid/.test(body) ? VIEWS : picture(128, n)).toString('base64') }], usage: { output_tokens: 1449, input_tokens: 20 } }];
     setTimeout(() => res.writeHead(answer[0], { 'Content-Type': 'application/json' }).end(JSON.stringify(answer[1])), service.wait);
@@ -1338,6 +1338,51 @@ try {
   await drag(...drag2);
   await drop(drag2[1]);
   check(await until(async () => (await numbers()) === '1 b3/t0, 2 b2/t1, 3 b2/t2*' && (await state('b4')) === 'stale'), `another order numbers them anew, and it is to be asked again: ${await numbers()}`);
+  // A model answers a question; the other way is skipped, a click overrules it, and one it is not sure of waits. The same in a pipeline block.
+  fs.writeFileSync(path.join(work, 'fork.factory.json'), JSON.stringify({ format: 1, name: 'fork', blocks: [
+    ...[['b1', 'image-file', 0, 0, { file: 'mine.png' }], ['b2', 'yes-or-no', 320, 0, {}], ['b3', 'upscale', 640, 0, {}], ['b4', 'upscale', 640, 380, {}]].map(([id, kind, x, y, settings]) => ({ id, kind, x, y, settings })),
+    { id: 'b5', kind: 'pipeline', x: 960, y: 0, settings: { name: 'Check' }, pipeline: { blocks: [{ id: 'b6', kind: 'yes-or-no', x: 0, y: 0, settings: { prompt: 'Is it sharp?' } }, { id: 'b7', kind: 'upscale', x: 320, y: 0, settings: {} }], wires: [{ from: ends('b6.yes'), to: ends('b7.image') }] } },
+  ], wires: [['b1.image', 'b2.in'], ['b2.yes', 'b3.image'], ['b2.no', 'b4.image'], ['b3.image', 'b5.b6.in']].map(([from, to]) => ({ from: ends(from), to: { block: to.split('.')[0], port: to.split('.').slice(1).join('.') } })) }));
+  await until(() => boxOf(pipeRow('fork')));
+  await press(pipeRow('fork'));
+  await openPage();
+  await until(async () => (await count('.block')) === 5);
+  const how = async () => (await Promise.all(['b2', 'b3', 'b4', 'b5'].map(state))).join();
+  const says = (id) => ask(`[...${block(id)}.querySelectorAll('.verdict, .made .line .words, .inner')].map((x) => x.innerText).join(' | ')`);
+  const pressed = (id) => ask(`${block(id, '.ways [aria-pressed=true]')}?.innerText ?? ''`);
+  const way = (id, name) => pressIn(block(id, `.ways [data-way=${name}]`));
+  check((await count('#wires .wrong')) === 0 && await until(async () => (await ask(`!!${block('b2', '.made img')}`))) && /Not asked yet: run it, or click Yes or No/.test(await says('b2')), `a picture goes into a Yes or No, which shows it, and both its ways into Upscale: ${await says('b2')}`);
+  await pressIn(block('b2', '.edit'));
+  await win.send('Input.insertText', { text: 'is there a car?' });
+  await key('s', 2);
+  service.answer = 'yes';
+  const asked3 = service.calls.length;
+  await pressIn(inBar('Run All'));
+  const ask2 = await goes('Ask 2 Times');
+  check(/2 calls to OpenAI/.test(ask2) && /if a Yes or No sends it there/.test(ask2), `the question before it: ${ask2.replaceAll('\n', ' ').slice(0, 300)}`);
+  check(await until(async () => (await how()) === 'done,done,skipped,done') && service.calls.length === asked3 + 2, `yes: that way runs, the other is skipped: ${await how()}`);
+  check((await says('b4')) === 'Skipped: Yes or No said Yes' && (await pressed('b2')) === 'Yes' && /^Yes: Its edges/.test(await says('b2')) && !(await ask(`!!${block('b4', '.go')}`)), `it says why it is skipped: ${await says('b4')} / ${await says('b2')}`);
+  check(/Yes or No \| Yes: Its edges/.test(await says('b5')) && (await pressed('b5')) === 'Yes', `the pipeline block shows the answer in it: ${await says('b5')}`);
+  await shoot('yesno.png');
+  await way('b2', 'no');
+  check(await until(async () => /^done,skipped,idle/.test(await how())) && /^You said No\. The model said Yes: Its edges/.test(await says('b2')) && (await ask(`${block('b2', '.run-on')}?.innerText ?? ''`)) === 'Run On: Upscale', `a click on No sends it the other way: ${await how()}, ${await says('b2')}`);
+  check((await state('b5')) === 'skipped' && /^Skipped: /.test((await says('b5')).split(' | ').at(-1)), `and what is after the first way is skipped, a pipeline block too: ${await says('b5')}`);
+  await pressIn(block('b2', '.run-on'));
+  check(await until(async () => (await state('b4')) === 'done') && service.calls.length === asked3 + 2, 'Run On runs the way chosen, and the model is not asked again');
+  await shoot('yesno-overruled.png');
+  await way('b2', 'yes');
+  await until(async () => (await how()) === 'done,done,skipped,done');
+  service.answer = 'not sure';
+  await pressIn(block('b5', '.go'));
+  await goes('Ask It');
+  check(await until(async () => /Yes or No: choose Yes or No/.test(await says('b5')) && /Not sure: /.test(await says('b5'))) && (await state('b5')) === 'pick', `in a pipeline block, one it is not sure of asks for you: ${await says('b5')}`);
+  await shoot('yesno-unsure.png');
+  await way('b5', 'yes');
+  check(await until(async () => (await state('b5')) === 'done') && (await pressed('b5')) === 'Yes', `and goes on when you answer there: ${await says('b5')}`);
+  await pressIn(block('b2', '.go'));
+  await goes('Ask It');
+  check(await until(async () => (await state('b2')) === 'pick') && /Choose Yes or No to go on/.test(await says('b2')) && !(await pressed('b2')), `and on the canvas: ${await says('b2')}`);
+  await shoot('yesno-unsure-2.png');
   }
   if (PART === 'embedded') {
   // An error inside an embedded pipeline: its message goes to the block in there.

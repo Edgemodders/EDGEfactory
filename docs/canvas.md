@@ -51,6 +51,7 @@ A dim one cannot be used on this canvas, such as the pipeline you are in. Its to
 | Go through a block's results | The arrows under its picture. The one shown goes on to the blocks after it |
 | Choose among results before going on | A **Pick** block: the run waits there for your click. The blocks after it say so: "Waiting for you to choose in Pick" |
 | Have a model choose | A **Judge** block: write in it what to go by. See [Judge](#judge) |
+| Send the flow one way or the other | A **Yes or No** block: write a question in it. See [Yes or No](#yes-or-no) |
 | Stop | **Stop**, or the ■ on a block. What is already made is kept |
 
 A call to a paid service asks first, with how many calls and about what they cost. A change to a block's words or settings marks the blocks after it out of date; undoing the change makes them good again.
@@ -103,7 +104,23 @@ OpenAI lists no price for a picture of 2048 by 2048. The figure is what EDGEfab'
 | When it asks again | When one of the results, their order, your words or the provider changes, or when you press its ▶ |
 | Only one wired in | It goes on by itself. Nothing is asked, and no key is needed |
 
-**Provider**, in its settings, says whose model looks. What you write and the pictures, made smaller, go to that service with your own key.
+## Yes or No
+
+**Yes or No** asks an AI model a question about what is wired into it, such as `is there a car in this picture?`. What came in goes on through **Yes** or through **No**. The blocks on the other way are skipped: they turn dim, do not run, and cost nothing.
+
+| | |
+|---|---|
+| What goes in | Pictures, views, effect pictures, effects and words, from any number of blocks. One answer is given for all of them together, and all of them go on. From each block comes the result that goes on from it |
+| What comes out | What came in, as if it were wired straight to the next block. When several go through, wire them into a port that takes several, such as a Pick, a Judge or Text to image's **References** |
+| When you do not agree | Click **Yes** or **No** in the block: it goes your way. A click on the model's own answer takes that back. Neither asks the model again |
+| When it is not sure | It says so, and the run waits. Click **Yes** or **No** to go on |
+| When the ways meet again | Wire both into a **Pick**: what came through goes on by itself |
+| When it asks again | When what comes in, your question or the provider changes, or when you press its ▶ |
+| What a run may cost | The way is not known before the run. The question before it counts both ways, and says "if a Yes or No sends it there" |
+
+## The model that looks
+
+**Provider**, in the settings of a Judge and of a Yes or No, says whose model looks. What you write and the pictures, made smaller, go to that service with your own key.
 
 | | OpenAI | Google Gemini | Claude |
 |---|---|---|---|

@@ -181,6 +181,11 @@ textarea { resize: vertical; user-select: text; }
 .take:has(.number) .said { padding-top: 22px; }
 .verdict { margin-top: 6px; overflow-wrap: anywhere; }
 .made[data-status="stale"] .verdict { opacity: .6; }
+/* A Yes or No's own answer, for the person to give or to overrule. */
+.ways { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 6px; }
+.ways .on { outline: 2px solid var(--edge-accent); }
+/* The flow does not come here. */
+.block.skipped { opacity: .65; }
 .block.note { --face: color-mix(in srgb, var(--edge-accent) 8%, var(--vscode-editor-background)); }
 .block.note .result { margin-top: 10px; border: none; padding: 0 0 4px; min-height: 32px; }
 

@@ -123,8 +123,8 @@ export class Panel {
     if (l.as === as) return;
     const held = document.activeElement instanceof HTMLElement && l.element.contains(document.activeElement) ? document.activeElement.dataset.from : undefined;
     l.as = as;
-    // A Judge numbers every result it is given, of which a block may have several: the numbers are on them in the block.
-    const judges = this.kind!.kind === "judge";
+    // A Judge and a Yes or No number every result it is given, of which a block may have several: the numbers are on them in the block.
+    const judges = ["judge", "yes-or-no"].includes(this.kind!.kind);
     const pictures = port.accepts.includes("image") && !judges;
     // Pictures at the inputs before this one are sent first.
     const kinds = this.kind!.inputs;

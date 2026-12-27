@@ -40,7 +40,8 @@ As of 2026-12-26. Each phase ends with a hand test by the owner.
 | Judge | Built 2026-12-27 (EDGEfactory 0.24.0), the owner's idea: a model chooses the best of several results by what you write; the hand test not run ([Tests](testing.html)) |
 | Auto-save | Built 2026-12-27 (EDGEfactory 0.25.0), the owner's request: a pipeline saves itself a second after each change; the hand test not run ([Tests](testing.html)) |
 | Run On | Built 2026-12-27 (EDGEfactory 0.26.0), agreed with the owner: a finished block offers to run what comes after it; the hand test not run ([Tests](testing.html)) |
-| Yes or No; Project: Pack; Game | Planned, the owner's ideas of 2026-12-27. Game is a live picture of the running game in a block |
+| Yes or No | Built 2026-12-27 (EDGEfactory 0.27.0), the owner's idea: a model answers your question about what comes in, and the flow goes one way or the other; the hand test not run ([Tests](testing.html)) |
+| Project: Pack; Game | Planned, the owner's ideas of 2026-12-27. Game is a live picture of the running game in a block |
 | F4 to F6 | Planned: into the game, the rest of agents, other tools' blocks |
 
 EDGEfactory is not affiliated with CD Projekt RED. Source code and issues: [github.com/Edgemodders/EDGEfactory](https://github.com/Edgemodders/EDGEfactory)

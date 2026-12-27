@@ -33,6 +33,7 @@ export const ICONS: Record<string, Icon> = {
   "shadow-box": { lines: "M2.5 2.5h19v19h-19zM7.5 7.5h9v9h-9zM2.5 2.5l5 5M21.5 2.5l-5 5M2.5 21.5l5-5M21.5 21.5l-5-5", filled: "M12 9.3l2.7 2.7-2.7 2.7-2.7-2.7z" },
   "pick": { lines: "M2.5 2.5h8v8h-8zM13.5 2.5h8v8h-8zM2.5 13.5h8v8h-8zM13.5 17.5l3 3 5.5-6.5" },
   "judge": { lines: "M12 2.5v19M7.5 21.5h9M4 6.5h16M4 6.5l-2.5 7h5zM20 6.5l-2.5 7h5z", filled: "M12 4.3l2.2 2.2-2.2 2.2-2.2-2.2z" },
+  "yes-or-no": { lines: "M2 12h5.5M7.5 12l6-6h6M7.5 12l6 6h6M17 3l3 3-3 3M16.5 15.5l5 5M21.5 15.5l-5 5", filled: "M7.5 9.4l2.6 2.6-2.6 2.6-2.6-2.6z" },
   "note": { lines: "M3.5 3.5h17v11l-6 6h-11zM14.5 20.5v-6h6M7 8h10M7 11.5h6" },
 };
 

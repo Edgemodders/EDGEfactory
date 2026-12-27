@@ -11,7 +11,7 @@ import { Op } from "./core/ops";
 import { Look } from "./core/effects";
 import { Block, Pipeline, findBlock, newPipeline, titleOf } from "./core/pipeline";
 import { Flat, Spot, flatten } from "./core/pipes";
-import { Progress, Take, Value, World, isJudge, isPick, makesTakes } from "./core/state";
+import { Progress, Take, Value, World, isJudge, isPick, isWay, isYesNo, makesTakes } from "./core/state";
 import { isPicture } from "./core/types";
 import { waitsFor } from "./core/waits";
 import { edgefx } from "./edgefx";
@@ -25,11 +25,12 @@ import { ownWorker } from "./run/own";
 import { pictureOf } from "./run/pictures";
 import { Estimate, Runner, Seen, Trouble, Worker } from "./run/runner";
 import { Store, resultsFolder } from "./run/store";
+import { yesNo } from "./run/yesno";
 
 /** A stand-in for the services, for the tests: on this PC only, and no real key goes to it. */
 const STAND_IN = /^http:\/\/127\.0\.0\.1:\d+$/.exec(process.env.EDGEFACTORY_IMAGES ?? "")?.[0];
 const PICTURES = textToImage(STAND_IN);
-const WORKERS: Record<string, Worker> = { upscale, "text-to-image": PICTURES, "edit-image": editImage(STAND_IN), "image-to-views": imageToViews(STAND_IN), "edgefx-design": effectDesign(STAND_IN), "edgefx-animate": animateEffect(STAND_IN), "edgefx-effect-picture": effectPicture(STAND_IN), judge: judge(STAND_IN), ...effectWorkers(edgefx) };
+const WORKERS: Record<string, Worker> = { upscale, "text-to-image": PICTURES, "edit-image": editImage(STAND_IN), "image-to-views": imageToViews(STAND_IN), "edgefx-design": effectDesign(STAND_IN), "edgefx-animate": animateEffect(STAND_IN), "edgefx-effect-picture": effectPicture(STAND_IN), judge: judge(STAND_IN), "yes-or-no": yesNo(STAND_IN), ...effectWorkers(edgefx) };
 const PLAY = "edgefx-play";
 /** What plays in the game: the block, in its run, that had it played last. EDGEfx plays one at a time. */
 let playing: { run: Run; block: string } | undefined;
@@ -168,7 +169,7 @@ export class Run {
     for (const b of plays) {
       const s = seen.get(b.id)!;
       if (!this.had.has(b.id)) this.had.set(b.id, s.key);
-      if (s.status === "running" || s.status === "waiting" || s.missing || !s.inputsFresh || this.had.get(b.id) === s.key) continue;
+      if (s.status === "running" || s.status === "waiting" || s.skipped || s.missing || !s.inputsFresh || this.had.get(b.id) === s.key) continue;
       this.had.set(b.id, s.key);
       if (b.settings.live === true && s.status !== "done" && s.status !== "failed") now.push(b.id);
     }
@@ -285,9 +286,11 @@ export class Run {
     if (!ids && !at.path.length) return this.runner.start("all");
     const flat = this.flat();
     const seen = this.runner.see();
+    // On the way a Yes or No did not take, or one that waits for the person's answer: a run has nothing to do there.
+    const settled = (x: string) => ["done", "skipped"].includes(seen.get(x)?.status ?? "") || !!seen.get(x)?.asked?.unsure;
     const undone = (inner: string[]) => {
       const makes = inner.filter((x) => makesTakes(findBlock(flat.pipeline, x)?.kind ?? ""));
-      return { makes, left: makes.filter((x) => seen.get(x)?.status !== "done") };
+      return { makes, left: makes.filter((x) => !settled(x)) };
     };
     if (!ids) {
       const { left } = undone(this.within(undefined, at, flat)!);
@@ -313,7 +316,7 @@ export class Run {
     if (!this.canvases.size && !this.runner.busy) this.over();
   }
 
-  /** The result that goes on from a block: one of its own, or for a Pick or a Judge, one of the block's before it. */
+  /** The result that goes on from a block: one of its own, or for a Pick or a Judge, one of the block's before it; for a Yes or No, the person's answer. */
   async choose(shown: string, takeId: string, inside?: string, place = TOP): Promise<void> {
     const flat = this.flat();
     const id = inside ?? flat.at([...place.path, shown]) ?? "";
@@ -321,6 +324,11 @@ export class Run {
     const take = s && takeOf(s, takeId);
     const block = findBlock(flat.pipeline, id);
     const spot = flat.spots.get(id);
+    if (s && block && isYesNo(block.kind)) {
+      // The model's own answer is no overruling.
+      if (isWay(takeId) && !s.missing) await (s.asked?.model === takeId && !s.asked.old ? this.pick(spot) : this.pick(spot, takeId, s.key));
+      return;
+    }
     if (!s || !take || !block) return;
     const name = `${take.block}/${take.id}`;
     // The one the model chose is no overruling.
@@ -341,7 +349,8 @@ export class Run {
     }
     const s = seen.get(which.inside ?? flat.at([...at.path, id]) ?? "");
     const take = which.take ? s && takeOf(s, which.take) : s?.take;
-    return shownOf(take?.outputs ?? s?.outputs)?.file;
+    // What a Yes or No is asked about is shown before it is answered.
+    return (shownOf(take?.outputs ?? s?.outputs) ?? shownOf(s?.takes[0]?.outputs))?.file;
   }
 
   /** What every block shows; `address` turns a result's file into one the page may load. For a place inside, what the blocks of its pipeline show. */
@@ -354,7 +363,7 @@ export class Run {
       const s = seen.get(flat.at(path) ?? "");
       if (s) {
         const shown = this.view(s, address, this.plays([flat.at(path)!]));
-        if (s.status === "waiting") Object.assign(shown, this.waits(flat.at(path)!, flat, seen));
+        Object.assign(shown, this.waits(flat.at(path)!, flat, seen));
         if ((s.picksFrom?.length ?? 0) > 1) shown.takes = shown.takes.map((t) => ({ ...t, from: flat.spots.get(t.id.split("/")[0])?.path[at.path.length] }));
         return [[b.id, shown]];
       }
@@ -370,16 +379,17 @@ export class Run {
     const all = inner.map((id) => ({ id, block: findBlock(flat.pipeline, id)!, s: seen.get(id)! }));
     const name = (x: Block) => titleOf(x).slice(at.names.join(", ").length).replace(/^[:,]\s*/, "");
     const working = all.filter((x) => makesTakes(x.block.kind) || isPick(x.block.kind));
+    const over = (x: { s: Seen }) => x.s.status === "done" || x.s.status === "skipped";
     const has = (status: Seen["status"]) => working.find((x) => x.s.status === status);
     const failed = all.find((x) => x.s.status === "failed");
     // A Pick waits for the person once what it chooses among is up to date.
-    const picking = (x: { s: Seen }) => x.s.status === "pick" && !!x.s.picksFrom?.some((f) => seen.get(f)?.status === "done");
+    const picking = (x: { s: Seen }) => x.s.status === "pick" && !!x.s.asked || x.s.status === "pick" && !!x.s.picksFrom?.some((f) => seen.get(f)?.status === "done");
     const waits = working.find(picking);
     const status = has("running") ? "running" : failed ? "failed" : waits ? "pick" : has("waiting") ? "waiting"
-      : (working.length ? working.every((x) => x.s.status === "done") : all.every((x) => !x.s.missing)) ? "done"
+      : working.length && working.every((x) => x.s.skipped) ? "skipped" : (working.length ? working.every(over) : all.every((x) => !x.s.missing)) ? "done"
         : working.some((x) => x.s.take) ? "stale" : "idle";
     const since = Math.min(...all.flatMap((x) => x.s.since ?? []));
-    const next = status === "waiting" ? has("waiting") : undefined;
+    const next = status === "waiting" || status === "skipped" ? has(status) : undefined;
     const missing = all.find((x) => x.s.missing)?.s.missing;
     const results = blockKind(b.kind)!.outputs.flatMap((o) => {
       const end = portAt(at.path, o.id, flat);
@@ -390,9 +400,9 @@ export class Run {
       const text = picture ? undefined : v.text ?? (v.file && path.basename(v.file));
       return [{ port: o.id, title: o.title, ...(picture ? { url: picture, type: v.type, ...(shown.look ? { look: shown.look } : {}) } : {}), ...(text ? { text: text.slice(0, 2000) } : {}) }];
     });
-    const picks = all.filter((x) => (isPick(x.block.kind) || isJudge(x.block.kind)) && x.s.takes.length).map((x) => {
+    const picks = all.filter((x) => (isPick(x.block.kind) || isJudge(x.block.kind) || isYesNo(x.block.kind)) && x.s.takes.length).map((x) => {
       const v = this.view(x.s, address, false);
-      return { inner: x.id, title: name(x.block), takes: v.takes, ...(v.take ? { take: v.take } : {}), ...(v.verdict !== undefined ? { verdict: v.verdict } : {}), waits: picking(x) };
+      return { inner: x.id, title: name(x.block), takes: v.takes, ...(v.take ? { take: v.take } : {}), ...(v.verdict !== undefined ? { verdict: v.verdict } : {}), ...(v.asks ? { asks: v.asks } : {}), waits: picking(x) };
     });
     return {
       status, takes: [], results, picks,
@@ -405,11 +415,15 @@ export class Run {
     };
   }
 
-  /** What a waiting block waits for, in words. */
+  /** What a waiting block waits for, or what skipped one, in words. */
   private waits(id: string, flat: Flat, seen: ReadonlyMap<string, Seen>): { waits?: string } {
-    const w = waitsFor(flat.pipeline, id, seen);
-    const name = w && titleOf(findBlock(flat.pipeline, w.block)!);
-    return w ? { waits: w.choice ? `Waiting for you to choose in ${name}` : `Waiting for ${name}` } : {};
+    const name = (x: string) => titleOf(findBlock(flat.pipeline, x)!);
+    const { status, skipped } = seen.get(id)!;
+    if (status === "skipped") return { waits: `Skipped: ${name(skipped!.by)} said ${WAYS[skipped!.said]}` };
+    const w = status === "waiting" ? waitsFor(flat.pipeline, id, seen) : undefined;
+    if (!w) return {};
+    const how = !w.choice ? "" : isYesNo(findBlock(flat.pipeline, w.block)!.kind) ? "you to say Yes or No in " : "you to choose in ";
+    return { waits: `Waiting for ${how}${name(w.block)}` };
   }
 
   /** One of these blocks had what plays in the game now played. */
@@ -431,6 +445,7 @@ export class Run {
       status: s.status, takes,
       ...(s.take ? { take: takeName(s, s.take) } : {}),
       ...(s.among ? { verdict: verdictOf(s) } : {}),
+      ...(s.yesNo ? { verdict: answerOf(s), asks: s.fresh || s.asked?.byHand ? { answer: s.asked!.answer! } : {} } : {}),
       ...(s.failure ? { failure: s.failure } : {}),
       ...(s.halted ? { halted: true } : {}),
       ...(s.missing ? { missing: s.missing } : {}),
@@ -483,6 +498,15 @@ function verdictOf({ among = [], verdict, byHand, take }: Seen): string {
   return why;
 }
 
+const WAYS = { yes: "Yes", no: "No" };
+
+/** What a Yes or No has to say; nothing once its answer is for something else. */
+function answerOf({ asked }: Seen): string {
+  if (!asked) return "";
+  const model = asked.old || !asked.why ? "" : `${isWay(asked.model) ? WAYS[asked.model] : "Not sure"}: ${asked.why}`;
+  return asked.byHand ? `You said ${WAYS[asked.answer!]}.${model ? ` The model said ${model}` : ""}` : model;
+}
+
 /** A take as the page names it: a Pick or a Judge among several blocks has their ids too. */
 const takeName = (s: Seen, t: Take): string => ((s.picksFrom?.length ?? 0) > 1 ? `${t.block}/${t.id}` : t.id);
 const takeOf = (s: Seen, name: string): Take | undefined => s.takes.find((t) => takeName(s, t) === name);
@@ -508,14 +532,15 @@ async function agree(costs: { title: string; estimate: Estimate }[]): Promise<bo
   const usd = costs.reduce((n, c) => n + c.estimate.usd, 0);
   const calls = costs.reduce((n, c) => n + c.estimate.calls, 0);
   if (usd <= vscode.workspace.getConfiguration("edgefactory").get("spendWithoutAsking", 0)) return true;
+  const most = (e: Estimate) => e.upTo || e.maybe;
   const services = [...new Set(costs.map((c) => SERVICES[c.estimate.service]?.name ?? c.estimate.service))].join(" and ");
   const besides = [...new Set(costs.flatMap((c) => c.estimate.besides ?? []))];
   const asks = costs.filter((c) => c.estimate.judges);
   const yes = asks.length === costs.length ? (calls === 1 ? "Ask It" : `Ask ${calls} Times`) : asks.length ? "Run Them" : calls === 1 ? "Make It" : `Make ${calls} Pictures`;
-  const answer = await vscode.window.showInformationMessage(`${calls === 1 ? "1 call" : `${calls} calls`} to ${services}, ${dollars(usd, costs.some((c) => c.estimate.upTo))}`, {
+  const answer = await vscode.window.showInformationMessage(`${calls === 1 ? "1 call" : `${costs.some((c) => c.estimate.maybe) ? "Up to " : ""}${calls} calls`} to ${services}, ${dollars(usd, costs.some((c) => most(c.estimate)))}`, {
     modal: true,
     detail: [
-      ...costs.map((c) => `${c.title}: ${c.estimate.judges ? `looks at ${c.estimate.upTo ? "up to " : ""}${c.estimate.judges}` : c.estimate.calls === 1 ? "1 picture" : `${c.estimate.calls} pictures`}, ${dollars(c.estimate.usd, c.estimate.upTo)}`),
+      ...costs.map((c) => `${c.title}: ${c.estimate.judges ? `looks at ${c.estimate.upTo ? "up to " : ""}${c.estimate.judges}` : c.estimate.calls === 1 ? "1 picture" : `${c.estimate.calls} pictures`}, ${dollars(c.estimate.usd, c.estimate.upTo)}${c.estimate.maybe ? ", if a Yes or No sends it there" : ""}`),
       "",
       `Paid from your own ${services} account. The figure is an estimate; it leaves out ${besides.length ? besides.join(" and ") : "the words sent, which add very little"}.`,
     ].join("\n"),

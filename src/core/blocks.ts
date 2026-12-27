@@ -344,6 +344,13 @@ export const BLOCK_KINDS: BlockKind[] = [
     settings: settings({ prompt: { type: "string", title: "What to go by", format: "multiline", default: "" }, provider: readingProvider }),
   },
   {
+    kind: "yes-or-no", title: "Yes or No", group: "Flow", runner: "remote", works: true, writes: "prompt",
+    description: "Asks an AI model a question about what comes in, such as: is there a car in this picture? What came in goes on through Yes or through No, and the blocks on the other way are skipped. Click Yes or No in it to answer yourself.",
+    inputs: [{ id: "in", title: "In", accepts: ["image", "views", "design", "sheet", "effect", "text"], list: true }],
+    outputs: [{ id: "yes", title: "Yes", type: "any", follows: "in" }, { id: "no", title: "No", type: "any", follows: "in" }],
+    settings: settings({ prompt: { type: "string", title: "Question", format: "multiline", default: "" }, provider: readingProvider }),
+  },
+  {
     kind: "note", title: "Note", group: "Flow", runner: "none", shows: "text", inline: true,
     description: "A comment on the paper.",
     inputs: [],
