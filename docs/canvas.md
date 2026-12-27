@@ -49,7 +49,7 @@ A dim one cannot be used on this canvas, such as the pipeline you are in. Its to
 | Run a block and every one after it | **Run from Here**, beside the ▶, on a block with one that runs after it. One question for what the whole run costs. The block makes another result, also when it has one. A **Pick** on the way asks you again. Blocks beside the way do not run. Ctrl+Shift+Enter does it for the blocks selected |
 | Go on from a result, without making it again | **Run On**, under a result while a block after it is not done. It says what it runs, such as **Run On: Upscale**. A paid block among them asks first |
 | Go through a block's results | The arrows under its picture. The one shown goes on to the blocks after it |
-| Choose among results before going on | A **Pick** block: the run waits there for your click |
+| Choose among results before going on | A **Pick** block: the run waits there for your click. The blocks after it say so: "Waiting for you to choose in Pick" |
 | Have a model choose | A **Judge** block: write in it what to go by. See [Judge](#judge) |
 | Stop | **Stop**, or the ■ on a block. What is already made is kept |
 

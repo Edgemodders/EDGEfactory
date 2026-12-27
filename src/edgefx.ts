@@ -16,5 +16,5 @@ export async function edgefx(): Promise<EffectsApi> {
   }
   const version = api?.apiVersion ?? 0;
   if (api && version === 1) return api;
-  throw new Error(version > 1 ? `EDGEfx ${ext.packageJSON.version} is newer than this EDGEfactory knows. Update EDGEfactory in the Extensions view` : `EDGEfx ${ext.packageJSON.version} is too old for this. Update EDGEfx in the Extensions view`);
+  throw new Error(version > 1 ? `EDGEfx ${ext.packageJSON.version} is newer than this EDGEfactory knows. Update EDGEfactory in the Extensions view` : `EDGEfx ${ext.packageJSON.version} is too old for this. It needs EDGEfx 0.1.1 or later: update EDGEfx in the Extensions view, then reload the window`);
 }

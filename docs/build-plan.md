@@ -461,7 +461,7 @@ Later: **Try again until yes**. A No that sends the picture back to be drawn aga
 
 **The owner's idea (2026-12-27):** a block for the game itself, with a button in its settings that docks the game into the block on the canvas, so an effect's result is seen there. The picture shrinks and grows with the block; the game's own resolution stays as it is. The owner thought of REDcode's way of running the game in a tab.
 
-**What was found**, by reading REDcode's docs/design/game-view.md and `gameDock.ts` (nothing was tried here):
+**What was found**, by reading REDcode's docs/design/game-view.md and `gameDock.ts`:
 
 | Way | In a block |
 |---|---|
@@ -477,9 +477,24 @@ Later: **Try again until yes**. A No that sends the picture back to be drawn aga
 | What it costs | Pictures are asked for only while the block is in sight and the tab is shown, no larger than the block is drawn |
 | Kept | Nothing: a picture of the game is not written to a file, unless the person asks for one |
 
-**Needed from another repo:** a program outside the page has to take the pictures. REDbridge is the place that fits, as its `window.*` already finds the game's window for REDcode: a `window.*` call that gives pictures at a size and a rate. REDcode's own design has a streamed picture under Later, so its tab could use it too. Not asked for yet: the owner's yes first.
+**Needed from another repo:** a program outside the page has to take the pictures. REDbridge is the place that fits, as its `window.*` already finds the game's window for REDcode: a `window.*` call that gives pictures at a size and a rate. REDcode's own design has a streamed picture under Later, so its tab could use it too. Asked for on 2026-12-27, with the owner's yes: Edgemodders/REDbridge#35.
 
-**To check first, in a small trial with the game running:** whether Windows' own window capture works with the game's window in each window mode and while VS Code covers it (a minimised game gives none, most likely), how many pictures a second reach the page, and what it costs the game.
+**The trial, 2026-12-27**, on the owner's PC (RTX 4090, the game at 1920x1080 in a loaded save, in REDcode's game tab). A small program outside the repo read the game's window through Windows' own capture (`Windows.Graphics.Capture`), made each picture smaller on the graphics card and packed it as JPEG. It sent nothing to the game.
+
+| Asked for | Pictures a second | Each | The program's work |
+|---|---|---|---|
+| 960x540, 30 a second | 29.9 | 54 KB | 30% of one core |
+| 960x540, 60 a second | 50.7, as many as the game drew | 48 KB | 48% of one core |
+| 1920x1080, 30 a second | 29.8 | 195 KB | 61% of one core |
+| 960x540, 30 a second, the game behind another window | 29.8 | 28 KB | 26% of one core |
+
+| Checked | Result |
+|---|---|
+| What it costs the game | The graphics card's load was 66 to 67% without it and 68 to 72% with it, in runs of some seconds. The game's own frame rate without it was not measured |
+| On the page | In a VS Code of its own, drawn pictures of 100 KB at 960x540 came through an extension onto a canvas that moved and zoomed: 30 and 60 a second, 2 ms on the way and 3 ms to draw. At 1920x1080, 30 a second and 11 ms to draw |
+| A yellow frame round the window | None: Windows allowed it to be left off |
+| The game in REDcode's tab | What the tab cuts off is black in the picture. A hidden tab cuts all of it, so the picture is most likely black then (not tried). The block should say so, or show the game in its own window |
+| Not tried | A minimised game, Borderless and Fullscreen, HDR, and a game at 3840x2160 |
 
 ### What Judge and Yes or No share
 
@@ -494,7 +509,7 @@ A model that reads words and looks at pictures, with the person's own key: `src/
 | 3 | Image to 3D (F3b, F3c), then EDGEfab's and EDGEmat's blocks (F4) | As agreed |
 | 4 | Actions and Project: Pack | With F4's Add to project, which fills the projects it packs. REDcode's part can be built meanwhile |
 
-**Game** came after this was agreed. Proposed, not agreed: its trial and its request to REDbridge now, and the block itself after Yes or No, before Image to 3D, as it helps every effect test.
+**Game** came after this was agreed. Agreed with the owner the same day: its trial and its request to REDbridge now, and the block itself after Yes or No, before Image to 3D, as it helps every effect test.
 
 ## Later phases: what each builds on
 

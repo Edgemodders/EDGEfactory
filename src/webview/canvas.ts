@@ -527,7 +527,7 @@ const stopEffect = (): HTMLElement => button("Stop the Effect", "It plays in the
 /** What a block is doing, in words, and for how long. */
 function lineOf(r: BlockView, instead?: string): HTMLElement {
   const line = el("div", "line");
-  const words = instead ?? WORDS[r.status];
+  const words = instead ?? r.waits ?? WORDS[r.status];
   if (words) line.append(el("span", "words", words));
   if (r.since) {
     const s = el("span", "since");

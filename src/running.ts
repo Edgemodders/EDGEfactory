@@ -13,6 +13,7 @@ import { Block, Pipeline, findBlock, newPipeline, titleOf } from "./core/pipelin
 import { Flat, Spot, flatten } from "./core/pipes";
 import { Progress, Take, Value, World, isJudge, isPick, makesTakes } from "./core/state";
 import { isPicture } from "./core/types";
+import { waitsFor } from "./core/waits";
 import { edgefx } from "./edgefx";
 import { SERVICES, serviceKey } from "./keys";
 import { BlockView, TakeView } from "./messages";
@@ -353,6 +354,7 @@ export class Run {
       const s = seen.get(flat.at(path) ?? "");
       if (s) {
         const shown = this.view(s, address, this.plays([flat.at(path)!]));
+        if (s.status === "waiting") Object.assign(shown, this.waits(flat.at(path)!, flat, seen));
         if ((s.picksFrom?.length ?? 0) > 1) shown.takes = shown.takes.map((t) => ({ ...t, from: flat.spots.get(t.id.split("/")[0])?.path[at.path.length] }));
         return [[b.id, shown]];
       }
@@ -377,6 +379,7 @@ export class Run {
       : (working.length ? working.every((x) => x.s.status === "done") : all.every((x) => !x.s.missing)) ? "done"
         : working.some((x) => x.s.take) ? "stale" : "idle";
     const since = Math.min(...all.flatMap((x) => x.s.since ?? []));
+    const next = status === "waiting" ? has("waiting") : undefined;
     const missing = all.find((x) => x.s.missing)?.s.missing;
     const results = blockKind(b.kind)!.outputs.flatMap((o) => {
       const end = portAt(at.path, o.id, flat);
@@ -397,8 +400,16 @@ export class Run {
       ...(all.some((x) => x.s.halted) ? { halted: true } : {}),
       ...(missing ? { missing } : {}),
       ...(Number.isFinite(since) ? { since } : {}),
+      ...(next ? this.waits(next.id, flat, seen) : {}),
       ...(this.plays(inner) ? { playing: true } : {}),
     };
+  }
+
+  /** What a waiting block waits for, in words. */
+  private waits(id: string, flat: Flat, seen: ReadonlyMap<string, Seen>): { waits?: string } {
+    const w = waitsFor(flat.pipeline, id, seen);
+    const name = w && titleOf(findBlock(flat.pipeline, w.block)!);
+    return w ? { waits: w.choice ? `Waiting for you to choose in ${name}` : `Waiting for ${name}` } : {};
   }
 
   /** One of these blocks had what plays in the game now played. */

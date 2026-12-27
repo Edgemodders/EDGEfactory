@@ -412,7 +412,7 @@ Every test of EDGEfactory, with its steps for running again and each run's resul
 
 **Cost:** nothing, when you have an effect picture from "Effect pictures". Else about $0.11 of your OpenAI credit for one.
 
-**Before:** install the EDGEfx that can be asked by other extensions: in the Extensions view's **...** menu press **Install from VSIX...** and choose `E:\Modding\Cyberpunk 2077\EDGEfx\edgefx-0.1.1.vsix`. Then close the test window and press F5 again. Start the game with REDnode and load a save. Open the pipeline with your effect picture.
+**Before:** close the test window, choose **Run EDGEfactory with EDGEfx** in Run and Debug (Ctrl+Shift+D) and press F5: it runs the EDGEfx from its folder beside this one, which other extensions can ask. Start the game with REDnode and load a save. Open the pipeline with your effect picture.
 
 | # | Do | Should see |
 |---|---|---|
@@ -433,7 +433,7 @@ Every test of EDGEfactory, with its steps for running again and each run's resul
 
 **Cost:** about $0.38 of your OpenAI credit: $0.05 for the design, and $0.11 for each of three motions.
 
-**Before:** close the test window and press F5 again. Make a new pipeline. Steps 1 to 6 need neither the game nor EDGEfx; step 7 needs both, as in "Effects in the game".
+**Before:** close the test window and press F5 again. Make a new pipeline. Steps 1 to 6 need neither the game nor EDGEfx; step 7 needs both, as in "Effects in the game". For step 7, choose **Run EDGEfactory with EDGEfx** in Run and Debug (Ctrl+Shift+D) and press F5: it runs the EDGEfx from its folder beside this one: the installed 0.1.0 is too old.
 
 | # | Do | Should see |
 |---|---|---|
@@ -449,6 +449,7 @@ Every test of EDGEfactory, with its steps for running again and each run's resul
 |---|---|---|
 | 2026-12-26 | Claude, by script (`node tools/smoke/smoke.mjs embedded`) and unit tests, with stand-ins for OpenAI and EDGEfx | 1 to 3, 5 and 6 passed, and 7 as far as the effect; also with no motion written in one of the two: it says so, and the other can be picked. Not run: a real call, so 4, and the game |
 | 2026-12-27 | The owner, on the Current Tests page, EDGEfactory 0.25.1 | 1 to 6 passed, with the first real calls: the same ring in both, moving as written. Not run yet: 7, which needs the game |
+| 2026-12-27 | The owner, in chat, step 7 | Not through yet. Play in the game said "Waiting for its turn" while the Pick before it waited for a choice, which it did not say: put right in 0.26.1. Then the installed EDGEfx, 0.1.0, was too old, as step 7 needs 0.1.1 |
 
 ### Judge (EDGEfactory 0.24.0)
 
@@ -535,3 +536,4 @@ The owner's observations while testing and using it:
 | 25 | 2026-12-27 | A pipeline being edited should save itself every so often | Built in 0.25.0: "Auto-save" above |
 | 26 | 2026-12-27 | A new pipeline made in Documents still does not show at once | Most likely its row was below those in sight. Since 0.25.1 the view goes to it and selects it: "New pipeline in a group", step 4 |
 | 27 | 2026-12-27 | A block for the game itself, with the game shown in it on the canvas, to see an effect's result there, and its picture to shrink and grow without changing the game's resolution | On the list in the build plan, as **Game**. REDcode's way keeps the real window over a tab and does not scale, so a live picture drawn in the block is proposed |
+| 28 | 2026-12-27 | Play in the game says "Waiting for its turn" and nothing happens | It waited for the choice in the Pick before it, which was asked again after a new motion. Since 0.26.1 a waiting block says what for: "Waiting for you to choose in Pick", or "Waiting for" the block that runs |

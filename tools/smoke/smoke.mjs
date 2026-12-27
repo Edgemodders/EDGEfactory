@@ -526,6 +526,8 @@ try {
   check(await until(async () => (await state('b6')) === 'done' && (await wide('b6')) === 192), 'the other branch does not wait: three times larger');
   check(await until(async () => (await state('b3')) === 'pick' && (await ask(`[...${block('b3')}.querySelectorAll('img')].filter((i) => i.naturalWidth === 128).length`)) === 2), 'Pick shows both pictures and waits');
   check((await state('b4')) === 'waiting' && service.calls.every((c) => c.key === 'Bearer stand-in'), 'the block after it waits; the stand-in was given no real key');
+  const waitWords = await ask(`${block('b4')}.querySelector('.line .words')?.textContent`);
+  check(waitWords === 'Waiting for you to choose in Pick', `and says what for: ${waitWords}`);
   await shoot('pick.png');
   await pressIn(block('b3', '[data-take="t1"]'));
   check(await until(async () => (await state('b4')) === 'done' && (await wide('b4')) === 256), 'a click picks one, and the run goes on by itself');
@@ -536,6 +538,7 @@ try {
   await key('z', 2);
   check(await until(async () => (await counted()) === '2 of 2'), 'and Ctrl+Z takes that back');
   await double(...Object.values(await at(block('b1', '.title'))));
+  check(await until(() => ask("d.activeElement?.tagName === 'TEXTAREA'")), 'its words can be written at once');
   await win.send('Input.insertText', { text: 'rusty, ' });
   await key('Escape');
   check(await until(async () => (await state('b2')) === 'stale' && (await state('b4')) !== 'done' && (await state('b6')) === 'done'), 'other words put the blocks after them out of date, and no others');

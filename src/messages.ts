@@ -39,6 +39,8 @@ export interface BlockView {
   halted?: boolean;
   /** Why it has nothing and cannot run. */
   missing?: string;
+  /** What a waiting one waits for. */
+  waits?: string;
   /** When it started, for one that runs. */
   since?: number;
   /** What it played plays in the game now. */
