@@ -5,11 +5,11 @@
 // pipeline is run, with a stand-in for the image service (no key, no cost, nothing leaves this PC). The
 // second part, `blocks`, makes a group, drags a block into it, hides one, writes a block's page, and has an
 // assistant make a block over MCP, which is then allowed and run. The third, `pipes`, drops a pipeline onto another as a
-// block, changes it, and puts pipelines in a group. Never the installed VS Code, and never this
+// block, changes it, and puts pipelines in a group. The last, `judge`, has a model choose between pictures. Never the installed VS Code, and never this
 // user's own blocks. From EDGEfx's tools/smoke/smoke.mjs.
 //
 //   npm run package && npm run smoke              every part
-//   node tools/smoke/smoke.mjs blocks             one of them (canvas, blocks, pipes, embedded), each about a minute or less
+//   node tools/smoke/smoke.mjs blocks             one of them (canvas, blocks, pipes, embedded, judge), each about a minute or less
 //
 // Environment: EFT_CODE (a Code.exe that is not the one in use; default the newest build in .vscode-test/
 // here or in the EDGEdeck repo beside this one). Everything it writes is in .vscode-test/smoke
@@ -32,7 +32,7 @@ const vsix = path.join(repo, `${pkg.name}-${pkg.version}.vsix`);
 if (!fs.existsSync(vsix)) throw new Error(`${path.basename(vsix)} is missing: run npm run package first.`);
 
 const PART = process.argv[2];
-if (!['canvas', 'blocks', 'pipes', 'embedded'].includes(PART)) throw new Error('Which part: canvas, blocks, pipes or embedded? npm run smoke runs them all.');
+if (!['canvas', 'blocks', 'pipes', 'embedded', 'judge'].includes(PART)) throw new Error('Which part: canvas, blocks, pipes, embedded or judge? npm run smoke runs them all.');
 const T = path.join(repo, '.vscode-test', 'smoke', PART);
 // Only a folder an earlier run made is cleared: it has this mark in it.
 const MARK = path.join(T, 'made-by-edgefactory-smoke');
@@ -62,13 +62,14 @@ const quarters = (side) => { const p = new PNG({ width: side, height: side }); f
 const VIEWS = quarters(2048);
 /** An effect picture as a service draws it: 64 frames on black, a spot that grows. */
 const FRAMES = (() => { const p = new PNG({ width: 2048, height: 2048 }); for (let i = 0; i < p.data.length; i += 4) { const [x, y] = [(i / 4) % 2048, Math.floor(i / 8192)]; const n = Math.floor(x / 256) + 8 * Math.floor(y / 256); const v = Math.hypot((x % 256) - 128, (y % 256) - 128) < 8 + n ? 230 : 0; p.data.set([v, v, v, 255], i); } return PNG.sync.write(p); })();
-const service = { calls: [], wait: 1500, refuse: '' };
+const service = { calls: [], wait: 1500, refuse: '', choice: 2 };
 const standIn = http.createServer((req, res) => {
   let body = '';
   req.on('data', (d) => (body += d)).on('end', () => {
     const google = req.url === '/v1beta/interactions';
     const n = service.calls.push({ key: req.headers.authorization ?? req.headers['x-goog-api-key'], body, url: req.url });
-    const answer = service.refuse ? [400, { error: { message: service.refuse } }] : google ? [200, { status: 'completed', steps: [{ type: 'model_output', content: [{ type: 'image', data: picture(128, n).toString('base64') }] }] }]
+    const judged = { status: 'completed', output: [{ type: 'message', content: [{ type: 'output_text', text: JSON.stringify({ why: 'Its edges are cleaner and it shows more detail.', choice: service.choice }) }] }], usage: { input_tokens: 3000, output_tokens: 400 } };
+    const answer = req.url === '/v1/responses' ? [200, judged] : service.refuse ? [400, { error: { message: service.refuse } }] : google ? [200, { status: 'completed', steps: [{ type: 'model_output', content: [{ type: 'image', data: picture(128, n).toString('base64') }] }] }]
       : [200, { data: [{ b64_json: (/sprite sheet|particle texture/.test(body) ? FRAMES : /2 by 2 grid/.test(body) ? VIEWS : picture(128, n)).toString('base64') }], usage: { output_tokens: 1449, input_tokens: 20 } }];
     setTimeout(() => res.writeHead(answer[0], { 'Content-Type': 'application/json' }).end(JSON.stringify(answer[1])), service.wait);
   });
@@ -133,7 +134,7 @@ exports.activate = () => ({ apiVersion: 1, version: '0.0.1',
   check(installed('edgemodders.edgefx-0.0.1'), "EDGEfx's stand-in installs");
 }
 
-const PORT = { canvas: 9341, blocks: 9343, pipes: 9345, embedded: 9347 }[PART]; // one each: two parts may run side by side
+const PORT = { canvas: 9341, blocks: 9343, pipes: 9345, embedded: 9347, judge: 9349 }[PART]; // one each: two parts may run side by side
 const code = spawn(CODE, [work, '--new-window', ...dirs, `--remote-debugging-port=${PORT}`, '--skip-welcome', '--skip-release-notes', '--disable-workspace-trust',
   '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows'], { env, stdio: 'ignore' });
 
@@ -1243,6 +1244,47 @@ try {
   await key('Escape');
   await plus('Desk', 'on desk');
   check(await listed('on desk', 'the + of the Desk') && (await under('on desk')) === 'Desk', 'and the + of the Desk makes one there');
+  }
+  if (PART === 'judge') {
+  // A model chooses between the two results of one block and a file; only the one it chose goes on, and a click overrules it.
+  service.wait = 50;
+  fs.writeFileSync(path.join(work, 'mine.png'), picture(64, 5));
+  fs.writeFileSync(path.join(work, 'best.factory.json'), JSON.stringify({ format: 1, name: 'best', blocks: [['b1', 'text', 0, 0, { text: 'a mug' }], ['b2', 'text-to-image', 320, 0, { count: 2 }], ['b3', 'image-file', 320, 420, { file: 'mine.png' }], ['b4', 'judge', 640, 0, {}], ['b5', 'upscale', 960, 0, {}]].map(([id, kind, x, y, settings]) => ({ id, kind, x, y, settings })), wires: [['b1.text', 'b2.prompt'], ['b2.image', 'b4.in'], ['b3.image', 'b4.in'], ['b4.out', 'b5.image']].map(([from, to]) => ({ from: ends(from), to: ends(to) })) }));
+  await until(() => boxOf(pipeRow('best')));
+  await press(pipeRow('best'));
+  await openPage();
+  await until(async () => (await count('.block')) === 5);
+  const numbers = () => ask(`[...${block('b4')}.querySelectorAll('.take')].map((t) => t.querySelector('.number').innerText + ' ' + t.dataset.take + (t.classList.contains('on') ? '*' : '')).join(', ')`);
+  const verdict = () => ask(`${block('b4', '.verdict')}?.innerText ?? ''`);
+  check((await count('#wires .wrong')) === 0, 'pictures of a block and a file are wired into a Judge, and it on to Upscale');
+  await pressIn(inBar('Run All'));
+  await goes('Make 2 Pictures').catch(() => undefined);
+  check(await until(async () => (await state('b2')) === 'done' && /does not say what to go by/.test(await ask(`${block('b4', '.why')}?.innerText ?? ''`))) && (await numbers()) === '1 b2/t1, 2 b2/t2, 3 b3/t0', `with no words in it, it says so, and shows what it will look at, numbered: ${await numbers()}`);
+  await pressIn(block('b4', '.edit'));
+  await win.send('Input.insertText', { text: 'the more detailed one' });
+  await until(async () => (await count('.block.failed')) === 0);
+  await key('s', 2);
+  await pressIn(inBar('Run All'));
+  const cost = await goes('Ask It');
+  check(/1 call to OpenAI, less than \$0\.01/.test(cost) && /Judge: looks at 3, less than/.test(cost) && /long thinking/.test(cost), `the question says how many it looks at and what that costs: ${cost.replaceAll('\n', ' ').slice(0, 260)}`);
+  check(await until(async () => (await state('b4')) === 'done' && (await state('b5')) === 'done') && (await numbers()) === '1 b2/t1, 2 b2/t2*, 3 b3/t0', `the one it chose is framed, and goes on: ${await numbers()}`);
+  check((await verdict()) === 'Image 2: Its edges are cleaner and it shows more detail.', `and why: ${await verdict()}`);
+  check(/What to go by: the more detailed one/.test(service.calls.at(-1).body) && service.calls.at(-1).key === 'Bearer stand-in' && JSON.parse(fs.readFileSync(path.join(work, 'best.factory', 'b5', 't1.json'), 'utf8')).inputs.image[0] === 'b2/t2', 'what is written in it was asked, and Upscale took the second');
+  await shoot('judge.png');
+  const asked2 = service.calls.length;
+  await pressIn(block('b4', '.take:nth-child(3)'));
+  check(await until(async () => (await numbers()) === '1 b2/t1, 2 b2/t2, 3 b3/t0*') && (await verdict()) === 'You chose Image 3. The model chose Image 2: Its edges are cleaner and it shows more detail.' && (await state('b5')) === 'stale', `a click on another overrules it: ${await verdict()}`);
+  await shoot('judge-overruled.png');
+  await pressIn(block('b4', '.take:nth-child(2)'));
+  check(await until(async () => (await verdict()).startsWith('Image 2:') && (await state('b5')) === 'done') && service.calls.length === asked2, "a click on the model's own takes that back, and nothing was asked again");
+  await pressIn(block('b4', '.gear'));
+  const inPanel = () => ask("[...d.querySelectorAll('#panel .field:not([hidden]) > label')].map((l) => l.innerText).join(', ') + ' | ' + [...d.querySelectorAll('.sources li')].map((r) => r.querySelector('.number').innerText).join() + ' | ' + d.querySelector('.sources .hint').innerText");
+  check(await until(async () => /^In, in order, What to go by, Provider \| 1,2 \| Numbered in this order/.test(await inPanel())), `its settings: ${await inPanel()}`);
+  await shoot('judge-settings.png');
+  const drag2 = [await at(q('.sources li:nth-child(2)')), await at(q('.sources li:nth-child(1)'), 0.5, 0.1)];
+  await drag(...drag2);
+  await drop(drag2[1]);
+  check(await until(async () => (await numbers()) === '1 b3/t0, 2 b2/t1, 3 b2/t2*' && (await state('b4')) === 'stale'), `another order numbers them anew, and it is to be asked again: ${await numbers()}`);
   }
   if (PART === 'embedded') {
   // An error inside an embedded pipeline: its message goes to the block in there.

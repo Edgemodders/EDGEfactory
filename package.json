@@ -2,7 +2,7 @@
   "name": "edgefactory",
   "displayName": "EDGEfactory",
   "description": "An AI automation and pipeline builder for Cyberpunk 2077: turn a concept into a game-ready asset, step by step. In early development.",
-  "version": "0.23.0",
+  "version": "0.24.0",
   "publisher": "edgemodders",
   "preview": true,
   "pricing": "Free",
@@ -639,7 +639,7 @@
     "nexus:pull": "node ../EDGErepo/tools/nexus/nexus.mjs pull",
     "nexus:status": "node ../EDGErepo/tools/nexus/nexus.mjs status",
     "release:notes": "node tools/release-notes.mjs",
-    "smoke": "node tools/smoke/smoke.mjs canvas && node tools/smoke/smoke.mjs blocks && node tools/smoke/smoke.mjs pipes && node tools/smoke/smoke.mjs embedded"
+    "smoke": "node tools/smoke/smoke.mjs canvas && node tools/smoke/smoke.mjs blocks && node tools/smoke/smoke.mjs pipes && node tools/smoke/smoke.mjs embedded && node tools/smoke/smoke.mjs judge"
   },
   "devDependencies": {
     "@modelcontextprotocol/sdk": "1.32.1",

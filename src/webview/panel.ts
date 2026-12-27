@@ -123,7 +123,9 @@ export class Panel {
     if (l.as === as) return;
     const held = document.activeElement instanceof HTMLElement && l.element.contains(document.activeElement) ? document.activeElement.dataset.from : undefined;
     l.as = as;
-    const pictures = port.accepts.includes("image");
+    // A Judge numbers every result it is given, of which a block may have several: the numbers are on them in the block.
+    const judges = this.kind!.kind === "judge";
+    const pictures = port.accepts.includes("image") && !judges;
     // Pictures at the inputs before this one are sent first.
     const kinds = this.kind!.inputs;
     // A pipeline block's inputs belong to the blocks in it, and each of those sends its own.
@@ -187,7 +189,7 @@ export class Panel {
     number();
     l.element.hidden = !all.length;
     l.element.replaceChildren(el("label", "", `${port.title}, in order`), list,
-      el("div", "hint", pictures ? `Sent in this order. In the words, call them ${all.length > 1 ? `Image ${before + 1} and Image ${before + 2}` : `Image ${before + 1}`}. Drag to change the order.` : "Used in this order. Drag to change it."));
+      el("div", "hint", pictures ? `Sent in this order. In the words, call them ${all.length > 1 ? `Image ${before + 1} and Image ${before + 2}` : `Image ${before + 1}`}. Drag to change the order.` : judges ? "Numbered in this order. The numbers are on the results in the block: call them Image 1 and Image 2 in the words. Drag to change the order." : "Used in this order. Drag to change it."));
     if (held) [...list.children].find((r): r is HTMLElement => (r as HTMLElement).dataset.from === held)?.focus();
   }
 

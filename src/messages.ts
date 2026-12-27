@@ -10,7 +10,7 @@ import { Progress, Status } from "./core/state";
 import { PortType } from "./core/types";
 
 export interface TakeView {
-  /** For a Pick among several blocks, with the block's: `b2/t1`. */
+  /** For a Pick or a Judge among several blocks, with the block's: `b2/t1`. */
   id: string;
   /** For the same: the block it is from, when that is on this canvas. */
   from?: string;
@@ -32,6 +32,8 @@ export interface BlockView {
   takes: TakeView[];
   /** The one that goes on. */
   take?: string;
+  /** A Judge's: its takes are numbered, and what was chosen, and why, in words. */
+  verdict?: string;
   failure?: string;
   /** A run stopped before it or on it: Resume goes on from here. */
   halted?: boolean;
@@ -43,9 +45,9 @@ export interface BlockView {
   playing?: boolean;
   /** The picture of a block that was given one. */
   url?: string;
-  /** A pipeline block's: what comes out of it, by its ports, and the Picks in it that have something to choose from; `inner` is the Pick as it runs. */
+  /** A pipeline block's: what comes out of it, by its ports, and the Picks and Judges in it that have something to choose from; `inner` is the one as it runs. */
   results?: { port: string; title: string; url?: string; type?: PortType; look?: Look; text?: string }[];
-  picks?: { inner: string; title: string; takes: TakeView[]; take?: string; waits: boolean }[];
+  picks?: { inner: string; title: string; takes: TakeView[]; take?: string; verdict?: string; waits: boolean }[];
 }
 
 /** The canvas's drawer of blocks: whether it is out, and the groups closed in it. Kept on this PC, for every canvas. */

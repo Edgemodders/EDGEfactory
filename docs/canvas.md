@@ -48,6 +48,7 @@ A dim one cannot be used on this canvas, such as the pipeline you are in. Its to
 | Run a block and every one after it | **Run from Here**, beside the ▶, on a block with one that runs after it. One question for what the whole run costs. The block makes another result, also when it has one. A **Pick** on the way asks you again. Blocks beside the way do not run. Ctrl+Shift+Enter does it for the blocks selected |
 | Go through a block's results | The arrows under its picture. The one shown goes on to the blocks after it |
 | Choose among results before going on | A **Pick** block: the run waits there for your click |
+| Have a model choose | A **Judge** block: write in it what to go by. See [Judge](#judge) |
 | Stop | **Stop**, or the ■ on a block. What is already made is kept |
 
 A call to a paid service asks first, with how many calls and about what they cost. A change to a block's words or settings marks the blocks after it out of date; undoing the change makes them good again.
@@ -86,6 +87,29 @@ Both send a picture to the service in **Provider**, with the same keys as Text t
 A views picture wired into **Edit image** is changed on all four sides alike, and is a views picture still. Before a run, the cost of a change to a picture that is still to be made is said as the most it can be: "up to".
 
 OpenAI lists no price for a picture of 2048 by 2048. The figure is what EDGEfab's own pictures of that size took at high quality; for the other qualities it is worked out from that.
+
+## Judge
+
+**Judge** has an AI model look at everything wired into it and choose the best one by what you write in the block, such as `the more detailed one`. Only that one goes on.
+
+| | |
+|---|---|
+| What goes in | Pictures, views, effect pictures, effects and words, from any number of blocks. Of each block it looks at every result made with its present settings, and the one you chose there. 12 at most in all, the newest first |
+| The numbers | Each has a number, in the order of the wires: `Image 1`, `Image 2`. What you write can name them. Drag the inputs in the block's settings to change the order |
+| What it shows | The one it chose is framed, and the block says why in a sentence |
+| When you do not agree | Click another one: that goes on instead. A click on the model's own takes that back. Neither asks the model again |
+| When it asks again | When one of the results, their order, your words or the provider changes, or when you press its ▶ |
+| Only one wired in | It goes on by itself. Nothing is asked, and no key is needed |
+
+**Provider**, in its settings, says whose model looks. What you write and the pictures, made smaller, go to that service with your own key.
+
+| | OpenAI | Google Gemini | Claude |
+|---|---|---|---|
+| Model | `gpt-6.1-terra` | `gemini-helium` | `claude-opus-5-6` |
+| Looking at three pictures costs about | $0.01 | $0.01 | $0.04 to $0.06 |
+| What it keeps | EDGEfactory asks it not to store what is sent | The same | Anthropic keeps what is sent to this model for 30 days |
+
+The prices were worked out in December 2026 from the services' own. A long think by the model can add a few cents. When Claude's model declines a question, another Claude model may answer it instead.
 
 ## An effect, step by step
 

@@ -1,4 +1,4 @@
-// The image services' keys: from REDcode's Keys, the store every EDGE tool shares, through REDcode's API, which
+// The services' keys: from REDcode's Keys, the store every EDGE tool shares, through REDcode's API, which
 // asks the person once whether EDGEfactory may use a key and, when none is set, for the key. The pattern is
 // EDGEmat's (its src/keys.ts). Without a REDcode that has Keys: VS Code's secret storage. An environment
 // variable wins either way. A key goes only to its own service and is never written or logged here.
@@ -9,6 +9,7 @@ const CALLER = "EDGEfactory";
 export const SERVICES: Record<string, { name: string; env: string; from: string }> = {
   openai: { name: "OpenAI", env: "OPENAI_API_KEY", from: "platform.openai.com" },
   gemini: { name: "Google Gemini", env: "GEMINI_API_KEY", from: "aistudio.google.com" },
+  anthropic: { name: "Claude", env: "ANTHROPIC_API_KEY", from: "platform.claude.com" },
 };
 
 interface KeysApi {

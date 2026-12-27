@@ -5,7 +5,7 @@
 import { blockKind } from "../core/blocks";
 import { Pipeline, findBlock, titleOf } from "../core/pipeline";
 import { settingKeys, settingValue } from "../core/settings";
-import { BlockState, Progress, Status, Value, World, evaluate, isInput, isPick, makesTakes } from "../core/state";
+import { BlockState, Progress, Status, Value, World, evaluate, isInput, isJudge, isPick, judgedOfEach, makesTakes } from "../core/state";
 import { Made, Room, Store } from "./store";
 
 export interface Work {
@@ -24,7 +24,10 @@ export interface Work {
 
 export interface Estimate {
   service: string;
+  /** None: it has nothing to ask after all, and no key is needed. */
   calls: number;
+  /** It asks for an answer, not for pictures: about so many results at most. */
+  judges?: number;
   /** About what it costs, in US dollars. */
   usd: number;
   /** What the figure leaves out. */
@@ -89,6 +92,8 @@ const markOf = (s: BlockState): string => `${s.key}|${s.missing ?? ""}`;
 
 export class Runner {
   private readonly plan = new Set<string>();
+  /** Those of the plan that run even when they turn out to be up to date: they were asked for by name. */
+  private readonly must = new Set<string>();
   private readonly running = new Map<string, { since: number; stop: AbortController; service: string }>();
   private readonly failed = new Map<string, { mark: string; lasts?: Trouble["lasts"]; why: string }>();
   /** What a run left undone, with the blocks that stopped it. */
@@ -183,6 +188,7 @@ export class Runner {
     const p = this.host.pipeline();
     const states = evaluate(p, this.host.world);
     const next = new Set<string>();
+    const must = new Set<string>();
     const why = new Map<string, Trouble | undefined>();
     const trouble = (id: string, text: string): Trouble => ({ block: id, title: titleOf(findBlock(p, id)!), why: text });
 
@@ -218,6 +224,7 @@ export class Runner {
           if (no) return no;
         }
         next.add(id);
+        if (named && what !== "all" && (again || this.failsNow(id, s))) must.add(id);
         return undefined;
       })();
       why.set(id, no);
@@ -246,8 +253,9 @@ export class Runner {
     this.asking = true;
     try {
       if (!(await this.host.allow([...new Set([...next].map((id) => findBlock(p, id)!.kind))]))) return true;
-      if (costs.length && !(await this.host.agree(costs))) return true;
-      for (const service of new Set(costs.map((c) => c.estimate.service))) {
+      const paid = costs.filter((c) => c.estimate.calls);
+      if (paid.length && !(await this.host.agree(paid))) return true;
+      for (const service of new Set(paid.map((c) => c.estimate.service))) {
         const key = await this.host.key(service);
         if (!key) return true;
         this.keys.set(service, key);
@@ -263,6 +271,8 @@ export class Runner {
       this.failed.delete(id);
       this.halted.delete(id);
       this.plan.add(id);
+      if (must.has(id)) this.must.add(id);
+      else this.must.delete(id);
     }
     this.pump();
     return true;
@@ -309,6 +319,21 @@ export class Runner {
   private coming(p: Pipeline, id: string, states: ReadonlyMap<string, BlockState>, next: ReadonlySet<string>): Coming {
     const made = (from: string): boolean => next.has(from) || p.wires.some((w) => w.to.block === from && made(w.from.block));
     const out: Coming = {};
+    if (isJudge(findBlock(p, id)!.kind)) {
+      // It looks at every result of a block: those there, and those the run adds.
+      const from = [...new Set(p.wires.filter((w) => w.to.block === id).map((w) => w.from.block))];
+      const among = states.get(id)?.among ?? [];
+      out.in = from.flatMap((x) => {
+        const there = among.filter((a) => a.name.startsWith(`${x}/`)).map((a) => a.value);
+        if (!made(x)) return there;
+        const block = findBlock(p, x)!;
+        const kind = blockKind(block.kind);
+        const most = judgedOfEach(from.length);
+        const adds = kind?.settings.properties.count ? Number(settingValue(kind.settings, block.settings, "count")) : kind?.own ? most : 1;
+        return Array.from({ length: Math.min(most, there.length + adds) }, () => undefined);
+      });
+      return out;
+    }
     for (const w of p.wires) if (w.to.block === id) (out[w.to.port] ??= []).push(made(w.from.block) ? undefined : states.get(w.from.block)?.outputs[w.from.port]);
     return out;
   }
@@ -352,6 +377,13 @@ export class Runner {
             } else if (!s.takes.length || !s.picksFrom?.some((x) => states.get(x)?.fresh)) drop(); // all it chooses among failed, was stopped, or changed again
             continue;
           }
+          // What came before came out as it was, such as the same choice of a Judge: nothing to make again.
+          if (s.fresh && !this.must.has(id)) {
+            this.plan.delete(id);
+            this.agreed.delete(id);
+            again = true;
+            continue;
+          }
           if (!s.inputsFresh) {
             drop(); // what it waited for failed, was stopped, or changed again
             continue;
@@ -379,7 +411,10 @@ export class Runner {
     const states = evaluate(p, this.host.world);
     const inputs: Record<string, Value[]> = {};
     const used: Record<string, string[]> = {};
-    for (const w of p.wires.filter((x) => x.to.block === id)) {
+    if (s.among) {
+      inputs.in = s.among.map((x) => x.value);
+      used.in = s.among.map((x) => x.name);
+    } else for (const w of p.wires.filter((x) => x.to.block === id)) {
       const from = states.get(w.from.block)!;
       const v = from.outputs[w.from.port];
       if (!v) continue;

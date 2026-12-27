@@ -102,6 +102,12 @@ const CHANGE_SETTINGS: Record<string, SettingSchema> = {
   count: PICTURE_SETTINGS.count,
 };
 
+/** For a block that asks a model that reads words and looks at pictures. */
+const readingProvider: SettingSchema = {
+  type: "string", title: "Provider", description: "Whose model looks at them, with your own key.",
+  enum: ["openai", "gemini", "anthropic"], enumTitles: ["OpenAI", "Google Gemini", "Claude"], default: "openai",
+};
+
 const COLOURS = Object.keys(EFFECT_COLOURS);
 const effectColour: SettingSchema = {
   type: "string", title: "Colour", enum: ["", ...COLOURS], enumTitles: ["As it is", ...COLOURS.map((c) => c[0].toUpperCase() + c.slice(1))], default: "",
@@ -329,6 +335,13 @@ export const BLOCK_KINDS: BlockKind[] = [
     inputs: [{ id: "in", title: "In", accepts: ["any"], list: true }],
     outputs: [{ id: "out", title: "Picked", type: "any", follows: "in" }],
     settings: settings(),
+  },
+  {
+    kind: "judge", title: "Judge", group: "Flow", runner: "remote", works: true, writes: "prompt",
+    description: "Has an AI model choose the best of what comes in, by what you write in the block. Only that one goes on. Click another to overrule it.",
+    inputs: [{ id: "in", title: "In", accepts: ["image", "views", "design", "sheet", "effect", "text"], list: true }],
+    outputs: [{ id: "out", title: "Best", type: "any", follows: "in" }],
+    settings: settings({ prompt: { type: "string", title: "What to go by", format: "multiline", default: "" }, provider: readingProvider }),
   },
   {
     kind: "note", title: "Note", group: "Flow", runner: "none", shows: "text", inline: true,

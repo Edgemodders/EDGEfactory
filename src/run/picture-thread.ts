@@ -6,9 +6,11 @@ export type PictureWork =
   | { does: "enlarge"; file: string; factor: number }
   /** The picture an image service drew, made ready for an effect, with so many frames along each side: nothing when it is all but black. */
   | { does: "sheet"; bytes: Uint8Array; side: number }
-  | { does: "on-black"; file: string };
+  | { does: "on-black"; file: string }
+  /** A JPEG for a model to look at, its longest side at most so long; clear parts become black or white. */
+  | { does: "look"; file: string; longest: number; on: "black" | "white" };
 
-/** The PNG that comes of it; `signal` ends it. */
+/** The picture that comes of it, a PNG unless it says otherwise; `signal` ends it. */
 export function onThread(work: PictureWork & { does: "sheet" }, signal?: AbortSignal): Promise<Uint8Array | undefined>;
 export function onThread(work: PictureWork, signal?: AbortSignal): Promise<Uint8Array>;
 export function onThread(work: PictureWork, signal?: AbortSignal): Promise<Uint8Array | undefined> {

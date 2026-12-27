@@ -61,8 +61,14 @@ export interface BlockState {
   takes: readonly Take[];
   /** The take that goes on; for a Pick, the picked take of the block before it. */
   take?: Take;
-  /** For a Pick: the blocks whose takes it chooses among. */
+  /** For a Pick or a Judge: the blocks whose takes it chooses among. */
   picksFrom?: string[];
+  /** For a Judge: what it chooses among, numbered from 1 in this order, each as `b2/t3`. */
+  among?: { name: string; value: Value }[];
+  /** For a Judge: what the model chose, and why. It holds for what comes in now unless `old`. */
+  verdict?: { name: string; why: string; old?: boolean };
+  /** For a Judge: the person chose, not the model. */
+  byHand?: boolean;
   /** Why it cannot give anything or run, in words. */
   missing?: string;
   /** The block that is so because of: itself, or one before it. */
@@ -88,6 +94,11 @@ export const isInput = (kind: string): boolean => {
   return !!k?.works && !!k.shows;
 };
 export const isPick = (kind: string): boolean => kind === "pick";
+export const isJudge = (kind: string): boolean => kind === "judge";
+/** The most results a Judge looks at, unless more blocks than that are wired in: then one of each. */
+export const JUDGED = 12;
+/** How many results of one block a Judge takes, of so many blocks wired in. */
+export const judgedOfEach = (blocks: number): number => Math.max(1, Math.floor(JUDGED / blocks));
 /** The kinds that make takes. */
 export const makesTakes = (kind: string): boolean => {
   const k = blockKind(kind);
@@ -142,20 +153,24 @@ export function evaluate(p: Pipeline, world: World): Map<string, BlockState> {
     }
     const inputsFresh = !missing && sources.every(({ from }) => from.every(({ s }) => s.fresh));
 
-    if (isPick(b.kind)) {
+    if (isPick(b.kind) || isJudge(b.kind)) {
       const from = sources[0].from;
       const w = from[0];
       if (!w || missing) return nothing(missing ?? "", { cause });
       const value = (outputs: Record<string, Value>, port: string): Record<string, Value> => (outputs[port] ? { out: outputs[port] } : {});
-      const makes = (x: typeof w) => makesTakes(findBlock(p, x.w.from.block)!.kind);
+      // A Judge has verdicts, not results of its own: it gives what it chose, as a Pick does.
+      const makes = (x: typeof w) => makesTakes(findBlock(p, x.w.from.block)!.kind) && !isJudge(findBlock(p, x.w.from.block)!.kind);
       // Nothing to choose among: what comes in goes on.
-      if (from.length === 1 && !makes(w)) return { key: w.s.key, outputs: value(w.s.outputs, w.w.from.port), identity: w.s.identity, fresh: w.s.fresh, inputsFresh: w.s.inputsFresh, takes: [] };
+      if (isPick(b.kind) && from.length === 1 && !makes(w)) return { key: w.s.key, outputs: value(w.s.outputs, w.w.from.port), identity: w.s.identity, fresh: w.s.fresh, inputsFresh: w.s.inputsFresh, takes: [] };
       const groups = from.filter((x, i) => from.findIndex((y) => y.w.from.block === x.w.from.block) === i).map((x) => {
         const block = x.w.from.block;
         // What a block was given, such as a file, stands beside the results as one of them.
         const given = (): Take[] => (x.s.outputs[x.w.from.port] ? [{ id: "t0", block, kind: findBlock(p, block)!.kind, key: x.s.key, outputs: x.s.outputs, date: "", seconds: 0, settings: {}, inputs: {} }] : []);
         return { ...x, block, takes: makes(x) ? x.s.takes : given() };
       });
+      // What a block was given is known by what it is, so what comes after is made again for another file.
+      const identityOf = (name: string, s: BlockState) => (name.endsWith("/t0") ? s.identity : name);
+      if (isJudge(b.kind)) return judge(b, groups, identityOf, value);
       const at = groups.find((g) => g.takes.some((t) => `${g.block}/${t.id}` === b.take));
       const take = at?.takes.find((t) => `${at.block}/${t.id}` === b.take);
       // Whatever it chooses among changes it: a new one of three is to be looked at too.
@@ -163,11 +178,11 @@ export function evaluate(p: Pipeline, world: World): Map<string, BlockState> {
       const inputsFresh = at ? at.s.inputsFresh : groups.some((g) => g.s.inputsFresh);
       return {
         key, takes: groups.flatMap((g) => g.takes), take, picksFrom: groups.map((g) => g.block), inputsFresh,
-        outputs: take ? value(take.outputs, at!.w.from.port) : {}, identity: take ? b.take! : "none", fresh: !!take && inputsFresh && b.takeKey === key,
+        outputs: take ? value(take.outputs, at!.w.from.port) : {}, identity: take ? identityOf(b.take!, at!.s) : "none", fresh: !!take && inputsFresh && b.takeKey === key,
       };
     }
 
-    const settings = settingKeys(kind.settings, b.settings).filter((k) => !kind.settings.properties[k].runOnly).map((k) => [k, settingValue(kind.settings, b.settings, k)]);
+    const settings = settingsOf(b);
     const key = world.hash(JSON.stringify([b.kind, ...(kind.version ? [kind.version] : []), settings, sources.map(({ port, from }) => [port.id, from.map(({ w, s }) => [w.from.port, s.identity === "none" ? `none:${s.key}` : s.identity])])]));
     const takes = world.takes(b.id).filter((t) => t.kind === b.kind);
     const picked = b.take ? takes.find((t) => t.id === b.take) : undefined;
@@ -177,6 +192,42 @@ export function evaluate(p: Pipeline, world: World): Map<string, BlockState> {
       outputs: take?.outputs ?? {},
       identity: take ? `${b.id}/${take.id}` : "none",
       fresh: !!take && inputsFresh && (picked ? b.takeKey : take.key) === key,
+    };
+  };
+
+  /** The settings that decide what a block makes. */
+  const settingsOf = (b: Block): [string, unknown][] => {
+    const { settings } = blockKind(b.kind)!;
+    return settingKeys(settings, b.settings).filter((k) => !settings.properties[k].runOnly).map((k) => [k, settingValue(settings, b.settings, k)]);
+  };
+
+  /**
+   * A Judge: of each block wired in, the results its settings make now, and the one chosen there. Its verdicts are kept
+   * as takes, each with what it was given, and one holds as long as the words and all it chooses among stay the same.
+   */
+  const judge = (b: Block, groups: { block: string; w: { from: { port: string } }; s: BlockState; takes: readonly Take[] }[], identityOf: (name: string, s: BlockState) => string, out: (outputs: Record<string, Value>, port: string) => Record<string, Value>): BlockState => {
+    const inputsFresh = groups.every((g) => g.s.fresh);
+    const all = groups.flatMap((g) => {
+      const now = g.takes.filter((t) => t.outputs[g.w.from.port] && (t.id === "t0" || t.key === g.s.key || t === g.s.take));
+      const kept = now.slice(-judgedOfEach(groups.length));
+      if (g.s.take && now.includes(g.s.take) && !kept.includes(g.s.take)) kept[0] = g.s.take;
+      return kept.map((take) => ({ take, name: `${g.block}/${take.id}`, port: g.w.from.port, s: g.s }));
+    });
+    const key = world.hash(JSON.stringify([b.kind, settingsOf(b), all.map((x) => [identityOf(x.name, x.s), x.port])]));
+    const verdicts = world.takes(b.id).filter((t) => t.kind === b.kind);
+    const last = verdicts.filter((t) => t.key === key).at(-1) ?? verdicts.at(-1);
+    const named = last?.inputs.in?.[Number(last.outputs.choice?.text) - 1];
+    const holds = last?.key === key;
+    const byHand = b.takeKey === key && all.some((x) => x.name === b.take);
+    // One alone needs no choosing. Out of date, what went on last still shows.
+    const name = byHand ? b.take : all.length === 1 ? all[0].name : holds ? named : b.take ?? named;
+    const at = all.find((x) => x.name === name);
+    return {
+      key, takes: all.map((x) => x.take), take: at?.take, picksFrom: groups.map((g) => g.block), inputsFresh,
+      among: all.map((x) => ({ name: x.name, value: x.take.outputs[x.port] })),
+      outputs: at ? out(at.take.outputs, at.port) : {}, identity: at ? identityOf(at.name, at.s) : "none",
+      fresh: !!at && inputsFresh && (byHand || all.length === 1 || holds),
+      ...(named && last ? { verdict: { name: named, why: last.note ?? "", ...(holds ? {} : { old: true }) } } : {}), ...(byHand ? { byHand } : {}),
     };
   };
 

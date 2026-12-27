@@ -102,6 +102,7 @@ Where a tool has both, a block uses its core package (works the same in VS Code 
 | Game | Add to project | `prop`, `project` | `gameobject` | EDGE code: `fab_add` |
 | Game | Shadow Box | `gameobject` | | Extension or local: EDGEfab's one-file client `shadowBox.ts`, the box in the running game through REDnode |
 | Flow | Pick | anything | the same | Local: stops the run until the creator picks a take, of one block or of several wired in. Several going on in parallel is not built yet |
+| Flow | Judge | pictures, effects and words | the same | Remote: a model that looks at pictures chooses one by the creator's words, and says why. A click overrules it |
 | Flow | Note | | | A comment on the paper |
 
 ### Blocks from the other EDGE tools

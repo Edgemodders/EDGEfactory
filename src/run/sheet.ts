@@ -35,11 +35,11 @@ export function readySheet({ width: w, height: h, data: from }: Pixels, side = S
   return { width: w, height: h, data };
 }
 
-/** On black, nothing clear: how an image service is sent one, as it drew it. */
-export function onBlack({ width, height, data: from }: Pixels): Pixels {
+/** On black, nothing clear: how an image service is sent one, as it drew it. `ground`: on another grey, 255 for white. */
+export function onBlack({ width, height, data: from }: Pixels, ground = 0): Pixels {
   const data = new Uint8Array(from.length);
   for (let i = 0; i < from.length; i += 4) {
-    for (let c = 0; c < 3; c++) data[i + c] = Math.round((from[i + c] * from[i + 3]) / 255);
+    for (let c = 0; c < 3; c++) data[i + c] = Math.round((from[i + c] * from[i + 3] + ground * (255 - from[i + 3])) / 255);
     data[i + 3] = 255;
   }
   return { width, height, data };

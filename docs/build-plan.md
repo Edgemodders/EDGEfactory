@@ -287,6 +287,21 @@ On EDGEfx's API (EDGEfx #1, built on 2026-12-26 at 09f87c4; its docs/api.md).
 | A name with no letter or digit | Refused here, before EDGEfx is asked: the effect's file is named by them. EDGEfx refuses it too since f767980 |
 | An error about a block's own settings | It stays until they change. Before, it went when the block before it had a new result |
 
+## Judge, as built (EDGEfactory 0.24.0)
+
+**The owner's idea, 2026-12-27:** two or more pictures come in, in order, as Text to image's references do. A prompt says what to go by, such as "the more detailed one", and only the one chosen goes on.
+
+| Part | How |
+|---|---|
+| The block | `judge` in `src/core/blocks.ts`: Pick's wires and view with another chooser. Its prompt is typed in the block (`writes`), as Animate effect's motion is |
+| What it looks at | `judge()` in `src/core/state.ts`: of each block wired in, every result its current settings make and the one chosen there, 12 at most (`JUDGED`), numbered in the order of the wires |
+| The verdict | A take of its own: the number (`outputs.choice`), what it chose among (`inputs.in`) and why (`note`). It holds while what it was asked is the same. A click on another is kept beside it and overrules it |
+| The same one again | What comes after is not made again: `must` in `src/run/runner.ts` leaves out a block that is up to date when its turn comes |
+| A file wired in | Known by what it is, not only as "the file". Before, a Pick with a file in it did not notice that the file had changed |
+| Asking | `src/run/ask.ts`: one question with pictures, answered in a fixed form, at OpenAI, Google Gemini or Claude, over plain HTTPS as the other calls. Yes or No is to use it too |
+| A picture as it is sent | A JPEG, 1536 at most on its longest side, clear parts white (black for an effect). Made in the picture worker |
+| Not measured yet | What the model thinks, which is most of the cost: 1000 tokens are taken. How many tokens OpenAI counts for a picture with this model, which its docs do not name: its sibling models' sum is used. **No real call yet**: the hand test makes the first |
+
 ## Variations of an effect, as built (EDGEfactory 0.22.0)
 
 **The owner's idea, 2026-12-26:** keep what an effect looks like apart from how it moves; describe the motion in two or three blocks side by side, see each play, pick the best or change one. It was given as guidance, to be fitted to EDGEfx in the simplest way.
@@ -376,7 +391,7 @@ On EDGEfx's API (EDGEfx #1, built on 2026-12-26 at 09f87c4; its docs/api.md).
 
 ## On the list: the owner's block ideas of 2026-12-27
 
-Asked for by the owner for the build list. Not started. What the owner said is marked; the rest is this session's proposal, to settle before each is built.
+Asked for by the owner for the build list. The order was agreed with the owner the same day. The first, Judge, is built (above); the rest is not started. What the owner said is marked; the rest is this session's proposal, to settle before each is built.
 
 ### Actions: one block, several jobs
 
@@ -401,21 +416,9 @@ Asked for by the owner for the build list. Not started. What the owner said is m
 | One archive from several | The game files of every project are gathered in one folder and packed once. Gathered in the results folder: no project's `source` is written to |
 | The same file in two projects | Said on the block, with both names. The later one in the list wins, and the order can be dragged as reference pictures are; the master's own files win over all. A setting stops the run instead |
 | Packed again only when needed | A block's result is out of date when a file in its project changes. So a change in A packs A and the master, not B |
-| What REDcode has | Its extension API's `pack()` packs only the open project. Its rules for everything beside the archive are in its own `src/pack.ts`. Needed: `pack` for a named project folder, with the folders to add and where to put the result. A `request` issue, once the owner says yes |
+| What REDcode has | Its extension API's `pack()` packs only the open project. Its rules for everything beside the archive are in its own `src/pack.ts`. Needed: `pack` for a named project folder, with the folders to add and where to put the result. Asked for on 2026-12-27, with the owner's yes: Edgemodders/REDcode#67 |
 
 More for it, later: **Pack and Play** (into the running game through REDnode), **Install** (through EDGEdeck, with its question), **Release zip**, **Check** (files with the same path, missing files) before a pack; and **Add to project** (F4) in front of it, so that a made prop or effect goes on into the packed mod in one run.
-
-### Judge: an agent picks the best
-
-**The owner's idea:** two or more pictures come in, in order, as Text to image's references do. A prompt says what to go by, such as "the more detailed one", and only the one chosen goes on.
-
-| Part | Proposal |
-|---|---|
-| How it works | Pick's insides with another chooser. The same wires, any number, and the same view with every one side by side, numbered Image 1, Image 2 as the prompt can name them |
-| The prompt | Typed in the block, as Animate effect's motion is |
-| What it shows | The one chosen, framed, and why in a sentence. A click on another overrules it |
-| Asked again | Only when a picture or the prompt changes |
-| What it takes | Pictures and words first. A 3D model or an effect through its picture, later |
 
 ### Yes or No: the flow takes one way
 
@@ -433,13 +436,13 @@ Later: **Try again until yes**. A No that sends the picture back to be drawn aga
 
 ### What Judge and Yes or No share
 
-A model that reads words and looks at pictures, with the person's own key: OpenAI and Google Gemini, whose keys EDGEfactory uses already, and Claude, whose key the EDGE tools' store knows (`anthropic`). One new file in `src/run/`, with the answer in a fixed form. The cost of a question is to be looked up and shown before a run, as for pictures. Judge comes first: it needs nothing new in the runner. Yes or No needs *skipped*.
+A model that reads words and looks at pictures, with the person's own key: `src/run/ask.ts`, built with Judge. Yes or No needs *skipped* in the runner besides.
 
-### The order proposed
+### The order, agreed 2026-12-27
 
 | # | What | Why there |
 |---|---|---|
-| 1 | Judge | The least new, and it can choose among effect variations and views at once |
+| 1 | Judge | Built in 0.24.0. The least new, and it can choose among effect variations and views at once |
 | 2 | Yes or No | On Judge's service; adds *skipped* |
 | 3 | Image to 3D (F3b, F3c), then EDGEfab's and EDGEmat's blocks (F4) | As agreed |
 | 4 | Actions and Project: Pack | With F4's Add to project, which fills the projects it packs. REDcode's part can be built meanwhile |

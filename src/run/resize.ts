@@ -69,3 +69,29 @@ export function enlarge(p: Pixels, factor: number): Pixels {
   }
   return { width, height, data };
 }
+
+/** Makes one with nothing clear in it smaller, so its longest side is at most so long: each new pixel is the mean of what it covers. */
+export function shrink(p: Pixels, longest: number): Pixels {
+  const by = longest / Math.max(p.width, p.height);
+  if (by >= 1) return p;
+  const [width, height] = [p.width, p.height].map((n) => Math.max(1, Math.round(n * by)));
+  /** One direction: `at` gives the place of a pixel's first byte, `along` the pixels in this direction, `across` in the other. */
+  const squeeze = (from: Float32Array | Uint8Array, along: number, to: number, across: number, at: (i: number, j: number) => number, put: (i: number, j: number) => number): Float32Array => {
+    const out = new Float32Array(to * across * 4);
+    const step = along / to;
+    for (let i = 0; i < to; i++) {
+      const [start, end] = [i * step, Math.min(along, (i + 1) * step)];
+      for (let k = Math.floor(start); k < Math.ceil(end); k++) {
+        const w = (Math.min(end, k + 1) - Math.max(start, k)) / (end - start);
+        for (let j = 0; j < across; j++) {
+          const [f, o] = [at(k, j), put(i, j)];
+          for (let c = 0; c < 4; c++) out[o + c] += from[f + c] * w;
+        }
+      }
+    }
+    return out;
+  };
+  const narrow = squeeze(p.data, p.width, width, p.height, (x, y) => (y * p.width + x) * 4, (x, y) => (y * width + x) * 4);
+  const both = squeeze(narrow, p.height, height, width, (y, x) => (y * width + x) * 4, (y, x) => (y * width + x) * 4);
+  return { width, height, data: Uint8Array.from(both, (v) => Math.round(v)) };
+}

@@ -12,8 +12,8 @@ Every test of EDGEfactory, with its steps for running again and each run's resul
 |---|---|
 | `npm run typecheck` | The extension's types |
 | `npm run build` | The bundle |
-| `npm test` | Unit tests in `test/` (98 at 0.23.0): the pipeline file, every check, the block catalogue, the changes, the canvas's sums; the runner (order, side by side, failures, Pick, Stop, the spend check, out of date), the results folder, Upscale, OpenAI's calls against a stand-in on this PC; the groups, a person's own blocks and their scripts, and the MCP server as an assistant's client talks to it |
-| `npm run package`, then `npm run smoke` | Four parts of about a minute or less each (canvas, blocks, pipes, embedded), on this PC only: the packaged extension in a VS Code of its own with the REDnode HUD theme, laying out the owner's example with the mouse and the keyboard, then saving, closing and opening it again, and running a second pipeline against a stand-in for the image service; then groups, a block's properties, and a block made and changed over MCP (`tools/smoke/smoke.mjs`). Its blocks folder is its own, never this user's. Pictures in `.vscode-test/smoke/` |
+| `npm test` | Unit tests in `test/` (102 at 0.24.0): the pipeline file, every check, the block catalogue, the changes, the canvas's sums; the runner (order, side by side, failures, Pick, Stop, the spend check, out of date), the results folder, Upscale, OpenAI's calls against a stand-in on this PC; the groups, a person's own blocks and their scripts, and the MCP server as an assistant's client talks to it |
+| `npm run package`, then `npm run smoke` | Five parts of about a minute or less each (canvas, blocks, pipes, embedded, judge), on this PC only: the packaged extension in a VS Code of its own with the REDnode HUD theme, laying out the owner's example with the mouse and the keyboard, then saving, closing and opening it again, and running a second pipeline against a stand-in for the image service; then groups, a block's properties, and a block made and changed over MCP (`tools/smoke/smoke.mjs`). Its blocks folder is its own, never this user's. Pictures in `.vscode-test/smoke/` |
 
 ## Hand tests
 
@@ -443,6 +443,26 @@ Every test of EDGEfactory, with its steps for running again and each run's resul
 |---|---|---|
 | 2026-12-26 | Claude, by script (`node tools/smoke/smoke.mjs embedded`) and unit tests, with stand-ins for OpenAI and EDGEfx | 1 to 3, 5 and 6 passed, and 7 as far as the effect; also with no motion written in one of the two: it says so, and the other can be picked. Not run: a real call, so 4, and the game |
 
+### Judge (EDGEfactory 0.24.0)
+
+**Cost:** about $0.15 of your OpenAI credit: $0.04 for each of three pictures, and about a cent for each question. Step 7 is a choice of yours, and about $0.05 more with Claude.
+
+**Before:** close the test window and press F5 again. Make a new pipeline. The game is not needed.
+
+| # | Do | Should see |
+|---|---|---|
+| 1 | Wire a **Text** into **Text to image** and that into a **Judge** (group **Flow**). Write `a rusty vending machine in an alley` in the Text, and set **Pictures per run** of Text to image to 3 | The wires fit. The Judge has a box to write in |
+| 2 | Write `the most rust and detail` in the Judge and press its ▶ | One question for both: 3 pictures, about $0.12, and that the Judge looks at up to 3 |
+| 3 | Choose **Run Them** and wait | The Judge shows the three, numbered. One is framed, and a sentence below says why |
+| 4 | **Look:** is the one it chose the one your words ask for? | Yes or no |
+| 5 | Click another of the three in the Judge | That one is framed, and it says "You chose Image ...", with the model's own choice after it. No question comes |
+| 6 | Write `the cleanest, simplest one` in the Judge instead and press its ▶ | A question about 1 call, about a cent. The pictures are not made again. A new choice, with its reason |
+| 7 | If you have a key for Claude or Google Gemini: choose it as **Provider** in the Judge's settings and press its ▶. Otherwise choose **Skip** | It asks for the key if it has none yet, then chooses, with its reason |
+
+| Run | By | Result |
+|---|---|---|
+| 2026-12-27 | Claude, by script (`node tools/smoke/smoke.mjs judge`) and unit tests, with stand-ins for all three services | 1 to 3, 5 and 6 passed, and 7 by unit tests; also a file among the pictures, another order, one wired in alone, and refusals. Not run: a real call, so 4 |
+
 The owner's observations while testing and using it:
 
 | # | Date | Observation | Answer |
@@ -469,3 +489,4 @@ The owner's observations while testing and using it:
 | 20 | 2026-12-26 | ▶ on Image to views did not run the Upscale after it: does ▶ run only its own block, or what comes after too? | Its own block, and what that one needs before it. What comes after runs with its own ▶, or with **Run All**. Said on the canvas's docs page since 0.18.0; for a block and all after it, the owner said yes the same day to **Run from Here**, built in 0.19.0 |
 | 21 | 2026-12-26 | In the drawer's groups for EDGEfab and EDGEmat the blocks need not say the tool's name again; the laid block keeps it. And blocks for EDGEfx, to test pipelines with | Built in 0.18.0: "Effect pictures" above. Effect picture works; the three others since 0.21.0, when EDGEfx had its API: "Effects in the game" |
 | 22 | 2026-12-26 | Keep an effect's design apart from its motion: describe the motion in two or three blocks side by side, see each play, and pick the best or change one | Built in 0.22.0, in the simplest way that fits EDGEfx: "Variations of an effect" above |
+| 23 | 2026-12-27 | Three blocks for the build list: Project's action Pack, for mods made of several REDcode projects; one that has an agent choose the best of its inputs by a prompt; one that sends the flow through yes or no by a prompt | The order agreed the same day. Judge built in 0.24.0: above. The other two are in the build plan, "On the list" |

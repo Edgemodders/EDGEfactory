@@ -11,7 +11,7 @@ import { Op } from "./core/ops";
 import { Look } from "./core/effects";
 import { Block, Pipeline, findBlock, newPipeline, titleOf } from "./core/pipeline";
 import { Flat, Spot, flatten } from "./core/pipes";
-import { Progress, Take, Value, World, isPick, makesTakes } from "./core/state";
+import { Progress, Take, Value, World, isJudge, isPick, makesTakes } from "./core/state";
 import { isPicture } from "./core/types";
 import { edgefx } from "./edgefx";
 import { SERVICES, serviceKey } from "./keys";
@@ -19,15 +19,16 @@ import { BlockView, TakeView } from "./messages";
 import { effectWorkers } from "./run/effects";
 import { upscale } from "./run/local";
 import { animateEffect, editImage, effectDesign, effectPicture, imageToViews, textToImage } from "./run/images";
+import { judge } from "./run/judge";
 import { ownWorker } from "./run/own";
 import { pictureOf } from "./run/pictures";
 import { Estimate, Runner, Seen, Trouble, Worker } from "./run/runner";
 import { Store, resultsFolder } from "./run/store";
 
-/** A stand-in for the image services, for the tests: on this PC only, and no real key goes to it. */
+/** A stand-in for the services, for the tests: on this PC only, and no real key goes to it. */
 const STAND_IN = /^http:\/\/127\.0\.0\.1:\d+$/.exec(process.env.EDGEFACTORY_IMAGES ?? "")?.[0];
 const PICTURES = textToImage(STAND_IN);
-const WORKERS: Record<string, Worker> = { upscale, "text-to-image": PICTURES, "edit-image": editImage(STAND_IN), "image-to-views": imageToViews(STAND_IN), "edgefx-design": effectDesign(STAND_IN), "edgefx-animate": animateEffect(STAND_IN), "edgefx-effect-picture": effectPicture(STAND_IN), ...effectWorkers(edgefx) };
+const WORKERS: Record<string, Worker> = { upscale, "text-to-image": PICTURES, "edit-image": editImage(STAND_IN), "image-to-views": imageToViews(STAND_IN), "edgefx-design": effectDesign(STAND_IN), "edgefx-animate": animateEffect(STAND_IN), "edgefx-effect-picture": effectPicture(STAND_IN), judge: judge(STAND_IN), ...effectWorkers(edgefx) };
 const PLAY = "edgefx-play";
 /** What plays in the game: the block, in its run, that had it played last. EDGEfx plays one at a time. */
 let playing: { run: Run; block: string } | undefined;
@@ -311,7 +312,7 @@ export class Run {
     if (!this.canvases.size && !this.runner.busy) this.over();
   }
 
-  /** The result that goes on from a block: one of its own, or for a Pick, one of the block's before it. */
+  /** The result that goes on from a block: one of its own, or for a Pick or a Judge, one of the block's before it. */
   async choose(shown: string, takeId: string, inside?: string, place = TOP): Promise<void> {
     const flat = this.flat();
     const id = inside ?? flat.at([...place.path, shown]) ?? "";
@@ -320,7 +321,10 @@ export class Run {
     const block = findBlock(flat.pipeline, id);
     const spot = flat.spots.get(id);
     if (!s || !take || !block) return;
-    if (isPick(block.kind)) return this.pick(spot, `${take.block}/${take.id}`, s.key);
+    const name = `${take.block}/${take.id}`;
+    // The one the model chose is no overruling.
+    if (isJudge(block.kind) && name === s.verdict?.name && !s.verdict.old) return this.pick(spot);
+    if (isPick(block.kind) || isJudge(block.kind)) return this.pick(spot, name, s.key);
     // The newest goes on by itself, unless it was made with other settings: then the choice is the person's.
     const plain = take === s.takes[s.takes.length - 1] && take.key === s.key;
     await (plain ? this.pick(spot) : this.pick(spot, takeId, s.key));
@@ -383,9 +387,9 @@ export class Run {
       const text = picture ? undefined : v.text ?? (v.file && path.basename(v.file));
       return [{ port: o.id, title: o.title, ...(picture ? { url: picture, type: v.type, ...(shown.look ? { look: shown.look } : {}) } : {}), ...(text ? { text: text.slice(0, 2000) } : {}) }];
     });
-    const picks = all.filter((x) => isPick(x.block.kind) && x.s.takes.length).map((x) => {
+    const picks = all.filter((x) => (isPick(x.block.kind) || isJudge(x.block.kind)) && x.s.takes.length).map((x) => {
       const v = this.view(x.s, address, false);
-      return { inner: x.id, title: name(x.block), takes: v.takes, ...(v.take ? { take: v.take } : {}), waits: picking(x) };
+      return { inner: x.id, title: name(x.block), takes: v.takes, ...(v.take ? { take: v.take } : {}), ...(v.verdict !== undefined ? { verdict: v.verdict } : {}), waits: picking(x) };
     });
     return {
       status, takes: [], results, picks,
@@ -415,6 +419,7 @@ export class Run {
     return {
       status: s.status, takes,
       ...(s.take ? { take: takeName(s, s.take) } : {}),
+      ...(s.among ? { verdict: verdictOf(s) } : {}),
       ...(s.failure ? { failure: s.failure } : {}),
       ...(s.halted ? { halted: true } : {}),
       ...(s.missing ? { missing: s.missing } : {}),
@@ -454,7 +459,20 @@ function shownOf(outputs: Record<string, Value> | undefined): { file: string; ty
   return undefined;
 }
 
-/** A take as the page names it: a Pick among several blocks has their ids too. */
+/** What a Judge has to say, with the numbers its results have. */
+function verdictOf({ among = [], verdict, byHand, take }: Seen): string {
+  const number = (name: string | undefined) => {
+    const at = among.findIndex((x) => x.name === name);
+    return at < 0 ? "" : `${among[at].value.text === undefined ? "Image" : "Text"} ${at + 1}`;
+  };
+  if (among.length < 2) return among.length ? "Only one came in, so it goes on" : "";
+  const chose = verdict && !verdict.old && number(verdict.name);
+  const why = chose ? `${chose}: ${verdict.why}` : "";
+  if (byHand && take) return `You chose ${number(`${take.block}/${take.id}`)}.${why ? ` The model chose ${why}` : ""}`;
+  return why;
+}
+
+/** A take as the page names it: a Pick or a Judge among several blocks has their ids too. */
 const takeName = (s: Seen, t: Take): string => ((s.picksFrom?.length ?? 0) > 1 ? `${t.block}/${t.id}` : t.id);
 const takeOf = (s: Seen, name: string): Take | undefined => s.takes.find((t) => takeName(s, t) === name);
 
@@ -481,11 +499,12 @@ async function agree(costs: { title: string; estimate: Estimate }[]): Promise<bo
   if (usd <= vscode.workspace.getConfiguration("edgefactory").get("spendWithoutAsking", 0)) return true;
   const services = [...new Set(costs.map((c) => SERVICES[c.estimate.service]?.name ?? c.estimate.service))].join(" and ");
   const besides = [...new Set(costs.flatMap((c) => c.estimate.besides ?? []))];
-  const yes = calls === 1 ? "Make It" : `Make ${calls} Pictures`;
+  const asks = costs.filter((c) => c.estimate.judges);
+  const yes = asks.length === costs.length ? (calls === 1 ? "Ask It" : `Ask ${calls} Times`) : asks.length ? "Run Them" : calls === 1 ? "Make It" : `Make ${calls} Pictures`;
   const answer = await vscode.window.showInformationMessage(`${calls === 1 ? "1 call" : `${calls} calls`} to ${services}, ${dollars(usd, costs.some((c) => c.estimate.upTo))}`, {
     modal: true,
     detail: [
-      ...costs.map((c) => `${c.title}: ${c.estimate.calls === 1 ? "1 picture" : `${c.estimate.calls} pictures`}, ${dollars(c.estimate.usd, c.estimate.upTo)}`),
+      ...costs.map((c) => `${c.title}: ${c.estimate.judges ? `looks at ${c.estimate.upTo ? "up to " : ""}${c.estimate.judges}` : c.estimate.calls === 1 ? "1 picture" : `${c.estimate.calls} pictures`}, ${dollars(c.estimate.usd, c.estimate.upTo)}`),
       "",
       `Paid from your own ${services} account. The figure is an estimate; it leaves out ${besides.length ? besides.join(" and ") : "the words sent, which add very little"}.`,
     ].join("\n"),

@@ -11,7 +11,7 @@ import { Block, End, GRID, Pipeline, Problem, View, Wire, checkPipeline, findBlo
 import { settingValue } from "../core/settings";
 import { putQuick } from "../core/quick";
 import { SIDES, isForEffects } from "../core/sheet";
-import { Progress, isPick, makesTakes } from "../core/state";
+import { Progress, isJudge, isPick, makesTakes } from "../core/state";
 import { PortType, typeName, typeNames } from "../core/types";
 import { VIEW_NAMES } from "../core/views";
 import { BlockView, Drawer, Groups, TakeView, ToExtension, ToPage } from "../messages";
@@ -476,8 +476,9 @@ function runResult(b: Block, kind: BlockKind): HTMLElement {
   }
   const at = r.takes.findIndex((t) => t.id === r.take);
   const choose = (take: string) => vscode.postMessage({ type: "choose", id: b.id, take });
-  if (isPick(b.kind) && r.takes.length) {
-    box.append(takesOf(b, r, choose));
+  const chooses = isPick(b.kind) || isJudge(b.kind);
+  if (chooses && r.takes.length) {
+    box.append(takesOf(b, r, choose), ...saidOf(r));
   } else {
     const has = at >= 0 ? r.takes[at] : r;
     if (has.url) {
@@ -490,8 +491,8 @@ function runResult(b: Block, kind: BlockKind): HTMLElement {
       box.append(words);
     }
   }
-  const line = lineOf(r, r.status === "idle" && isPick(b.kind) ? r.missing ?? "Nothing to choose from yet" : undefined);
-  if (!isPick(b.kind) && r.takes.length > 1) {
+  const line = lineOf(r, r.status === "idle" && chooses ? r.missing ?? (!r.takes.length ? "Nothing to choose from yet" : isJudge(b.kind) ? "Not judged yet: run it, or click one" : undefined) : undefined);
+  if (!chooses && r.takes.length > 1) {
     const go = (by: number, text: string, title: string) => {
       const x = button(text, title, () => choose(r.takes[at + by].id), "icon");
       x.disabled = !r.takes[at + by];
@@ -519,20 +520,31 @@ function lineOf(r: BlockView, instead?: string): HTMLElement {
   return line;
 }
 
+/** What a Judge chose, and why. */
+function saidOf({ verdict }: { verdict?: string }): HTMLElement[] {
+  if (!verdict) return [];
+  const said = el("div", "verdict", verdict);
+  said.title = verdict;
+  return [said];
+}
+
 /**
  * What a Pick chooses among, the newest first; older ones than these are chosen with the arrows on the block before.
  * Among several blocks, each block's together in the order of their wires, as many of each as there is room for.
+ * A Judge's are all it looks at, with the numbers it knows them by.
  */
-function takesOf(b: Block, r: { takes: TakeView[]; take?: string }, choose: (take: string) => void): HTMLElement {
+function takesOf(b: Block, r: { takes: TakeView[]; take?: string; verdict?: string }, choose: (take: string) => void): HTMLElement {
   const grid = el("div", "takes");
   for (const x of blocks.querySelectorAll(".source")) x.classList.remove("source"); // the picture pointed at goes
   const each = new Map<string, TakeView[]>();
   for (const t of r.takes) each.set(t.id.split("/").slice(0, -1).join(), [...(each.get(t.id.split("/").slice(0, -1).join()) ?? []), t]);
-  for (const t of [...each.values()].flatMap((takes) => takes.reverse().filter((x, i) => i < Math.max(2, Math.floor(12 / each.size)) || x.id === r.take))) {
+  const numbered = r.verdict !== undefined;
+  for (const t of numbered ? r.takes : [...each.values()].flatMap((takes) => takes.reverse().filter((x, i) => i < Math.max(2, Math.floor(12 / each.size)) || x.id === r.take))) {
     const b2 = button("", `${t.about.join("\n")}\n\nClick to send this one on, double-click to open it`, () => choose(t.id), t.id === r.take ? "take on" : "take");
     b2.dataset.take = t.id;
     b2.setAttribute("aria-pressed", String(t.id === r.take));
     b2.append(...(t.url ? framed(b.id, t, `Result ${t.id.split("/").pop()!.slice(1)}`) : [el("span", "said", t.text ?? t.id)]));
+    if (numbered) b2.append(el("span", "number", String(r.takes.indexOf(t) + 1)));
     // Which block it came from, to change that one.
     const from = t.from && drawn.get(t.from)?.element;
     if (from) for (const [on, type] of [[true, "pointerenter"], [false, "pointerleave"]] as const) b2.addEventListener(type, () => from.classList.toggle("source", on));
@@ -546,7 +558,7 @@ function pipeResult(box: HTMLElement, b: Block, r: BlockView): void {
   for (const p of r.picks ?? []) {
     const grid = takesOf(b, p, (take) => vscode.postMessage({ type: "choose", id: b.id, inside: p.inner, take }));
     for (const t of grid.children) (t as HTMLElement).dataset.inside = p.inner;
-    box.append(el("div", `inner${p.waits ? " waits" : ""}`, p.waits ? `${p.title}: choose one` : p.title), grid);
+    box.append(el("div", `inner${p.waits ? " waits" : ""}`, p.waits ? `${p.title}: choose one` : p.title), grid, ...saidOf(p));
   }
   for (const x of r.results ?? []) {
     if (r.results!.length > 1 || r.picks?.length) box.append(el("div", "inner", x.title));
