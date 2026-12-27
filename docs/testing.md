@@ -450,6 +450,7 @@ Every test of EDGEfactory, with its steps for running again and each run's resul
 | 2026-12-26 | Claude, by script (`node tools/smoke/smoke.mjs embedded`) and unit tests, with stand-ins for OpenAI and EDGEfx | 1 to 3, 5 and 6 passed, and 7 as far as the effect; also with no motion written in one of the two: it says so, and the other can be picked. Not run: a real call, so 4, and the game |
 | 2026-12-27 | The owner, on the Current Tests page, EDGEfactory 0.25.1 | 1 to 6 passed, with the first real calls: the same ring in both, moving as written. Not run yet: 7, which needs the game |
 | 2026-12-27 | The owner, in chat, step 7 | Not through yet. Play in the game said "Waiting for its turn" while the Pick before it waited for a choice, which it did not say: put right in 0.26.1. Then the installed EDGEfx, 0.1.0, was too old, as step 7 needs 0.1.1 |
+| 2026-12-27 | The owner, on the Current Tests page, step 7, with the game in REDcode's tab | **Passed**, so all 7 steps have. The effect came from the Pick through EDGEfx into the running game |
 
 ### Judge (EDGEfactory 0.24.0)
 
