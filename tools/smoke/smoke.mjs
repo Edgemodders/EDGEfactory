@@ -379,12 +379,39 @@ try {
   await ask(`(() => { const s = ${q('#set-size')}; s.value = '1536x1024'; s.dispatchEvent(new Event('input')); })()`);
   check(await until(dirty), 'a choice marks the file changed');
   await shoot('settings.png');
+  const size = () => saved().blocks.find((b) => b.id === 'b2').settings.size;
+  check(await until(async () => size() === '1536x1024' && !(await dirty())), 'and a moment later it is saved by itself');
   await key('z', 2);
   check(await until(() => ask(`${q('#set-size')}.value === '1024x1024'`)), 'Ctrl+Z takes it back, in the panel too');
+  check(await until(async () => size() !== '1536x1024' && !(await dirty())), 'also after that save, and that is saved too');
   await key('y', 2);
   check(await until(() => ask(`${q('#set-size')}.value === '1536x1024'`)), 'Ctrl+Y brings it again');
   await key('Escape');
   check(!(await ask(`${q('#panel')}.classList.contains('open')`)), 'Esc closes the panel');
+
+  // A save by itself while the person goes on: words being typed, and a block being dragged.
+  const words = () => saved().blocks.find((b) => b.id === 'b1').settings.text;
+  await click(...Object.values(await at(block('b1', '.result'))));
+  await ask(`${block('b1', '.result')}.setSelectionRange(1e4, 1e4) ?? 1`);
+  await win.send('Input.insertText', { text: ' with' });
+  check(await until(() => words() === 'a worn military crate with', 40, 50), 'words typed in a block are saved by themselves');
+  await win.send('Input.insertText', { text: ' stencils' });
+  check((await ask(`d.activeElement === ${block('b1', '.result')} && d.activeElement.value`)) === 'a worn military crate with stencils', 'and the typing goes on where it was');
+  await ask("(() => { d.defaultView.rows = [d.querySelector('#palette [data-kind]'), d.querySelector('[data-id=\"b2\"] header')]; return 1; })()");
+  const grip = await at(block('b3', '.title'));
+  await drag(grip, { x: grip.x, y: grip.y - 48 });
+  const held = await ask(`${block('b3')}.style.top`);
+  check(await until(() => words() === 'a worn military crate with stencils', 40, 100), 'a save comes while a block is dragged');
+  await wait(700);
+  check((await ask(`${block('b3')}.style.top`)) === held, 'and the block stays with the pointer');
+  await drop({ x: grip.x, y: grip.y - 48 });
+  check(await until(() => `${saved().blocks.find((b) => b.id === 'b3').y}px` === held), 'let go, it is saved there');
+  await wait(700);
+  check(await ask("d.defaultView.rows.every((r) => r.isConnected)"), 'the drawer and the other blocks were not drawn again by any of it');
+  await key('z', 2);
+  await key('z', 2);
+  await key('z', 2);
+  check(await until(async () => words() === 'a worn military crate' && !(await dirty())), 'and undo goes back past the saves');
 
   // Moving, selecting, removing, undo.
   const place = (id) => ask(`(() => { const s = ${block(id)}.style; return s.left + ' ' + s.top; })()`);
@@ -1236,8 +1263,9 @@ try {
   await press(pipeRow('Kits')); // folded
   await until(async () => !(await boxOf(pipeRow('inner'))));
   const plusSaid = await plus('Kits', 'grouped');
-  check(await listed('grouped', 'the + of Kits') && (await under('grouped')) === 'Kits' && fs.existsSync(path.join(work, 'grouped.factory.json')), `the + of a group makes one in it, beside the others, and opens the group: ${plusSaid.replaceAll('\n', ' ').slice(0, 160)}`);
+  check(await listed('grouped', 'the + of Kits') && (await until(async () => (await under('grouped')) === 'Kits')) && fs.existsSync(path.join(work, 'grouped.factory.json')), `the + of a group makes one in it, beside the others, and opens the group: ${plusSaid.replaceAll('\n', ' ').slice(0, 160)}`);
   check(await until(() => win.run("/^grouped/.test(document.querySelector('.tab.active')?.innerText ?? '')")), 'and its canvas opens');
+  await openPage(); // it takes the focus when it is there, and a box open by then would close
   await plus('Kits', 'grouped');
   check(/in that folder already/.test(await win.run("document.querySelector('.quick-input-widget').innerText")), 'a name that is taken is refused there');
   await key('Escape');

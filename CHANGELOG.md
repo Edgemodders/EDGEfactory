@@ -31,7 +31,8 @@ How to keep it (the Edgemodders convention):
 - Cut, Copy and Paste on the canvas, from the right-click menu or with Ctrl+X, Ctrl+C and Ctrl+V: the blocks selected, with the wires between them, into the same pipeline or another.
 - **Make Pipeline...** in the canvas's right-click menu makes a pipeline of the blocks selected, under a name you give it. It goes on the **Desk**, your own place for pipelines outside any project, at the top of the Pipelines view. The blocks on the canvas stay as they are, or the new pipeline takes their place as one block, with the wires to the rest.
 - **Embedded pipelines**: **Make Pipeline...** can also put the blocks selected inside one block that is only in this pipeline, with no file of its own. They keep their results. A double-click opens it in the same tab, with the way back above it.
-- Each block's settings slide out from the right. Undo, redo and save are the editor's own.
+- Each block's settings slide out from the right. Undo and redo are the editor's own.
+- A pipeline saves itself a second after each change. Undo goes back past it, and the setting **EDGEfactory: Auto Save** turns it off.
 - The side bar lists the pipelines in the open folder and those you made or opened elsewhere, with **New Pipeline...**, and every block, with **Expand All** and **Collapse All**.
 - **Quick access**: drag a block or a pipeline from its drawer onto the canvas's left toolbar, under the line, and it stays there as an icon, on every canvas. Drag it from there onto the paper. A click shows its page; a pipeline's has **Open**, for its own tab. Drag the icons to change their order; **Remove from Quick Access** is in the right-click menu.
 - Every block has an icon of its own, beside its name in the drawers and in the search on the paper. Pipelines share one, and so do blocks of your own.

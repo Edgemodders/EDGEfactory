@@ -23,7 +23,8 @@ A [pipeline](pipelines.html) opens as graph paper. Blocks stand on it, and wires
 | Open an embedded pipeline, and go back | Double-click its block. The way to it is at the top: click a name there, or press Esc with nothing selected |
 | Copy them beside themselves, or remove them | Ctrl+D, Delete |
 | Move and zoom | Drag the paper; the wheel; **Fit** shows every block |
-| Undo, redo, save | Ctrl+Z, Ctrl+Y, Ctrl+S |
+| Undo, redo | Ctrl+Z, Ctrl+Y |
+| Save | By itself, a second after each change. Undo goes back past it. Ctrl+S saves at once. The setting **EDGEfactory: Auto Save** turns it off |
 
 ## Quick access
 

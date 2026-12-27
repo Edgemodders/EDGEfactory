@@ -2,7 +2,7 @@
   "name": "edgefactory",
   "displayName": "EDGEfactory",
   "description": "An AI automation and pipeline builder for Cyberpunk 2077: turn a concept into a game-ready asset, step by step. In early development.",
-  "version": "0.24.0",
+  "version": "0.25.0",
   "publisher": "edgemodders",
   "preview": true,
   "pricing": "Free",
@@ -609,6 +609,12 @@
     "configuration": {
       "title": "EDGEfactory",
       "properties": {
+        "edgefactory.autoSave": {
+          "type": "boolean",
+          "default": true,
+          "scope": "application",
+          "description": "Save a pipeline by itself, a second after each change on its canvas. Undo still works after a save."
+        },
         "edgefactory.spendWithoutAsking": {
           "type": "number",
           "default": 0,

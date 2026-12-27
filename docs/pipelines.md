@@ -62,7 +62,7 @@ A pipeline can be one block in another. **Pipelines**, on the toolbar at the can
 | What | How |
 |---|---|
 | Its ports | Every input in it with no wire into it, and every output with no wire out of it, named after its block, such as "Text to image: References". Two blocks of one name are told apart by their ids |
-| A change to it | Saved, it gives the block its new ports in every pipeline that holds it |
+| A change to it | Once it is saved, which it is by itself, it gives the block its new ports in every pipeline that holds it |
 | Open it | Double-click the block: its canvas shows what the block made, and what you run or pick there is the block's. A strip at the top says so, and **Show Its Own** goes back to the results the pipeline made by itself. Or click the pipeline in the drawer and press **Open**, at the top of its page |
 | In the file | `"kind": "pipeline"`, with the file it uses in `settings.file`, relative to the pipeline that holds it |
 | Running | The blocks in it run as part of the pipeline that holds it. ▶ on the block runs what in it is not done, and when all of it is, all of it again |

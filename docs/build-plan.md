@@ -287,6 +287,18 @@ On EDGEfx's API (EDGEfx #1, built on 2026-12-26 at 09f87c4; its docs/api.md).
 | A name with no letter or digit | Refused here, before EDGEfx is asked: the effect's file is named by them. EDGEfx refuses it too since f767980 |
 | An error about a block's own settings | It stays until they change. Before, it went when the block before it had a new result |
 
+## Auto-save, as built (EDGEfactory 0.25.0)
+
+**The owner's request, 2026-12-27:** a pipeline being edited should save itself every so often.
+
+| Part | How |
+|---|---|
+| When | `src/autoSave.ts`, one for each canvas: a second after the last change, and at least every ten while changes keep coming. Also for changes a run makes, and for a pipeline VS Code brings back with changes not saved |
+| What it is | The document's own save, in the canvas's line of changes, so undo goes on past it. Without a canvas, a pipeline open as text is left to VS Code |
+| When it does not | The text is not a pipeline (half typed, in the text editor). VS Code could not save it: VS Code says why, and it is not tried again until the person has saved it |
+| The page stays still | A save makes every pipeline be read again. The drawer, quick access and the blocks are drawn again only when something other than this pipeline itself changed, so a click under way is not lost |
+| Off | `edgefactory.autoSave`, on by default. VS Code's own Auto Save works beside it |
+
 ## Judge, as built (EDGEfactory 0.24.0)
 
 **The owner's idea, 2026-12-27:** two or more pictures come in, in order, as Text to image's references do. A prompt says what to go by, such as "the more detailed one", and only the one chosen goes on.

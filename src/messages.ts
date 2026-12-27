@@ -107,7 +107,7 @@ export type ToPage =
   /** Goes to a block, such as one with an error. */
   | { type: "reveal"; id: string }
   /** Every block kind there is, and the groups to list them in. With no groups of pipelines, they are still being looked for. */
-  | { type: "catalogue"; kinds: readonly BlockKind[]; groups: Groups; pipes: { kinds: readonly BlockKind[]; groups?: Groups } }
+  | { type: "catalogue"; kinds: readonly BlockKind[]; groups: Groups; pipes: { kinds: readonly BlockKind[]; groups?: Groups; /** Those that cannot be on this canvas: itself, and any that holds it. */ barred?: string[] } }
   | { type: "drawer"; drawer: Drawer }
   /** The quick access tools, for every canvas on this PC; and why one cannot be used on this canvas. */
   | { type: "quick"; kinds: string[]; wrong: Record<string, string> }

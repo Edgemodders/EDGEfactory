@@ -50,6 +50,8 @@ let pipeGroups: Groups | undefined;
 let edition = 0;
 let lastCatalogue = "";
 let lastKinds = "";
+let lastGroups = "";
+let lastQuick = "";
 const selected = new Set<string>();
 let selectedWire: Wire | undefined;
 /** A pointer drag in progress: how it moves and ends. What the extension sends meanwhile waits. */
@@ -145,10 +147,14 @@ window.addEventListener("message", (e: MessageEvent<ToPage>) => {
     setPipelineKinds(m.pipes.kinds);
     groups = m.groups;
     pipeGroups = m.pipes.groups;
-    // The blocks are drawn again only for other kinds, not for another order in the drawers.
-    const kinds = JSON.stringify([m.kinds, m.pipes.kinds]);
+    // The blocks are drawn again only for other kinds, not for another order in the drawers. This pipeline itself, new
+    // at each save, is on neither: what is drawn stays, for a click on it under way.
+    const barred = new Set(m.pipes.barred);
+    const kinds = JSON.stringify([m.kinds, m.pipes.kinds.filter((k) => !barred.has(k.kind))]);
     if (kinds !== lastKinds) edition++;
+    else if (JSON.stringify([m.groups, m.pipes.groups]) === lastGroups && !(pageKind && barred.has(pageKind))) return;
     lastKinds = kinds;
+    lastGroups = JSON.stringify([m.groups, m.pipes.groups]);
     if (drag) listsWait = true;
     else drawPalette();
     if (pageKind && !blockKind(pageKind)) showPage(undefined);
@@ -167,6 +173,9 @@ window.addEventListener("message", (e: MessageEvent<ToPage>) => {
     void palette.offsetWidth;
     document.body.classList.remove("still");
   } else if (m.type === "quick") {
+    const same = JSON.stringify([m, edition]);
+    if (same === lastQuick && m.kinds.join("\n") === quick.join("\n")) return;
+    lastQuick = same;
     quick = m.kinds;
     quickWrong = m.wrong;
     if (drag) listsWait = true;

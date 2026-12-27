@@ -40,7 +40,7 @@ The owner, 2026-12-23: EDGEfactory is **a canvas where a visual pipeline graph i
 | Wires | From an output port to an input port of a type that fits. A wire that does not fit refuses to connect and says why |
 | State on each block | Idle, waiting, running (with progress from the service), done, failed (the reason, until it is cleared or put right; then Resume), **stale** (an input changed since it ran) |
 
-The canvas is a VS Code custom editor for a pipeline file (below): open the file and the canvas opens, saved with Ctrl+S like any file. It wears the EDGE look (the REDnode HUD colours, EDGEfx's buttons). EDGEfactory's side bar lists the pipelines in the open folder and the block kinds.
+The canvas is a VS Code custom editor for a pipeline file (below): open the file and the canvas opens, saved by itself a moment after each change (0.25.0), and with Ctrl+S like any file. It wears the EDGE look (the REDnode HUD colours, EDGEfx's buttons). EDGEfactory's side bar lists the pipelines in the open folder and the block kinds.
 
 ## What travels along a wire
 

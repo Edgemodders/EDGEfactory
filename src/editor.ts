@@ -2,6 +2,7 @@
 // from the page (src/webview/canvas.ts) goes through it, so undo, redo, save and the dirty mark are VS
 // Code's own. The pattern is EDGEspace's level editor.
 import * as vscode from "vscode";
+import { AutoSave } from "./autoSave";
 import { openPage } from "./browser";
 import * as crypto from "node:crypto";
 import * as path from "node:path";
@@ -51,6 +52,7 @@ export class CanvasProvider implements vscode.CustomTextEditorProvider {
     this.last = session;
     this.opened(document.uri);
     const subs = [
+      new AutoSave(document, (work) => session.queue(work)),
       panel.webview.onDidReceiveMessage((m: ToExtension) => session.onMessage(m)),
       vscode.workspace.onDidChangeTextDocument((e) => {
         if (e.document === document && e.contentChanges.length) session.changed();
@@ -284,7 +286,7 @@ class CanvasSession implements Canvas {
     this.post({ type: "load", ack: this.ack, pipeline: whole && pipelineAt(whole, this.scope), error, highest, ...(way.length ? { way: [{ name: whole?.name ?? "" }, ...way], ...(whole ? { outside: outsideOf(whole, this.scope) } : {}) } : {}), ...(state ? { state } : {}), ...(this.document.uri.scheme === "file" ? { folder: path.dirname(this.document.uri.fsPath).split(path.sep).join("/") } : {}) });
   }
 
-  private queue(work: () => PromiseLike<unknown> | void): void {
+  queue(work: () => PromiseLike<unknown> | void): void {
     this.tail = this.tail.then(work).then(undefined, (err: Error) => this.post({ type: "refused", text: err.message }));
   }
 
