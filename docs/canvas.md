@@ -94,7 +94,7 @@ OpenAI lists no price for a picture of 2048 by 2048. The figure is what EDGEfab'
 
 | | |
 |---|---|
-| What goes in | Pictures, views, effect pictures, effects and words, from any number of blocks. Of each block it looks at every result made with its present settings, and the one you chose there. 12 at most in all, the newest first |
+| What goes in | Pictures, views, effect pictures, effects and words, from any number of blocks. Of each block it looks at every result made with its present settings, and the one you chose there. 12 at most in all: of a block with more than its share, the newest |
 | The numbers | Each has a number, in the order of the wires: `Image 1`, `Image 2`. What you write can name them. Drag the inputs in the block's settings to change the order |
 | What it shows | The one it chose is framed, and the block says why in a sentence |
 | When you do not agree | Click another one: that goes on instead. A click on the model's own takes that back. Neither asks the model again |
