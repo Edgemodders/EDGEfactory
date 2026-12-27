@@ -351,6 +351,7 @@ Every test of EDGEfactory, with its steps for running again and each run's resul
 | 2026-12-26 | Claude, by script (`node tools/smoke/smoke.mjs pipes`) | 1 to 4 passed: each was listed in under a tenth of a second. On 0.16.3, one made on the Desk with **New Pipeline...** was not listed |
 | 2026-12-27 | The owner, on the Current Tests page, EDGEfactory 0.24.0 | 1 to 3 passed. **4 failed:** one made in Documents did not show at once. The list had about 16 rows by then and the view room for about 10, so its row was most likely below those in sight. Since 0.25.1 the view goes to a new pipeline and selects it. 4 is to be run again |
 | 2026-12-27 | Claude, by script (`node tools/smoke/smoke.mjs pipes`) on 0.25.1, with 20 pipelines more than fit and one made outside the open folder | 4 passed: scrolled to and selected |
+| 2026-12-27 | The owner, on the Current Tests page, EDGEfactory 0.25.1, step 4 | **Passed**, so all 4 steps have |
 
 ### Effect pictures (EDGEfactory 0.18.0)
 
@@ -388,6 +389,7 @@ Every test of EDGEfactory, with its steps for running again and each run's resul
 | Run | By | Result |
 |---|---|---|
 | 2026-12-26 | Claude, by script (`node tools/smoke/smoke.mjs embedded`) and unit tests, with a stand-in for OpenAI | 1 to 4 passed, 4 with an effect picture in place of the views; also from a pipeline block. Not run: a real call |
+| 2026-12-27 | The owner, on the Current Tests page | **Passed**, all 5 steps |
 
 ### Connect an Assistant (EDGEfactory 0.23.0)
 
@@ -407,6 +409,7 @@ Every test of EDGEfactory, with its steps for running again and each run's resul
 |---|---|---|
 | 2026-12-27 | Claude, by script (`node tools/smoke/smoke.mjs blocks`) and unit tests on 0.23.0, with a settings folder and commands of their own | 1 passed, and 4 for Cursor in the editor and for all five by unit tests; also a file with comments, a read-only one and a folder in its place, which stay as they are. Not run: your own settings files, and 5 |
 | 2026-12-26 | Claude, by script (`node tools/smoke/smoke.mjs blocks`) and unit tests on 0.20.0, with a settings folder and commands of their own | 1 passed. 2 by unit tests with stand-in commands: what is run, in which order, and every refusal. Not run: a Connect row in the editor, as that writes your settings, and 3 |
+| 2026-12-27 | The owner, on the Current Tests page | **Passed**, all 5 steps, with their own settings |
 
 ### Effects in the game (EDGEfactory 0.21.0)
 
@@ -487,6 +490,7 @@ Every test of EDGEfactory, with its steps for running again and each run's resul
 | Run | By | Result |
 |---|---|---|
 | 2026-12-27 | Claude, by script (`node tools/smoke/smoke.mjs canvas`) | A choice, words and a move are saved by themselves; typing and a drag go on through a save; undo goes back past three of them. Not run: the owner's |
+| 2026-12-27 | The owner, on the Current Tests page | **Passed**, all 5 steps |
 
 ### Run On (EDGEfactory 0.26.0)
 
@@ -505,6 +509,7 @@ Every test of EDGEfactory, with its steps for running again and each run's resul
 | Run | By | Result |
 |---|---|---|
 | 2026-12-27 | Claude, by script (`node tools/smoke/smoke.mjs judge`) and unit tests, with a stand-in for OpenAI | 2 passed, from a Judge to Upscale, and where the button is and is not, by unit tests. Not run: 1, 3 and 4 as written, and 5, the owner's |
+| 2026-12-27 | The owner, on the Current Tests page | **Passed**, all 5 steps |
 
 ### Yes or No (EDGEfactory 0.27.0)
 

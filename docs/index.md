@@ -32,14 +32,14 @@ As of 2026-12-26. Each phase ends with a hand test by the owner.
 | Google Gemini | Done 2026-12-26 (EDGEfactory 0.12.0), Text to image's second service; the hand test passed ([Tests](testing.html)) |
 | Filter | Built 2026-12-26 (EDGEfactory 0.15.0), the owner's rule for every EDGE tool: a Filter on both side bar lists and in the drawers; the hand test passed 2026-12-27 ([Tests](testing.html)) |
 | Quick access and icons | Built 2026-12-26 (EDGEfactory 0.16.0): the owner's idea, blocks and pipelines kept on the canvas's toolbar, and an icon for every block; the hand test passed 2026-12-27 ([Tests](testing.html)) |
-| New pipeline in a group | Built 2026-12-26 (EDGEfactory 0.17.0): the owner's request, with a new pipeline on the Desk listed at once; the hand test's last step failed 2026-12-27, put right in 0.25.1 and to be run again ([Tests](testing.html)) |
-| Run from Here | Built 2026-12-26 (EDGEfactory 0.19.0), agreed with the owner: a block and every one after it, in one run; the hand test not run ([Tests](testing.html)) |
-| Connect an Assistant | Built 2026-12-26 (EDGEfactory 0.20.0), the owner's pattern for every EDGE tool: Claude Code and Codex; Claude Desktop, Gemini CLI, Cursor, Windsurf and OpenCode since 2026-12-27 (EDGEfactory 0.23.0); the hand test not run ([Tests](testing.html)) |
+| New pipeline in a group | Built 2026-12-26 (EDGEfactory 0.17.0): the owner's request, with a new pipeline on the Desk listed at once; the hand test passed 2026-12-27, its last step on 0.25.1 ([Tests](testing.html)) |
+| Run from Here | Built 2026-12-26 (EDGEfactory 0.19.0), agreed with the owner: a block and every one after it, in one run; the hand test passed 2026-12-27 ([Tests](testing.html)) |
+| Connect an Assistant | Built 2026-12-26 (EDGEfactory 0.20.0), the owner's pattern for every EDGE tool: Claude Code and Codex; Claude Desktop, Gemini CLI, Cursor, Windsurf and OpenCode since 2026-12-27 (EDGEfactory 0.23.0); the hand test passed 2026-12-27 ([Tests](testing.html)) |
 | F3 Images to a model | In progress, its plan agreed 2026-12-25. Edit image and Image to views built (EDGEfactory 0.14.0), the hand test passed 2026-12-27 ([Tests](testing.html)); next Image to 3D |
 | EDGEfx's blocks | In progress. Effect picture built 2026-12-26 (EDGEfactory 0.18.0), the hand test passed 2026-12-27 ([Tests](testing.html)). Effect, Change effect and Play in the game built 2026-12-26 (EDGEfactory 0.21.0) on EDGEfx's API, the hand test not run. Effect design, Animate effect and a Pick among several blocks built 2026-12-26 (EDGEfactory 0.22.0), the hand test passed 2026-12-27 |
 | Judge | Built 2026-12-27 (EDGEfactory 0.24.0), the owner's idea: a model chooses the best of several results by what you write; the hand test not run ([Tests](testing.html)) |
-| Auto-save | Built 2026-12-27 (EDGEfactory 0.25.0), the owner's request: a pipeline saves itself a second after each change; the hand test not run ([Tests](testing.html)) |
-| Run On | Built 2026-12-27 (EDGEfactory 0.26.0), agreed with the owner: a finished block offers to run what comes after it; the hand test not run ([Tests](testing.html)) |
+| Auto-save | Built 2026-12-27 (EDGEfactory 0.25.0), the owner's request: a pipeline saves itself a second after each change; the hand test passed 2026-12-27 ([Tests](testing.html)) |
+| Run On | Built 2026-12-27 (EDGEfactory 0.26.0), agreed with the owner: a finished block offers to run what comes after it; the hand test passed 2026-12-27 ([Tests](testing.html)) |
 | Yes or No | Built 2026-12-27 (EDGEfactory 0.27.0), the owner's idea: a model answers your question about what comes in, and the flow goes one way or the other; the hand test not run ([Tests](testing.html)) |
 | Project: Pack; Game | Planned, the owner's ideas of 2026-12-27. Game is a live picture of the running game in a block |
 | F4 to F6 | Planned: into the game, the rest of agents, other tools' blocks |
