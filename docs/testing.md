@@ -448,6 +448,7 @@ Every test of EDGEfactory, with its steps for running again and each run's resul
 | Run | By | Result |
 |---|---|---|
 | 2026-12-26 | Claude, by script (`node tools/smoke/smoke.mjs embedded`) and unit tests, with stand-ins for OpenAI and EDGEfx | 1 to 3, 5 and 6 passed, and 7 as far as the effect; also with no motion written in one of the two: it says so, and the other can be picked. Not run: a real call, so 4, and the game |
+| 2026-12-27 | The owner, on the Current Tests page, EDGEfactory 0.25.1 | 1 to 6 passed, with the first real calls: the same ring in both, moving as written. Not run yet: 7, which needs the game |
 
 ### Judge (EDGEfactory 0.24.0)
 
