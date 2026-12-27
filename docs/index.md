@@ -34,7 +34,7 @@ As of 2026-12-26. Each phase ends with a hand test by the owner.
 | Quick access and icons | Built 2026-12-26 (EDGEfactory 0.16.0): the owner's idea, blocks and pipelines kept on the canvas's toolbar, and an icon for every block; the hand test not run ([Tests](testing.html)) |
 | New pipeline in a group | Built 2026-12-26 (EDGEfactory 0.17.0): the owner's request, with a new pipeline on the Desk listed at once; the hand test not run ([Tests](testing.html)) |
 | Run from Here | Built 2026-12-26 (EDGEfactory 0.19.0), agreed with the owner: a block and every one after it, in one run; the hand test not run ([Tests](testing.html)) |
-| Connect an Assistant | Built 2026-12-26 (EDGEfactory 0.20.0), the owner's pattern for every EDGE tool: Claude Code and Codex; the hand test not run ([Tests](testing.html)) |
+| Connect an Assistant | Built 2026-12-26 (EDGEfactory 0.20.0), the owner's pattern for every EDGE tool: Claude Code and Codex; Claude Desktop, Gemini CLI, Cursor, Windsurf and OpenCode since 2026-12-27 (EDGEfactory 0.23.0); the hand test not run ([Tests](testing.html)) |
 | F3 Images to a model | In progress, its plan agreed 2026-12-25. Edit image and Image to views built (EDGEfactory 0.14.0), the hand test not run ([Tests](testing.html)); next Image to 3D |
 | EDGEfx's blocks | In progress. Effect picture built 2026-12-26 (EDGEfactory 0.18.0), the hand test not run ([Tests](testing.html)). Effect, Change effect and Play in the game built 2026-12-26 (EDGEfactory 0.21.0) on EDGEfx's API, the hand test not run. Effect design, Animate effect and a Pick among several blocks built 2026-12-26 (EDGEfactory 0.22.0), the hand test not run |
 | F4 to F6 | Planned: into the game, the rest of agents, other tools' blocks |

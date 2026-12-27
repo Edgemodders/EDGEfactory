@@ -25,7 +25,8 @@ export function activate(context: vscode.ExtensionContext): void {
   const blocks = vscode.window.createTreeView<Row>("edgefactory.blocks", { treeDataProvider: rows, dragAndDropController: rows, canSelectMany: true });
   const properties = new PropertiesView(context, catalogue);
   const chosen = blocks.onDidChangeSelection((e) => properties.choose(e.selection.find((r): r is BlockKind => typeof r !== "string")));
-  installServer(context.extensionPath, log);
+  // Not from an F5 window: the assistant's server stays the installed EDGEfactory's until a row of Connect an Assistant is picked.
+  if (context.extensionMode !== vscode.ExtensionMode.Development) installServer(context.extensionPath, log);
   const command = (id: string, run: (...args: any[]) => unknown) => vscode.commands.registerCommand(id, run);
   /** The file a command is for: the row it was pressed on, or the tab in front. */
   const target = (uri?: vscode.Uri) => {

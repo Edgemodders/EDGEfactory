@@ -76,7 +76,8 @@ const standIn = http.createServer((req, res) => {
 await new Promise((r) => standIn.listen(0, '127.0.0.1', r));
 // The blocks folder and the MCP server's fixed place are under it: not this user's.
 env.LOCALAPPDATA = path.join(T, 'local');
-// Connect an Assistant looks for the assistants' settings here, never in this user's own. No Connect row is pressed.
+// Connect an Assistant looks for the assistants' settings here, never in this user's own. Of its rows only
+// Connect Cursor is pressed, which writes a file there: Claude Code's and Codex's run their real commands.
 env.EDGEFACTORY_CONNECT_HOME = path.join(T, 'home');
 env.EDGEFACTORY_IMAGES = `http://127.0.0.1:${standIn.address().port}`;
 const dirs = ['--user-data-dir', path.join(T, 'ud'), '--extensions-dir', path.join(T, 'ex')];
@@ -596,11 +597,25 @@ try {
   await shoot('menu.png');
   fs.mkdirSync(path.join(env.EDGEFACTORY_CONNECT_HOME, '.codex'), { recursive: true });
   fs.writeFileSync(path.join(env.EDGEFACTORY_CONNECT_HOME, '.claude.json'), JSON.stringify({ mcpServers: { edgefactory: {} } }));
+  const cursorFile = path.join(env.EDGEFACTORY_CONNECT_HOME, '.cursor', 'mcp.json');
+  fs.mkdirSync(path.dirname(cursorFile), { recursive: true });
+  fs.writeFileSync(cursorFile, JSON.stringify({ mcpServers: { mine: { command: 'x' } } }));
   await press(menuItem('Connect an Assistant'));
   const offers = () => win.run("[...document.querySelectorAll('.quick-input-widget .monaco-list-row')].map((e) => [e.querySelector('.label-name')?.innerText.trim(), e.querySelector('.label-description')?.innerText.trim()].filter(Boolean).join(': ')).join('; ')");
-  check(await until(async () => /^Connect Claude Code: connected; Connect Codex.*; Copy the Claude Code command: .*; Copy the Codex command: .*; Copy a JSON entry: .*; Reveal the server file: /.test(await offers()), 60), `Connect an Assistant has a row for each assistant found, and says how each is connected: ${(await offers()).slice(0, 260)}`);
+  check(await until(async () => /^Connect Claude Code: connected; Connect Codex.*; Connect Cursor; Copy the Claude Code command: .*; Copy the Codex command: .*; Copy the Cursor entry: .*; Copy a JSON entry: .*; Reveal the server file: /.test(await offers()), 60), `Connect an Assistant has a row for each assistant found, and says how each is connected: ${(await offers()).slice(0, 260)}`);
   await shoot('connect.png');
-  await key('Escape');
+  // Pressed only when the row says that it writes in this test's own folder.
+  const cursorRow = "[...document.querySelectorAll('.quick-input-widget .monaco-list-row')].find((e) => e.innerText.trim().startsWith('Connect Cursor'))";
+  const says = await win.run(`${cursorRow}?.innerText ?? ''`);
+  const ours = says.includes(cursorFile);
+  check(ours, `Connect Cursor says which file it writes: ${says.replace(/\s+/g, ' ').slice(0, 200)}`);
+  if (ours) {
+    await press(cursorRow);
+    const servers = await until(() => { try { const s = JSON.parse(fs.readFileSync(cursorFile, 'utf8')).mcpServers; return s.edgefactory && s; } catch { return undefined; } });
+    check(servers?.mine && fs.existsSync(servers.edgefactory.args[0]), 'pressed, EDGEfactory is in it beside what was there, with a server file that is there');
+    check(fs.readdirSync(path.dirname(cursorFile)).some((f) => /^mcp\.json\.\d{14}\.edgefactory-backup$/.test(f)), 'and the file as it was is kept');
+    await shoot('connected.png');
+  } else await key('Escape');
   await inHeader('More Actions');
   await until(() => boxOf(menuItem('Show Groups')));
   await press(menuItem('Show Groups'));

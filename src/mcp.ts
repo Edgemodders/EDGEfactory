@@ -1,6 +1,6 @@
 // EDGEfactory's MCP server for assistants ships inside the extension (dist/mcp/edgefactory-mcp.cjs, built by
-// esbuild.mjs from src/mcp-server.ts). On start the extension copies it to a fixed path in EDGEfactory's own
-// folder, so a Claude Code registration survives updates and each update refreshes the file. It also
+// esbuild.mjs from src/mcp-server.ts). On start the extension, but not one in an
+// F5 window, copies it to a fixed path in EDGEfactory's own folder, so a Claude Code registration survives updates and each update refreshes the file. It also
 // registers the server with VS Code's own MCP support where the editor has it (1.101 and later). "Connect an
 // Assistant (MCP)..." registers it with each assistant found on the PC (connect.ts), or copies the command or a
 // JSON entry for other clients. Taken from EDGEfx's src/mcp.ts (MIT, Edgemodders). No keys are passed.
@@ -10,7 +10,7 @@ import { exec, execFile } from "node:child_process";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
-import { Assistant, Run, SERVER, addLine, connect, findAssistants, stateOf } from "./connect";
+import { Assistant, Run, SERVER, addLine, connect, findAssistants, stateOf, titled, withCommands } from "./connect";
 
 type Log = (line: string) => void;
 
@@ -73,24 +73,24 @@ function runner(): Promise<{ command: string; env: Record<string, string> }> {
 }
 
 /**
- * "Connect an Assistant (MCP)...": a "Connect ..." row for each assistant found on the PC (Claude Code and Codex, each
- * through its own command), a "Copy the ... command" row for each, then the rows for any MCP client, last. The owner's
- * yes of 2026-12-26 for every EDGE tool, with EDGEchat's point: a plugin that already carries the server is said, and
+ * "Connect an Assistant (MCP)...": a "Connect ..." row for each assistant found on the PC (Claude Code and Codex through
+ * their own commands, five more by an entry in their settings file), a row to copy each one's command or entry, then the
+ * rows for any MCP client, last. The owner's yes of 2026-12-26 for every EDGE tool, with EDGEchat's point: a plugin that already carries the server is said, and
  * nothing is added beside it. The detection and the commands are in src/connect.ts. EDGEFACTORY_CONNECT_HOME points it at a
  * scratch home folder, for tests.
  */
 export async function connectAssistant(context: vscode.ExtensionContext, out: vscode.OutputChannel): Promise<void> {
   const log: Log = (line) => out.appendLine(line);
-  installServer(context.extensionPath, log);
-  const file = serverFile();
-  if (!fs.existsSync(file)) {
+  if (!fs.existsSync(path.join(context.extensionPath, "dist", "mcp", "edgefactory-mcp.cjs"))) {
     void vscode.window.showErrorMessage("EDGEfactory: the MCP server file is missing. Reinstall EDGEfactory, then try again.");
     return;
   }
+  const file = serverFile();
   const home = process.env.EDGEFACTORY_CONNECT_HOME || os.homedir();
   const folder = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
-  const shell: Run = (line, cwd) =>
+  const plain: Run = (line, cwd) =>
     new Promise((resolve) => exec(line, { windowsHide: true, timeout: 60000, ...(cwd ? { cwd } : {}) }, (err, stdout, stderr) => resolve({ ok: !err, out: `${stdout}${stderr}`.trim() })));
+  const shell = await withCommands(home, plain);
   const [run, found] = await Promise.all([runner(), findAssistants(home, shell, folder)]);
   const editorsNode = run.command === process.execPath;
   // What the editor's own registration gives, said only where it is true: VS Code's own chat reads it, and only with
@@ -106,15 +106,26 @@ export async function connectAssistant(context: vscode.ExtensionContext, out: vs
         ? `Every tool runs twice. Pick it for the line that removes EDGEfactory's own entry, leaving the plugin's.`
         : a.connected.plugin
         ? `Nothing to do: the plugin brings EDGEfactory's tools to ${a.name}. A second registration would run every tool twice.`
+        : a.config
+        ? `Writes EDGEfactory's entry into ${a.config}, after keeping a copy of the file beside it. Every other entry stays.`
         : `Registers EDGEfactory for every ${a.name} session, replacing an older registration. Then start a new ${a.name} session.`,
       act: "connect", who: a,
     })),
-    ...found.filter((a) => !a.connected.plugin).map((a): Row => ({ label: `$(terminal) Copy the ${a.name} command`, description: "to run it yourself", detail: "The same registration, as one line to paste in a terminal.", act: "copy", who: a })),
+    ...found.filter((a) => !a.connected.plugin).map((a): Row => a.config
+      ? { label: `$(json) Copy the ${a.name} entry`, description: "to add it yourself", detail: `The same entry, to paste into ${path.basename(a.config)}.`, act: "copy", who: a }
+      : { label: `$(terminal) Copy the ${a.name} command`, description: "to run it yourself", detail: "The same registration, as one line to paste in a terminal.", act: "copy", who: a }),
     { label: "$(json) Copy a JSON entry", description: "for other MCP clients", detail: "The server entry for a client's MCP settings file.", act: "json" },
     { label: "$(file) Reveal the server file", description: file, detail: "Any MCP client can run it with Node 20 or later.", act: "reveal" },
   ];
   const picked = await vscode.window.showQuickPick(rows, { title: "EDGEfactory: Connect an Assistant (MCP)", placeHolder: inEditor });
   if (!picked) return;
+  // Put in place only now, for the pick that uses it: an F5 window opening the list does not change the server the
+  // modder's assistant runs (EDGEfab's b90ce1d).
+  installServer(context.extensionPath, log);
+  if (!fs.existsSync(file)) {
+    void vscode.window.showErrorMessage(`EDGEfactory: the MCP server could not be put at ${file}. The output says why.`);
+    return;
+  }
   const node = editorsNode ? " It runs with VS Code's own Node, since Node 20 or later isn't on the PATH: connect again if VS Code moves." : "";
 
   if (picked.act === "reveal") {
@@ -130,12 +141,12 @@ export async function connectAssistant(context: vscode.ExtensionContext, out: vs
   const line = addLine(a.id, run, file);
   if (picked.act === "copy") {
     await vscode.env.clipboard.writeText(line);
-    void vscode.window.showInformationMessage(`Copied. Paste it in a terminal, then start a new ${a.name} session.${node}`);
+    void vscode.window.showInformationMessage(a.config ? `Copied. Add it to ${a.config}, then start ${a.name} again.${node}` : `Copied. Paste it in a terminal, then start a new ${a.name} session.${node}`);
     log(`MCP: ${line}`);
     return;
   }
 
-  log(`MCP: ${line}`);
+  log(a.config ? `MCP: EDGEfactory's entry for ${a.config}` : `MCP: ${line}`);
   const result = await connect(a, shell, run, file, folder);
   if (result.removed.length) log(`MCP: removed EDGEfactory's earlier registration with ${a.name} (${result.removed.join(", ")})`);
   log(`MCP: ${result.said}`);
@@ -149,10 +160,11 @@ export async function connectAssistant(context: vscode.ExtensionContext, out: vs
       return;
     }
     // Connected twice: the modder's own entry is theirs to remove, so the line is only copied.
-    if ((await vscode.window.showWarningMessage(`EDGEfactory: ${result.said}`, "Copy the Remove Command")) === "Copy the Remove Command") await vscode.env.clipboard.writeText(result.copy);
+    if ((await vscode.window.showWarningMessage(titled(result.said), "Copy the Remove Command")) === "Copy the Remove Command") await vscode.env.clipboard.writeText(result.copy);
     return;
   }
-  const choice = await vscode.window.showWarningMessage(`EDGEfactory: ${result.said}`, "Copy the Command", "Show Log");
-  if (choice === "Copy the Command") await vscode.env.clipboard.writeText(line);
+  const copyIt = a.config ? "Copy the Entry" : "Copy the Command";
+  const choice = await vscode.window.showWarningMessage(titled(result.said), copyIt, "Show Log");
+  if (choice === copyIt) await vscode.env.clipboard.writeText(result.copy ?? line);
   if (choice === "Show Log") out.show();
 }

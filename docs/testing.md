@@ -12,7 +12,7 @@ Every test of EDGEfactory, with its steps for running again and each run's resul
 |---|---|
 | `npm run typecheck` | The extension's types |
 | `npm run build` | The bundle |
-| `npm test` | Unit tests in `test/` (93 at 0.22.0): the pipeline file, every check, the block catalogue, the changes, the canvas's sums; the runner (order, side by side, failures, Pick, Stop, the spend check, out of date), the results folder, Upscale, OpenAI's calls against a stand-in on this PC; the groups, a person's own blocks and their scripts, and the MCP server as an assistant's client talks to it |
+| `npm test` | Unit tests in `test/` (98 at 0.23.0): the pipeline file, every check, the block catalogue, the changes, the canvas's sums; the runner (order, side by side, failures, Pick, Stop, the spend check, out of date), the results folder, Upscale, OpenAI's calls against a stand-in on this PC; the groups, a person's own blocks and their scripts, and the MCP server as an assistant's client talks to it |
 | `npm run package`, then `npm run smoke` | Four parts of about a minute or less each (canvas, blocks, pipes, embedded), on this PC only: the packaged extension in a VS Code of its own with the REDnode HUD theme, laying out the owner's example with the mouse and the keyboard, then saving, closing and opening it again, and running a second pipeline against a stand-in for the image service; then groups, a block's properties, and a block made and changed over MCP (`tools/smoke/smoke.mjs`). Its blocks folder is its own, never this user's. Pictures in `.vscode-test/smoke/` |
 
 ## Hand tests
@@ -383,21 +383,24 @@ Every test of EDGEfactory, with its steps for running again and each run's resul
 |---|---|---|
 | 2026-12-26 | Claude, by script (`node tools/smoke/smoke.mjs embedded`) and unit tests, with a stand-in for OpenAI | 1 to 4 passed, 4 with an effect picture in place of the views; also from a pipeline block. Not run: a real call |
 
-### Connect an Assistant (EDGEfactory 0.20.0)
+### Connect an Assistant (EDGEfactory 0.23.0)
 
 **Cost:** nothing.
 
-**Before:** close the test window and press F5 again. Step 2 writes to your own Claude Code settings, through its `claude` command; it takes the place of the entry you made in Blocks and groups, step 6.
+**Before:** close the test window and press F5 again. Step 2 writes to your own Claude Code settings, through its `claude` command; it takes the place of the entry you made in Blocks and groups, step 6. Step 4 writes to the settings file of each app you pick, and keeps a copy of the file as it was beside it.
 
 | # | Do | Should see |
 |---|---|---|
-| 1 | In the Blocks view's **...** menu press **Connect an Assistant (MCP)...** | A **Connect** row for each assistant on this PC: Claude Code, and Codex if you have it. Each says **connected** when it is. Below them a row to copy each command, then **Copy a JSON entry** and **Reveal the server file** |
+| 1 | In the Blocks view's **...** menu press **Connect an Assistant (MCP)...** | A **Connect** row for each assistant on this PC, of Claude Code, Codex, Claude Desktop, Gemini CLI, Cursor, Windsurf and OpenCode. Each says **connected** when it is. Below them a row to copy each one's command or entry, then **Copy a JSON entry** and **Reveal the server file** |
 | 2 | Press **Connect Claude Code** | A message says EDGEfactory is connected. Opened again, the row says **connected** |
 | 3 | Start a new Claude Code session and ask "Which EDGEfactory blocks are there?" | It lists them, EDGEfx's among them |
+| 4 | Press the **Connect** row of each of the other apps you use | A message says EDGEfactory is connected, in which file its entry is, and the name of the copy. Opened again, the row says **connected** |
+| 5 | Quit one of those apps, start it again and ask the same | It lists the blocks. What you had connected in that app before still works |
 
 | Run | By | Result |
 |---|---|---|
-| 2026-12-26 | Claude, by script (`node tools/smoke/smoke.mjs blocks`) and unit tests, with a settings folder and commands of their own | 1 passed. 2 by unit tests with stand-in commands: what is run, in which order, and every refusal. Not run: a Connect row in the editor, as that writes your settings, and 3 |
+| 2026-12-27 | Claude, by script (`node tools/smoke/smoke.mjs blocks`) and unit tests on 0.23.0, with a settings folder and commands of their own | 1 passed, and 4 for Cursor in the editor and for all five by unit tests; also a file with comments, a read-only one and a folder in its place, which stay as they are. Not run: your own settings files, and 5 |
+| 2026-12-26 | Claude, by script (`node tools/smoke/smoke.mjs blocks`) and unit tests on 0.20.0, with a settings folder and commands of their own | 1 passed. 2 by unit tests with stand-in commands: what is run, in which order, and every refusal. Not run: a Connect row in the editor, as that writes your settings, and 3 |
 
 ### Effects in the game (EDGEfactory 0.21.0)
 
