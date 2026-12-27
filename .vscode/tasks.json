@@ -7,6 +7,19 @@
       "script": "build",
       "problemMatcher": [],
       "presentation": { "reveal": "silent" }
+    },
+    {
+      "label": "build edgefx beside it",
+      "type": "shell",
+      "command": "npm run build",
+      "options": { "cwd": "${workspaceFolder}/../EDGEfx" },
+      "problemMatcher": [],
+      "presentation": { "reveal": "silent" }
+    },
+    {
+      "label": "build edgefactory and edgefx",
+      "dependsOn": ["build edgefactory", "build edgefx beside it"],
+      "problemMatcher": []
     }
   ]
 }

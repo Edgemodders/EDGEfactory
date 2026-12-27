@@ -8,6 +8,15 @@
       "args": ["--extensionDevelopmentPath=${workspaceFolder}"],
       "outFiles": ["${workspaceFolder}/dist/**/*.js"],
       "preLaunchTask": "build edgefactory"
+    },
+    {
+      // EDGEfx from the folder beside this one, in place of the installed one: for its blocks.
+      "name": "Run EDGEfactory with EDGEfx",
+      "type": "extensionHost",
+      "request": "launch",
+      "args": ["--extensionDevelopmentPath=${workspaceFolder}", "--extensionDevelopmentPath=${workspaceFolder}/../EDGEfx"],
+      "outFiles": ["${workspaceFolder}/dist/**/*.js", "${workspaceFolder}/../EDGEfx/dist/**/*.js"],
+      "preLaunchTask": "build edgefactory and edgefx"
     }
   ]
 }

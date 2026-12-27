@@ -24,7 +24,7 @@ npm run build       # bundles src/ to dist/extension.js
 npm test            # unit tests (test/*.test.ts)
 ```
 
-Press **F5** with the repository open in VS Code to run the extension in an Extension Development Host: **Run EDGEfactory** in `.vscode/launch.json` builds first. The **Check** workflow typechecks, builds and tests every push to `main`.
+Press **F5** with the repository open in VS Code to run the extension in an Extension Development Host: **Run EDGEfactory** in `.vscode/launch.json` builds first. **Run EDGEfactory with EDGEfx** also builds the EDGEfx in the folder beside this one, `../EDGEfx`, on the branch it is on, and runs it in place of the installed one: for the effect blocks, when they need an EDGEfx that is not released. The **Check** workflow typechecks, builds and tests every push to `main`.
 
 ## Package and release
 
