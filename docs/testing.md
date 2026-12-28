@@ -431,6 +431,8 @@ Every test of EDGEfactory, with its steps for running again and each run's resul
 | Run | By | Result |
 |---|---|---|
 | 2026-12-26 | Claude, by script (`node tools/smoke/smoke.mjs embedded` and `blocks`) and unit tests, with a stand-in for EDGEfx; and once with EDGEfx's own code at 207e14b, the real REDbridge and the game's files, with a stand-in for the running game | 1, 2, 4 and 6 passed with the stand-in: the picture plays in its colour and time, the effect is played once, Stop, and Live. With the real EDGEfx: an effect from an effect picture, a copy twice as large in red, the game's fire in blue, and one with no picture were made, one was packed to be played, and all read back. Not run: anything in the running game, so 2 to 8 there |
+| 2026-12-27 | The owner, on the Current Tests page | 1 to 5 passed, in the running game. Left: 6 and 7 |
+| 2026-12-28 | Claude (EDGEweb's session), by script, EDGEfactory 0.27.0 with EDGEfx 0.1.1 from its folder, the game closed; an Effect from Fire, medium | **8 passed**, twice: the block turned red and said "The game is not running with REDnode.", also with a file left behind by a closed game |
 
 ### Variations of an effect (EDGEfactory 0.22.0)
 
