@@ -10,10 +10,12 @@ import { PORT_TYPES } from "../core/types";
 /** What a block's runner made, before it has a place. */
 export interface Made {
   /** Bytes, words, or a file already in the result's own folder (`room`). None: a block that only does something. */
-  outputs: Record<string, { type: Value["type"]; bytes: Uint8Array; ending: string } | { type: "text"; text: string } | { type: Value["type"]; file: string; look?: Value["look"] }>;
+  outputs: Record<string, { type: Value["type"]; bytes: Uint8Array; ending: string } | { type: "text"; text: string } | { type: Value["type"]; file: string; look?: Value["look"]; picture?: string }>;
   service?: string;
   model?: string;
   usd?: number;
+  credits?: number;
+  plan?: Take["plan"];
   note?: string;
 }
 
@@ -31,12 +33,18 @@ function folderName(block: string): string | undefined {
   return /^[a-z0-9_-]{1,64}$/i.test(block) && !/^(con|prn|aux|nul|com\d|lpt\d)$/i.test(block) ? block : undefined;
 }
 
+/** In a block's folder: what it began at a service and has not fetched. */
+const BEGUN = "begun.json";
+
 const numberOf = (take: string): number => Number(/^t(\d{1,9})$/.exec(take)?.[1] ?? 0);
 
 export class Store {
   private readonly blocks = new Map<string, Take[]>();
   /** The highest take number given out for a block, one being made included. */
   private readonly last = new Map<string, number>();
+
+  /** What each block began at a service and has not fetched, by the block's key then. */
+  private readonly begun = new Map<string, Record<string, Record<string, unknown>>>();
 
   /** With no folder (a pipeline that is not a file on this PC) there are no results and none can be kept. */
   constructor(readonly folder: string | undefined) {}
@@ -112,6 +120,37 @@ export class Store {
     await fs.promises.rm(room.folder, { recursive: true, force: true });
   }
 
+  /** What a block began for this key at a service, which takes minutes, and has not fetched: it may be paid for. */
+  left(block: string, key: string): Record<string, unknown> | undefined {
+    let all = this.begun.get(block);
+    if (!all) {
+      all = {};
+      try {
+        const raw = JSON.parse(fs.readFileSync(path.join(this.folder ?? "", folderName(block) ?? "", BEGUN), "utf8"));
+        if (this.folder && folderName(block)) for (const [k, v] of Object.entries(raw)) if (v && typeof v === "object") all[k] = v as Record<string, unknown>;
+      } catch {
+        // none
+      }
+      this.begun.set(block, all);
+    }
+    return Object.prototype.hasOwnProperty.call(all, key) ? all[key] : undefined;
+  }
+
+  /** Keeps what a block began, or with nothing given, forgets it. On disk before it answers: the editor may close. */
+  async hold(block: string, key: string, what?: Record<string, unknown>): Promise<void> {
+    this.left(block, key);
+    const all = this.begun.get(block)!;
+    if (what) all[key] = what;
+    else delete all[key];
+    const name = folderName(block);
+    if (!this.folder || !name) return;
+    const file = path.join(this.folder, name, BEGUN);
+    if (!Object.keys(all).length) return fs.promises.rm(file, { force: true });
+    await fs.promises.mkdir(path.dirname(file), { recursive: true });
+    await fs.promises.writeFile(`${file}.new`, `${JSON.stringify(all, null, 2)}\n`);
+    await fs.promises.rename(`${file}.new`, file);
+  }
+
   /** Lets go of what a block that gives nothing has done. */
   forget(block: string): void {
     this.blocks.set(block, this.takes(block).filter((t) => Object.keys(t.outputs).length));
@@ -121,9 +160,9 @@ export class Store {
    * Keeps a result: its files first, then its JSON, so a take that is listed is whole. A block that gives nothing has
    * only its last one, until the pipeline is closed: what it did is not there to come back to.
    */
-  async save(made: Made, about: Omit<Take, "id" | "outputs" | "service" | "model" | "usd" | "note">, room?: Room): Promise<Take> {
-    const { service, model, usd, note } = made;
-    const more = { ...(service ? { service } : {}), ...(model ? { model } : {}), ...(usd !== undefined ? { usd } : {}), ...(note ? { note } : {}) };
+  async save(made: Made, about: Omit<Take, "id" | "outputs" | "service" | "model" | "usd" | "credits" | "plan" | "note">, room?: Room): Promise<Take> {
+    const { service, model, usd, credits, plan, note } = made;
+    const more = { ...(service ? { service } : {}), ...(model ? { model } : {}), ...(usd !== undefined ? { usd } : {}), ...(credits !== undefined ? { credits } : {}), ...(plan ? { plan } : {}), ...(note ? { note } : {}) };
     if (!Object.keys(made.outputs).length) {
       const did: Take = { id: "t1", ...about, outputs: {}, ...more };
       this.blocks.set(about.block, [did]);
@@ -144,7 +183,7 @@ export class Store {
           return at;
         };
         outputs[port] = v;
-        written[port] = { ...v, file: kept(v.file), ...(v.look ? { look: { ...v.look, file: kept(v.look.file) } } : {}) };
+        written[port] = { ...v, file: kept(v.file), ...(v.look ? { look: { ...v.look, file: kept(v.look.file) } } : {}), ...(v.picture ? { picture: kept(v.picture) } : {}) };
         continue;
       }
       const file = `${id}-${port}.${v.ending}`;
@@ -178,8 +217,8 @@ function readTake(raw: any, dir: string): Take | undefined {
     }
     const file = inside(dir, v?.file);
     if (!PORT_TYPES.includes(v?.type) || !file) return undefined;
-    const [look, picture] = [readLook(v.look), inside(dir, v.look?.file)];
-    outputs[port] = { type: v.type, file, ...(look && picture ? { look: { ...look, file: picture } } : {}) };
+    const [look, played, picture] = [readLook(v.look), inside(dir, v.look?.file), inside(dir, v.picture)];
+    outputs[port] = { type: v.type, file, ...(look && played ? { look: { ...look, file: played } } : {}), ...(picture ? { picture } : {}) };
   }
   const text = (v: unknown) => (typeof v === "string" ? v : undefined);
   return {
@@ -188,6 +227,7 @@ function readTake(raw: any, dir: string): Take | undefined {
     settings: raw.settings && typeof raw.settings === "object" ? raw.settings : {},
     inputs: raw.inputs && typeof raw.inputs === "object" ? raw.inputs : {},
     ...(text(raw.service) ? { service: raw.service } : {}), ...(text(raw.model) ? { model: raw.model } : {}), ...(Number.isFinite(raw.usd) ? { usd: raw.usd } : {}),
+    ...(Number.isFinite(raw.credits) ? { credits: raw.credits } : {}), ...(raw.plan === "paid" || raw.plan === "free" ? { plan: raw.plan } : {}),
     ...(text(raw.note) ? { note: raw.note } : {}),
   };
 }

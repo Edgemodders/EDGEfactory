@@ -488,7 +488,7 @@ function runResult(b: Block, kind: BlockKind): HTMLElement {
   box.dataset.status = r.status;
   if (r.results) {
     pipeResult(box, b, r);
-    box.append(lineOf(r, r.status === "idle" ? r.missing : undefined));
+    box.append(...termsOf(r), lineOf(r, r.status === "idle" ? r.missing : undefined));
     if (r.playing) box.append(stopEffect());
     return box;
   }
@@ -520,12 +520,15 @@ function runResult(b: Block, kind: BlockKind): HTMLElement {
     };
     line.prepend(go(-1, "‹", "Previous Result"), el("span", "count", `${at + 1} of ${r.takes.length}`), go(1, "›", "Next Result"));
   }
+  box.append(...termsOf(r));
   if (line.childNodes.length) box.append(line);
   if (r.playing) box.append(stopEffect());
   return box;
 }
 
 const stopEffect = (): HTMLElement => button("Stop the Effect", "It plays in the game until this is pressed", () => vscode.postMessage({ type: "stopEffect" }));
+
+const termsOf = ({ terms }: BlockView): HTMLElement[] => (terms ? [el("div", "terms", terms)] : []);
 
 /** What a block is doing, in words, and for how long. */
 function lineOf(r: BlockView, instead?: string): HTMLElement {

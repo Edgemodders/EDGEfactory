@@ -5,6 +5,7 @@ import * as crypto from "node:crypto";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { codeHash } from "./blocks/files";
+import { openPage } from "./browser";
 import { Catalogue } from "./catalogue";
 import { blockKind } from "./core/blocks";
 import { Op } from "./core/ops";
@@ -25,12 +26,14 @@ import { ownWorker } from "./run/own";
 import { pictureOf } from "./run/pictures";
 import { Estimate, Runner, Seen, Trouble, Worker } from "./run/runner";
 import { Store, resultsFolder } from "./run/store";
+import { edgefabCore } from "./run/edgefab";
+import { imageTo3D, tripoCreditsLeft } from "./run/tripo";
 import { yesNo } from "./run/yesno";
 
 /** A stand-in for the services, for the tests: on this PC only, and no real key goes to it. */
 const STAND_IN = /^http:\/\/127\.0\.0\.1:\d+$/.exec(process.env.EDGEFACTORY_IMAGES ?? "")?.[0];
 const PICTURES = textToImage(STAND_IN);
-const WORKERS: Record<string, Worker> = { upscale, "text-to-image": PICTURES, "edit-image": editImage(STAND_IN), "image-to-views": imageToViews(STAND_IN), "edgefx-design": effectDesign(STAND_IN), "edgefx-animate": animateEffect(STAND_IN), "edgefx-effect-picture": effectPicture(STAND_IN), judge: judge(STAND_IN), "yes-or-no": yesNo(STAND_IN), ...effectWorkers(edgefx) };
+const WORKERS: Record<string, Worker> = { upscale, "text-to-image": PICTURES, "edit-image": editImage(STAND_IN), "image-to-views": imageToViews(STAND_IN), "edgefx-design": effectDesign(STAND_IN), "edgefx-animate": animateEffect(STAND_IN), "edgefx-effect-picture": effectPicture(STAND_IN), judge: judge(STAND_IN), "yes-or-no": yesNo(STAND_IN), "image-to-3d": imageTo3D(() => edgefabCore().readSettings().tripoPlan, STAND_IN), ...effectWorkers(edgefx) };
 const PLAY = "edgefx-play";
 /** What plays in the game: the block, in its run, that had it played last. EDGEfx plays one at a time. */
 let playing: { run: Run; block: string } | undefined;
@@ -117,13 +120,17 @@ export class Run {
       store: this.store,
       worker: (kind) => this.worker(kind),
       allow: (kinds) => this.allow(kinds),
-      agree,
-      key: async (service) => (STAND_IN ? "stand-in" : serviceKey(this.context, service)),
+      agree: (costs) => agree(costs, (service) => this.key(service)),
+      key: (service) => this.key(service),
       newest: async (id) => this.pick(this.flat().spots.get(id)),
       failed: (errors) => this.tell(errors),
       changed: () => this.changed(),
       atOnce: () => vscode.workspace.getConfiguration("edgefactory").get("atOnce", 2),
     });
+  }
+
+  private async key(service: string): Promise<string | undefined> {
+    return STAND_IN ? "stand-in" : serviceKey(this.context, service);
   }
 
   private worker(kind: string): Worker | undefined {
@@ -389,7 +396,8 @@ export class Run {
       : working.length && working.every((x) => x.s.skipped) ? "skipped" : (working.length ? working.every(over) : all.every((x) => !x.s.missing)) ? "done"
         : working.some((x) => x.s.take) ? "stale" : "idle";
     const since = Math.min(...all.flatMap((x) => x.s.since ?? []));
-    const next = status === "waiting" || status === "skipped" ? has(status) : undefined;
+    const next = status === "waiting" || status === "skipped" || status === "running" ? has(status) : undefined;
+    const free = working.some((x) => x.s.take?.plan === "free");
     const missing = all.find((x) => x.s.missing)?.s.missing;
     const results = blockKind(b.kind)!.outputs.flatMap((o) => {
       const end = portAt(at.path, o.id, flat);
@@ -411,14 +419,17 @@ export class Run {
       ...(missing ? { missing } : {}),
       ...(Number.isFinite(since) ? { since } : {}),
       ...(next ? this.waits(next.id, flat, seen) : {}),
+      ...(free ? { terms: FREE_TERMS } : {}),
       ...(this.plays(inner) ? { playing: true } : {}),
     };
   }
 
-  /** What a waiting block waits for, or what skipped one, in words. */
+  /** What a waiting block waits for, what skipped one, or how far one is that runs, in words. */
   private waits(id: string, flat: Flat, seen: ReadonlyMap<string, Seen>): { waits?: string } {
     const name = (x: string) => titleOf(findBlock(flat.pipeline, x)!);
-    const { status, skipped } = seen.get(id)!;
+    const { status, skipped, says, begun } = seen.get(id)!;
+    if (status === "running") return says ? { waits: says } : {};
+    if (begun && status !== "waiting") return { waits: "Begun before and not fetched yet: run it again, at no new cost for that part" };
     if (status === "skipped") return { waits: `Skipped: ${name(skipped!.by)} said ${WAYS[skipped!.said]}` };
     const w = status === "waiting" ? waitsFor(flat.pipeline, id, seen) : undefined;
     if (!w) return {};
@@ -451,6 +462,7 @@ export class Run {
       ...(s.missing ? { missing: s.missing } : {}),
       ...(s.since ? { since: s.since } : {}),
       ...(playing ? { playing } : {}),
+      ...(s.take?.plan === "free" ? { terms: FREE_TERMS } : {}),
       ...(url ? { url } : {}),
     };
   }
@@ -478,7 +490,8 @@ const portAt = ([block, ...inside]: readonly string[], port: string, flat: Flat)
 
 /** The picture that shows what came out: a picture itself, or the one an effect plays, with how. */
 function shownOf(outputs: Record<string, Value> | undefined): { file: string; type: Value["type"]; look?: Look } | undefined {
-  for (const { type, file, look } of Object.values(outputs ?? {})) {
+  for (const { type, file, look, picture } of Object.values(outputs ?? {})) {
+    if (picture) return { file: picture, type };
     if (look) return { file: look.file, type, look: { columns: look.columns, rows: look.rows, seconds: look.seconds, ...(look.colour ? { colour: look.colour } : {}) } };
     if (file && isPicture(type)) return { file, type };
   }
@@ -517,7 +530,8 @@ function aboutTake(t: Take): string[] {
   const words = Object.values(t.inputs).flat().filter((x) => !/^[\w-]+\/t\d+$/.test(x));
   return [
     ...(t.date ? [`Made ${new Date(t.date).toLocaleString()}, in ${t.seconds} s`] : [blockKind(t.kind)?.title ?? t.kind]),
-    ...(t.model ? [`By ${SERVICES[t.service ?? ""]?.name ?? t.service ?? ""} ${t.model}${t.usd !== undefined ? `, ${dollars(t.usd)}` : ""}`] : []),
+    ...(t.model ? [`By ${SERVICES[t.service ?? ""]?.name ?? t.service ?? ""} ${t.model}${t.usd !== undefined ? `, ${dollars(t.usd)}` : ""}${t.credits ? `, ${t.credits} credits` : ""}`] : []),
+    ...(t.plan ? [t.plan === "paid" ? "Made on a paid plan: it is yours to use and release" : FREE_TERMS] : []),
     ...(words.length ? [`From: ${words.join("; ")}`] : []),
     ...(t.note ? [t.note] : []),
     ...Object.entries(t.settings).filter(([k, v]) => k !== "provider" && v !== "" && !blockKind(t.kind)?.settings.properties[k]?.runOnly).map(([k, v]) => {
@@ -527,22 +541,63 @@ function aboutTake(t: Take): string[] {
   ];
 }
 
+const FREE_TERMS = "Made on a free Tripo plan: the rights are Tripo's, so it cannot go in a released mod";
+
+/**
+ * Whether the person's Tripo plan is paid or free, which decides whose a model is (Tripo's terms, 5.2). Asked once:
+ * the answer is EDGEfab's own setting, so it holds for both tools. False when it is not given.
+ */
+export async function askTripoPlan(): Promise<boolean> {
+  const { readSettings, writeSettings } = edgefabCore();
+  const now = readSettings().tripoPlan;
+  const picked = await vscode.window.showQuickPick([
+    { label: "Paid plan", description: now === "paid" ? "(now)" : "", detail: "The models are yours to use, change and release in mods.", plan: "paid" as const },
+    { label: "Free plan", description: now === "free" ? "(now)" : "", detail: "Tripo keeps all rights to the models, so they cannot go in a released mod. Each is marked so.", plan: "free" as const },
+    { label: "Read Tripo's terms", detail: "www.tripo3d.ai/terms, section 5.2", plan: undefined },
+  ], { title: "Which Tripo plan is your key on?", placeHolder: "Kept with each model. EDGEfab uses the same answer", ignoreFocusOut: true });
+  if (!picked) return false;
+  if (!picked.plan) {
+    await openPage("https://www.tripo3d.ai/terms");
+    return false;
+  }
+  writeSettings({ tripoPlan: picked.plan });
+  return true;
+}
+
 /** Says what a run will spend and waits for a yes, unless it is under what the person lets go unasked. */
-async function agree(costs: { title: string; estimate: Estimate }[]): Promise<boolean> {
+async function agree(costs: { title: string; estimate: Estimate }[], keyOf: (service: string) => Promise<string | undefined>): Promise<boolean> {
   const usd = costs.reduce((n, c) => n + c.estimate.usd, 0);
   const calls = costs.reduce((n, c) => n + c.estimate.calls, 0);
-  if (usd <= vscode.workspace.getConfiguration("edgefactory").get("spendWithoutAsking", 0)) return true;
+  const credits = costs.reduce((n, c) => n + (c.estimate.credits ?? 0), 0);
+  if (!credits && usd <= vscode.workspace.getConfiguration("edgefactory").get("spendWithoutAsking", 0)) return true;
+  let has = "";
+  if (credits) {
+    if (!edgefabCore().readSettings().tripoPlan && !(await askTripoPlan())) return false;
+    const key = await keyOf("tripo");
+    if (!key) return false;
+    let left: number;
+    try {
+      left = await tripoCreditsLeft(key, STAND_IN);
+      if (left < credits) throw new Error(`Your Tripo account has ${left} credits left, and this run needs ${credits}`);
+    } catch (err) {
+      void vscode.window.showErrorMessage(`Nothing was run. ${(err as Error).message}`);
+      return false;
+    }
+    has = `Your Tripo account has ${left} credits left. `;
+  }
   const most = (e: Estimate) => e.upTo || e.maybe;
   const services = [...new Set(costs.map((c) => SERVICES[c.estimate.service]?.name ?? c.estimate.service))].join(" and ");
   const besides = [...new Set(costs.flatMap((c) => c.estimate.besides ?? []))];
   const asks = costs.filter((c) => c.estimate.judges);
-  const yes = asks.length === costs.length ? (calls === 1 ? "Ask It" : `Ask ${calls} Times`) : asks.length ? "Run Them" : calls === 1 ? "Make It" : `Make ${calls} Pictures`;
-  const answer = await vscode.window.showInformationMessage(`${calls === 1 ? "1 call" : `${costs.some((c) => c.estimate.maybe) ? "Up to " : ""}${calls} calls`} to ${services}, ${dollars(usd, costs.some((c) => most(c.estimate)))}`, {
+  const things = costs.some((c) => c.estimate.makes);
+  const price = [...(usd || !credits ? [dollars(usd, costs.some((c) => most(c.estimate)))] : []), ...(credits ? [`${credits} Tripo credits`] : [])].join(" and ");
+  const yes = things && calls > 1 ? "Run Them" : asks.length === costs.length ? (calls === 1 ? "Ask It" : `Ask ${calls} Times`) : asks.length ? "Run Them" : calls === 1 ? "Make It" : `Make ${calls} Pictures`;
+  const answer = await vscode.window.showInformationMessage(`${calls === 1 ? "1 call" : `${costs.some((c) => c.estimate.maybe) ? "Up to " : ""}${calls} calls`} to ${services}, ${price}`, {
     modal: true,
     detail: [
-      ...costs.map((c) => `${c.title}: ${c.estimate.judges ? `looks at ${c.estimate.upTo ? "up to " : ""}${c.estimate.judges}` : c.estimate.calls === 1 ? "1 picture" : `${c.estimate.calls} pictures`}, ${dollars(c.estimate.usd, c.estimate.upTo)}${c.estimate.maybe ? ", if a Yes or No sends it there" : ""}`),
+      ...costs.map((c) => `${c.title}: ${c.estimate.judges ? `looks at ${c.estimate.upTo ? "up to " : ""}${c.estimate.judges}` : c.estimate.makes ?? (c.estimate.calls === 1 ? "1 picture" : `${c.estimate.calls} pictures`)}, ${c.estimate.credits !== undefined ? `${c.estimate.credits} credits` : dollars(c.estimate.usd, c.estimate.upTo)}${c.estimate.maybe ? ", if a Yes or No sends it there" : ""}`),
       "",
-      `Paid from your own ${services} account. The figure is an estimate; it leaves out ${besides.length ? besides.join(" and ") : "the words sent, which add very little"}.`,
+      `${has}Paid from your own ${services} account.${usd ? ` The figure is an estimate; it leaves out ${besides.length ? besides.join(" and ") : "the words sent, which add very little"}.` : ""}`,
     ].join("\n"),
   }, yes);
   return answer === yes;

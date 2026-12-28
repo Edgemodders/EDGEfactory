@@ -1,4 +1,5 @@
-EDGEfactory bundles these packages, in dist/resize-worker.js.
+EDGEfactory bundles these packages, in dist/picture-worker.js. What is in dist/edgefab.js and dist/mcp is in the
+notices beside each: dist/edgefab-THIRD-PARTY-NOTICES.txt and dist/mcp/THIRD-PARTY-NOTICES.txt.
 
 - pngjs 7.0.0 (MIT), https://github.com/pngjs/pngjs
 - jpeg-js 0.4.4 (BSD-3-Clause; its decoder Apache-2.0), https://github.com/jpeg-js/jpeg-js

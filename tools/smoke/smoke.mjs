@@ -63,9 +63,23 @@ const VIEWS = quarters(2048);
 /** An effect picture as a service draws it: 64 frames on black, a spot that grows. */
 const FRAMES = (() => { const p = new PNG({ width: 2048, height: 2048 }); for (let i = 0; i < p.data.length; i += 4) { const [x, y] = [(i / 4) % 2048, Math.floor(i / 8192)]; const n = Math.floor(x / 256) + 8 * Math.floor(y / 256); const v = Math.hypot((x % 256) - 128, (y % 256) - 128) < 8 + n ? 230 : 0; p.data.set([v, v, v, 255], i); } return PNG.sync.write(p); })();
 const service = { calls: [], wait: 1500, refuse: '', choice: 2, answer: 'yes' };
+/** Tripo's: a task is done when it is asked after for the second time, or when `ready` says so; the model is no real one. */
+const tripo = { calls: [], ready: true, credits: 500 };
+const tripoAnswers = (req, body) => {
+  const base = `http://127.0.0.1:${standIn.address().port}`;
+  const data = (d) => [200, 'application/json', JSON.stringify({ code: 0, data: d })];
+  if (req.method === 'POST' && !/presign/.test(req.url)) tripo.calls.push({ url: req.url, body: JSON.parse(body) });
+  if (req.url === '/v3/account/balance') return data({ balance: tripo.credits, frozen: 0 });
+  if (req.url === '/v3/files/presign') return data({ presigned_url: `${base}/tripo/put`, file_token: 'token' });
+  if (req.method === 'POST') return data({ task_id: `task${tripo.calls.length}` });
+  if (req.url.startsWith('/v3/tasks/')) return data(tripo.ready ? { status: 'success', progress: 100, credits_consumed: 30, output: { model_url: `${base}/tripo/model.glb`, rendered_image_url: `${base}/tripo/look.png` } } : { status: 'running', progress: 40 });
+  if (req.url === '/tripo/model.glb') return [200, 'model/gltf-binary', 'glTF'];
+  return [200, 'image/png', req.url === '/tripo/look.png' ? picture(256, 2) : ''];
+};
 const standIn = http.createServer((req, res) => {
   let body = '';
   req.on('data', (d) => (body += d)).on('end', () => {
+    if (/^\/(v3|tripo)\//.test(req.url)) { const [status, type, what] = tripoAnswers(req, body); return res.writeHead(status, { 'Content-Type': type }).end(what); }
     const google = req.url === '/v1beta/interactions';
     const n = service.calls.push({ key: req.headers.authorization ?? req.headers['x-goog-api-key'], body, url: req.url });
     const judged = { status: 'completed', output: [{ type: 'message', content: [{ type: 'output_text', text: JSON.stringify({ why: 'Its edges are cleaner and it shows more detail.', choice: service.choice, answer: service.answer }) }] }], usage: { input_tokens: 3000, output_tokens: 400 } };
@@ -1383,6 +1397,43 @@ try {
   await goes('Ask It');
   check(await until(async () => (await state('b2')) === 'pick') && /Choose Yes or No to go on/.test(await says('b2')) && !(await pressed('b2')), `and on the canvas: ${await says('b2')}`);
   await shoot('yesno-unsure-2.png');
+  await key('s', 2);
+  await key('w', 2);
+  // Four views become a model at Tripo: the plan is asked once, credits are said, a stopped one is fetched at no new cost.
+  fs.writeFileSync(path.join(work, 'model.factory.json'), JSON.stringify({ format: 1, name: 'model', blocks: [['b1', 'image-file', 0, 0, { file: 'mine.png' }], ['b2', 'image-to-views', 320, 0, {}], ['b3', 'image-to-3d', 640, 0, {}]].map(([id, kind, x, y, settings]) => ({ id, kind, x, y, settings })), wires: [['b1.image', 'b2.image'], ['b2.views', 'b3.image']].map(([from, to]) => ({ from: ends(from), to: ends(to) })) }));
+  await until(() => boxOf(pipeRow('model')));
+  await press(pipeRow('model'));
+  await openPage();
+  await until(async () => (await count('.block')) === 3);
+  tripo.ready = false;
+  await pressIn(block('b2', '.onward'));
+  const plans = () => win.run("[...document.querySelectorAll('.quick-input-widget:not([style*=\"display: none\"]) .monaco-list-row')].map((r) => r.innerText.replaceAll('\\n', ' ')).join(' | ')");
+  check(await until(async () => /Paid plan.*Free plan.*Tripo keeps all rights.*terms/.test(await plans())), `the first model asks which plan the key is on: ${await plans()}`);
+  await shoot('tripo-plan.png');
+  await press("[...document.querySelectorAll('.quick-input-widget .monaco-list-row')].find((r) => /Free plan/.test(r.innerText))");
+  const credits = await goes('Run Them');
+  check(/2 calls to OpenAI and Tripo, about \$0\.11 and 60 Tripo credits/.test(credits) && /Image to 3D: 1 model, 60 credits/.test(credits) && /has 500 credits left/.test(credits), `the cost is in dollars and in Tripo's credits: ${credits.replaceAll('\n', ' ').slice(0, 260)}`);
+  const line3 = () => ask(`${block('b3', '.made .line .words')}?.innerText ?? ''`);
+  check(await until(async () => (await line3()) === 'Making the shape: 40%'), `it says how far it is: ${await line3()}`);
+  await shoot('model-running.png');
+  await pressIn(inBar('Stop'));
+  check(await until(async () => /^Begun before and not fetched yet/.test(await line3())), `stopped, it says that it is begun: ${await line3()}`);
+  tripo.ready = true;
+  await pressIn(block('b3', '.go'));
+  const rest = await goes('Make It');
+  check(/20 Tripo credits/.test(rest) && /the texture of the model already begun/.test(rest), `the rest costs only the texture: ${rest.replaceAll('\n', ' ').slice(0, 200)}`);
+  check(await until(async () => (await state('b3')) === 'done') && tripo.calls.map((c) => c.url.split('/').pop()).join() === 'multiview-to-model,texture', `and the shape is not made twice: ${tripo.calls.map((c) => c.url).join()}`);
+  check(await until(() => ask(`${block('b3', '.made img')}?.naturalWidth === 256`)) && /rights are Tripo's/.test(await ask(`${block('b3', '.terms')}?.innerText ?? ''`)), "the block shows Tripo's picture of it, and that a free plan's model is Tripo's");
+  const kept3 = JSON.parse(fs.readFileSync(path.join(work, 'model.factory', 'b3', 't1.json'), 'utf8'));
+  check(kept3.plan === 'free' && kept3.credits === 60 && fs.existsSync(path.join(work, 'model.factory', 'b3', kept3.outputs.model.file)) && !fs.existsSync(path.join(work, 'model.factory', 'b3', 'begun.json')), `what is kept: ${JSON.stringify(kept3).slice(0, 260)}`);
+  await shoot('model.png');
+  await pressIn(block('b3', '.gear'));
+  check(await until(async () => /By Tripo v3\.1.*, 60 credits/.test(await ask(`${q('#panel')}.innerText`))), 'its settings say what made it and for how much');
+  await key('Escape'); // the settings lie over the block's ▶
+  await until(() => ask(`${q('#panel')}.hidden || ${q('#panel')}.getBoundingClientRect().left >= d.defaultView.innerWidth - 2`));
+  tripo.credits = 10;
+  await pressIn(block('b3', '.go'));
+  check(await until(async () => /Nothing was run\. Your Tripo account has 10 credits left, and this run needs 60/.test(await win.run("document.querySelector('.notifications-toasts')?.innerText ?? ''"))) && tripo.calls.length === 2, 'too few credits: it says so, asks nothing again and spends nothing');
   }
   if (PART === 'embedded') {
   // An error inside an embedded pipeline: its message goes to the block in there.

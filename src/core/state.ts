@@ -14,6 +14,8 @@ export interface Value {
   file?: string;
   /** For an effect made with a picture: the picture, and how it plays. */
   look?: Look & { file: string };
+  /** For a 3D model: a picture of it, to show. */
+  picture?: string;
 }
 
 /** One result of a block, kept in the results folder. */
@@ -35,6 +37,10 @@ export interface Take {
   model?: string;
   /** What it cost, in US dollars, worked out from what the service counted. */
   usd?: number;
+  /** What it cost in the service's own credits. */
+  credits?: number;
+  /** The plan it was made on, where that decides whose it is: on a free one it is the service's. */
+  plan?: "paid" | "free";
   /** What the tool that made it said of it. */
   note?: string;
 }

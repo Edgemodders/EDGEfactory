@@ -194,14 +194,14 @@ export const BLOCK_KINDS: BlockKind[] = [
     settings: settings(CHANGE_SETTINGS),
   },
   {
-    kind: "image-to-3d", title: "Image to 3D", group: "3D", runner: "remote",
-    description: "Makes a 3D model with parts and textures from a picture or a views sheet.",
-    inputs: [{ id: "image", title: "Views or image", accepts: ["views", "image"] }],
+    kind: "image-to-3d", title: "Image to 3D", group: "3D", runner: "remote", works: true,
+    description: "Makes a 3D model with textures from the four sides of a thing. Put Image to views before it. It takes a few minutes.",
+    inputs: [{ id: "image", title: "Views", accepts: ["views"] }],
     outputs: [{ id: "model", title: "Model", type: "model" }],
     settings: settings({
       provider: { type: "string", title: "Provider", description: "Whose 3D service to ask, with your own key.", enum: ["tripo"], enumTitles: ["Tripo"], default: "tripo" },
-      parts: { type: "boolean", title: "In parts", description: "Each part gets a material of its own, so each can take a game material.", default: true },
-      detail: { type: "string", title: "Detail", enum: ["standard", "high"], enumTitles: ["Standard", "High"], default: "standard" },
+      parts: { type: "boolean", title: "In parts", description: "Each part gets a material of its own, so each can take a game material. It costs 20 credits more.", default: true },
+      detail: { type: "string", title: "Detail", description: "Both have a sharp texture. High has finer shapes, with about three times the triangles, and costs 20 credits more; flat panels may ripple.", enum: ["standard", "high"], enumTitles: ["Standard", "High"], default: "standard" },
     }),
   },
   {

@@ -7,6 +7,8 @@ export type PictureWork =
   /** The picture an image service drew, made ready for an effect, with so many frames along each side: nothing when it is all but black. */
   | { does: "sheet"; bytes: Uint8Array; side: number }
   | { does: "on-black"; file: string }
+  /** One of the four sides of a views picture: 0 to 3, along the top and then the bottom. */
+  | { does: "quarter"; file: string; at: number }
   /** A JPEG for a model to look at, its longest side at most so long; clear parts become black or white. */
   | { does: "look"; file: string; longest: number; on: "black" | "white" };
 

@@ -388,6 +388,20 @@ Later: **Try again until yes**. A No that sends the picture back to be drawn aga
 | Licences | Asked once: is the Tripo plan paid or free. Each result records the service, the model, the plan, the words and the date. On the free plan Tripo keeps all rights to a model (EDGEfab's docs/plan.md, from Tripo's terms), and the block says so |
 | Upscale through a service | Left out until a pipeline needs it: the one on this PC works |
 
+### F3b The model, as built (EDGEfactory 0.28.0)
+
+| Part | How |
+|---|---|
+| Whose code | EDGEfab's core 0.2.1 from npm, in a file of its own (`dist/edgefab.js`, `src/run/edgefab.ts`), read when a block first needs it. It adds about 270 KB to the .vsix |
+| The block | `src/run/tripo.ts`. It takes `views` only, cut into Tripo's four sides on the picture thread (`quarter` in `src/run/resize.ts`) |
+| Never paid for twice | The task's number is on disk as soon as Tripo gives it: `begun.json` in the block's results, by what the block was given (`hold` and `left` in `src/run/store.ts`). A call that pays is not cut off by Stop, so its number is not lost. A task that Tripo gave up on is forgotten; any other error keeps it |
+| Two steps in parts | The shape, then its texture, each paid for. Each is held, so a run that goes on pays only for what is not begun |
+| Credits | `credits` beside `usd` in a block's estimate and its results. The question asks Tripo for the balance first. **Spend Without Asking** counts dollars, so credits are always asked about |
+| The plan | EDGEfab's own setting (`tripoPlan`), asked for once and kept with each result as it was when the model was begun |
+| The picture | Tripo's own of the model, kept beside it (`picture` of a value). F3c shows the model itself |
+| How far it is | `say` in a block's work: words on its line while it runs |
+| Not seen in a real call yet | All of it: the tests use a stand-in for Tripo, and the hand test makes the first call from here. EDGEfab has made the same calls since 2026-11-09 |
+
 ### F3a Pictures, as built (EDGEfactory 0.14.0)
 
 | Part | How |

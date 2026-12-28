@@ -114,7 +114,8 @@ test("a loop is refused, and told in a file", () => {
 test("types: what fits, what does not, and what follows its input", () => {
   const p = applyOps(newPipeline("T"), [add("b1", "text"), add("b2", "image-to-3d"), add("b3", "image-to-views"), add("b4", "upscale"), add("b5", "pick"), add("b6", "text-to-image")]);
   const at = (block: string, port: string) => ({ block, port });
-  assert.match(wireProblem(p, at("b1", "text"), at("b2", "image"))!, /takes a views picture or an image.*not text.*Text to image block between/);
+  assert.match(wireProblem(p, at("b1", "text"), at("b2", "image"))!, /takes a views picture.*not text/);
+  assert.match(wireProblem(p, at("b6", "image"), at("b2", "image"))!, /takes a views picture.*not an image.*Image to views block between/);
   const views = applyOps(p, [wire("b3", "views", "b4", "image"), wire("b4", "image", "b5", "in")]);
   assert.equal(outputType(views, at("b4", "image")), "views");
   assert.equal(outputType(views, at("b5", "out")), "views");
@@ -127,7 +128,7 @@ test("types: what fits, what does not, and what follows its input", () => {
   assert.match(wireProblem(fx, at("b5", "image"), at("b7", "effect"))!, /takes an effect at .*not an image/);
   assert.match(wireProblem(applyOps(fx, [{ op: "disconnect", from: at("b3", "image"), to: at("b4", "picture") }]), at("b1", "text"), at("b4", "picture"))!, /Put an EDGEfx: Effect picture block between/);
   // A Pick that already feeds an image input refuses words: they would arrive there.
-  const picked = applyOps(p, [wire("b5", "out", "b2", "image")]);
+  const picked = applyOps(p, [wire("b5", "out", "b4", "image")]);
   assert.match(wireProblem(picked, at("b1", "text"), at("b5", "in"))!, /not text/);
   assert.equal(wireProblem(picked, at("b6", "image"), at("b5", "in")), undefined);
 });

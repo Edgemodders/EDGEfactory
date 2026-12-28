@@ -2,7 +2,7 @@
   "name": "edgefactory",
   "displayName": "EDGEfactory",
   "description": "An AI automation and pipeline builder for Cyberpunk 2077: turn a concept into a game-ready asset, step by step. In early development.",
-  "version": "0.27.0",
+  "version": "0.28.0",
   "publisher": "edgemodders",
   "preview": true,
   "pricing": "Free",
@@ -241,6 +241,11 @@
       {
         "command": "edgefactory.clearKey",
         "title": "Clear My API Key",
+        "category": "EDGEfactory"
+      },
+      {
+        "command": "edgefactory.tripoPlan",
+        "title": "Set My Tripo Plan...",
         "category": "EDGEfactory"
       },
       {
@@ -648,6 +653,7 @@
     "smoke": "node tools/smoke/smoke.mjs canvas && node tools/smoke/smoke.mjs blocks && node tools/smoke/smoke.mjs pipes && node tools/smoke/smoke.mjs embedded && node tools/smoke/smoke.mjs judge"
   },
   "devDependencies": {
+    "@edgemodders/edgefab-core": "0.2.1",
     "@modelcontextprotocol/sdk": "1.32.1",
     "@types/node": "^24.0.0",
     "@types/pngjs": "^6.0.5",

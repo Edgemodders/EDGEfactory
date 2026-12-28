@@ -12,7 +12,7 @@ Every test of EDGEfactory, with its steps for running again and each run's resul
 |---|---|
 | `npm run typecheck` | The extension's types |
 | `npm run build` | The bundle |
-| `npm test` | Unit tests in `test/` (114 at 0.27.0): the pipeline file, every check, the block catalogue, the changes, the canvas's sums; the runner (order, side by side, failures, Pick, Stop, the spend check, out of date), the results folder, Upscale, OpenAI's calls against a stand-in on this PC; the groups, a person's own blocks and their scripts, and the MCP server as an assistant's client talks to it |
+| `npm test` | Unit tests in `test/` (119 at 0.28.0): the pipeline file, every check, the block catalogue, the changes, the canvas's sums; the runner (order, side by side, failures, Pick, Stop, the spend check, out of date), the results folder, Upscale, OpenAI's and Tripo's calls against a stand-in on this PC; the groups, a person's own blocks and their scripts, and the MCP server as an assistant's client talks to it |
 | `npm run package`, then `npm run smoke` | Five parts of about a minute or less each (canvas, blocks, pipes, embedded, judge), on this PC only: the packaged extension in a VS Code of its own with the REDnode HUD theme, laying out the owner's example with the mouse and the keyboard, then saving, closing and opening it again, and running a second pipeline against a stand-in for the image service; then groups, a block's properties, and a block made and changed over MCP (`tools/smoke/smoke.mjs`). Its blocks folder is its own, never this user's. Pictures in `.vscode-test/smoke/` |
 
 ## Hand tests
@@ -533,6 +533,26 @@ Every test of EDGEfactory, with its steps for running again and each run's resul
 | Run | By | Result |
 |---|---|---|
 | 2026-12-27 | Claude, by script (`node tools/smoke/smoke.mjs judge`) and unit tests, with a stand-in for OpenAI | 1 to 7 passed, with a picture from a file instead of a made one; also one inside a pipeline block, answered there, several things at once, one question after another, and ways that meet again in a Pick. Not run: a real call, and 8, the owner's |
+
+### Image to 3D (EDGEfactory 0.28.0)
+
+**Cost:** 60 Tripo credits, and about $0.15 of your OpenAI credit for the picture and its four views.
+
+**Before:** close the test window and press F5 again. Make a new pipeline. The game is not needed. Your Tripo key is the one EDGEfab uses, if REDcode's Keys has it; otherwise the block asks for it.
+
+| # | Do | Should see |
+|---|---|---|
+| 1 | Wire a **Text** into **Text to image**, that into **Image to views**, and that into **Image to 3D** (group **3D**). Try a wire from Text to image straight to Image to 3D too | The first three fit. The last is refused, and says to put an Image to views between |
+| 2 | Write `a small wooden supply crate with metal corners, on a plain background` in the Text. Press **Run All** | If EDGEfab has not asked already: which Tripo plan your key is on. Then one question for 3 calls: about $0.15 and 60 Tripo credits, with how many credits you have left |
+| 3 | Choose **Run Them** and wait for Image to 3D | The picture, then its four views. Then Image to 3D says how far it is, such as "Making the shape: 40%" |
+| 4 | While it says "Making the shape", press **Stop** | It stops, and the block says "Begun before and not fetched yet" |
+| 5 | Press ▶ on Image to 3D | A question for 20 credits, for the texture only. Choose **Make It**. It goes on with the same shape, and in a few minutes shows a picture of the model |
+| 6 | Open its settings and look below them | "By Tripo", 60 credits, and that it was made on a paid plan |
+| 7 | **Look:** is it the crate from the four views? | Yes or no |
+
+| Run | By | Result |
+|---|---|---|
+| 2026-12-28 | Claude, by script (`node tools/smoke/smoke.mjs judge`) and unit tests, with a stand-in for Tripo | 1 to 6 passed, with a picture from a file and on the free plan, which the block says; also too few credits, a model that could not be fetched, a task Tripo gave up on, and going on after the editor was closed. Not run: a real call, and 7, the owner's |
 
 The owner's observations while testing and using it:
 

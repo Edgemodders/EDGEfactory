@@ -9,6 +9,7 @@ const CALLER = "EDGEfactory";
 export const SERVICES: Record<string, { name: string; env: string; from: string }> = {
   openai: { name: "OpenAI", env: "OPENAI_API_KEY", from: "platform.openai.com" },
   gemini: { name: "Google Gemini", env: "GEMINI_API_KEY", from: "aistudio.google.com" },
+  tripo: { name: "Tripo", env: "TRIPO_API_KEY", from: "platform.tripo3d.ai" },
   anthropic: { name: "Claude", env: "ANTHROPIC_API_KEY", from: "platform.claude.com" },
 };
 

@@ -291,7 +291,7 @@ test("from a block on: it runs again with all after it, asked once, and nothing 
   assert.equal(t.store.takes("b4").length, 2);
 
   // One that cannot run in this version stays red whatever comes into it, until it is cleared.
-  t.change(add("b7", "image-to-3d"), wire("b2", "image", "b7", "image"));
+  t.change(add("b7", "edgemat-new-material"), wire("b2", "image", "b7", "source"));
   t.box.yes = false;
   await from("b7");
   assert.equal(t.status("b7"), "failed");

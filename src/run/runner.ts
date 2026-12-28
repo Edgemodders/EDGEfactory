@@ -18,6 +18,12 @@ export interface Work {
   key?: string;
   /** A new folder in the results for the next result's files, for a tool that writes them itself. Kept with that result, taken away without one. */
   room(): Promise<string>;
+  /** What an earlier run with the same settings and inputs began at a service and did not fetch. */
+  left?: Record<string, unknown>;
+  /** Keeps that for the next run, or with nothing given forgets it. Called as soon as a service has begun what is paid for. */
+  hold(what?: Record<string, unknown>): Promise<void>;
+  /** How far it is, in words. */
+  say(words: string): void;
   /** Keeps a result, as a take of its own. Called as soon as each is there: it may be paid for, and the next may fail. */
   keep(made: Made): Promise<void>;
 }
@@ -30,6 +36,12 @@ export interface Estimate {
   judges?: number;
   /** About what it costs, in US dollars. */
   usd: number;
+  /** What it costs in the service's own credits, for one that counts in those. */
+  credits?: number;
+  /** What it makes, in words, when that is no picture. */
+  makes?: string;
+  /** It calls the service though it costs nothing: to fetch what was paid for before. */
+  needsKey?: boolean;
   /** What the figure leaves out. */
   besides?: string;
   /** It is the most it can be: what comes in is still to be made. */
@@ -45,7 +57,7 @@ export interface Worker {
   /** Why these settings cannot run in this version. */
   refuses?(settings: Record<string, unknown>): string | undefined;
   /** For a block that calls a paid service. */
-  estimate?(settings: Record<string, unknown>, coming: Coming): Estimate;
+  estimate?(settings: Record<string, unknown>, coming: Coming, left?: Record<string, unknown>): Estimate;
   run(work: Work): Promise<void>;
 }
 
@@ -87,6 +99,10 @@ export interface Seen extends BlockState {
   since?: number;
   /** A run stopped before it: Resume goes on with it. */
   halted?: boolean;
+  /** How far it is, in words, for one that runs. */
+  says?: string;
+  /** Something it began at a service is not fetched yet. */
+  begun?: boolean;
 }
 
 /** A failure is over when what the block is given or lacks changes. */
@@ -96,7 +112,7 @@ export class Runner {
   private readonly plan = new Set<string>();
   /** Those of the plan that run even when they turn out to be up to date: they were asked for by name. */
   private readonly must = new Set<string>();
-  private readonly running = new Map<string, { since: number; stop: AbortController; service: string }>();
+  private readonly running = new Map<string, { since: number; stop: AbortController; service: string; says?: string }>();
   private readonly failed = new Map<string, { mark: string; lasts?: Trouble["lasts"]; why: string }>();
   /** Of the plan, each Yes or No that is not sure: it waits for the person, as a Pick does. */
   private readonly open = new Set<string>();
@@ -130,7 +146,7 @@ export class Runner {
             : s.fresh ? "done"
               : s.asked?.unsure ? "pick" : s.asked ? "stale" : isPick(kind) && !s.missing && s.picksFrom && s.takes.length ? "pick"
                 : s.take ? "stale" : "idle";
-      out.set(id, { ...s, status, ...(status === "failed" ? { failure: this.failed.get(id)!.why } : {}), ...(run ? { since: run.since } : {}) });
+      out.set(id, { ...s, status, ...(status === "failed" ? { failure: this.failed.get(id)!.why } : {}), ...(run ? { since: run.since, ...(run.says ? { says: run.says } : {}) } : {}), ...(!run && s.key && this.host.store.left(id, s.key) ? { begun: true } : {}) });
     }
     const left = [...this.halted].filter((id) => ["idle", "stale", "failed", "pick"].includes(out.get(id)?.status ?? "") || (out.has(id) && isInput(findBlock(p, id)!.kind)));
     // A block of words put right is one to go on from only while something after it waits.
@@ -268,7 +284,8 @@ export class Runner {
       const b = findBlock(p, id)!;
       const worker = waits.has(id) ? undefined : this.host.worker(b.kind);
       if (!worker?.estimate) return [];
-      const estimate = worker.estimate(this.settings(p, id), this.coming(p, id, states, next));
+      const s = states.get(id)!;
+      const estimate = worker.estimate(this.settings(p, id), this.coming(p, id, states, next), s.inputsFresh ? this.host.store.left(id, s.key) : undefined);
       return [{ id, title: titleOf(b), estimate: turns.has(id) ? { ...estimate, maybe: true } : estimate }];
     });
     this.asking = true;
@@ -276,7 +293,7 @@ export class Runner {
       if (!(await this.host.allow([...new Set([...next].map((id) => findBlock(p, id)!.kind))]))) return true;
       const paid = costs.filter((c) => c.estimate.calls);
       if (paid.length && !(await this.host.agree(paid))) return true;
-      for (const service of new Set(paid.map((c) => c.estimate.service))) {
+      for (const service of new Set(costs.filter((c) => c.estimate.calls || c.estimate.needsKey).map((c) => c.estimate.service))) {
         const key = await this.host.key(service);
         if (!key) return true;
         this.keys.set(service, key);
@@ -474,11 +491,12 @@ export class Runner {
       if (!worker) throw new Error("This block is not in EDGEfactory any more");
       const refused = worker.refuses?.(settings);
       if (refused) throw new Error(refused);
+      const left = this.host.store.left(id, s.key);
       const agreed = this.agreed.get(id);
       this.agreed.delete(id);
       if (worker.estimate) {
-        const now = worker.estimate(settings, inputs);
-        if (!agreed || now.service !== agreed.service || now.calls > agreed.calls || now.usd > agreed.usd + 1e-9) throw new Error("Its settings changed after you agreed to the cost. Run it again");
+        const now = worker.estimate(settings, inputs, left);
+        if (!agreed || now.service !== agreed.service || now.calls > agreed.calls || now.usd > agreed.usd + 1e-9 || (now.credits ?? 0) > (agreed.credits ?? 0)) throw new Error("Its settings changed after you agreed to the cost. Run it again");
       }
       // A result is kept even when the run was stopped or the block is gone by now.
       const keep = async (made: Made) => {
@@ -489,9 +507,15 @@ export class Runner {
         if (findBlock(this.host.pipeline(), id)?.take) await this.host.newest(id);
         this.host.changed();
       };
+      const say = (words: string) => {
+        const run = this.running.get(id);
+        if (!run || run.stop !== stop || run.says === words) return;
+        run.says = words;
+        this.host.changed();
+      };
       const makeRoom = async () => (room ??= await this.host.store.room(id)).folder;
       try {
-        await worker.run({ block: id, settings, inputs, signal: stop.signal, key: this.keys.get(service), room: makeRoom, keep });
+        await worker.run({ block: id, settings, inputs, signal: stop.signal, key: this.keys.get(service), left, hold: (what) => this.host.store.hold(id, s.key, what), say, room: makeRoom, keep });
       } finally {
         // Not after a stop: the tool may still be writing in it.
         if (room && !stop.signal.aborted) await this.host.store.drop(room).catch(() => undefined);

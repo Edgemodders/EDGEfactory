@@ -54,7 +54,7 @@ A dim one cannot be used on this canvas, such as the pipeline you are in. Its to
 | Send the flow one way or the other | A **Yes or No** block: write a question in it. See [Yes or No](#yes-or-no) |
 | Stop | **Stop**, or the ■ on a block. What is already made is kept |
 
-A call to a paid service asks first, with how many calls and about what they cost. A change to a block's words or settings marks the blocks after it out of date; undoing the change makes them good again.
+A call to a paid service asks first, with how many calls and about what they cost, in dollars or in the service's own credits. A change to a block's words or settings marks the blocks after it out of date; undoing the change makes them good again.
 
 ## When something goes wrong
 
@@ -90,6 +90,27 @@ Both send a picture to the service in **Provider**, with the same keys as Text t
 A views picture wired into **Edit image** is changed on all four sides alike, and is a views picture still. Before a run, the cost of a change to a picture that is still to be made is said as the most it can be: "up to".
 
 OpenAI lists no price for a picture of 2048 by 2048. The figure is what EDGEfab's own pictures of that size took at high quality; for the other qualities it is worked out from that.
+
+## Image to 3D
+
+**Image to 3D** has Tripo make a 3D model with textures from the four sides of a thing. Wire an **Image to views** into it. One picture alone does not fit: four sides give a truer model.
+
+| | |
+|---|---|
+| The key | Your own Tripo key. It is asked for once, and one that REDcode's Keys has already is used |
+| What it costs | Tripo's own credits. The question before a run says how many, and how many you have left. With fewer than it needs, nothing is begun |
+| **In parts** | On at first. Each part gets a material of its own, so each can take a game material later |
+| **Detail** | Standard has about 20,000 triangles. High has about 60,000 and finer shapes; flat panels may ripple. Both have a sharp texture |
+| How long | A few minutes. The block says how far it is |
+| When it is stopped or cut off | Tripo goes on with what was begun, and the block says so. Run it again, also after a restart: what was paid for is fetched and not paid for twice |
+| What it shows | Tripo's own picture of the model. The model is a GLB file in the block's results |
+
+| Credits | In parts | In one piece |
+|---|---|---|
+| Standard | 60 | 40 |
+| High | 80 | 60 |
+
+**Whose is the model?** On a paid Tripo plan it is yours. On the free plan Tripo keeps all rights to it, so it cannot go in a released mod ([Tripo's terms](https://www.tripo3d.ai/terms), 5.2). The first run asks which plan your key is on, and each model keeps the answer. One made on the free plan says so on its block. EDGEfab uses the same answer. To change it: **EDGEfactory: Set My Tripo Plan...** in the command palette.
 
 ## Judge
 

@@ -89,7 +89,7 @@ Where a tool has both, a block uses its core package (works the same in VS Code 
 | Images | Edit image | `image`, `text` (the edit) | `image` | Remote: an image model's edit call |
 | Images | Upscale | `image` | `image` | Remote, or local for a plain resize |
 | Images | Image to views | `image`, `text` (optional) | `views` | Remote: an image model asked for the views on one sheet, at first; a dedicated service later if one does it better (to try in F3) |
-| 3D | Image to 3D | `views` or `image` | `model` | Remote: Tripo first (its key is in the store; EDGEfab already uses it), others as providers |
+| 3D | Image to 3D | `views` | `model` | Remote: Tripo first (its key is in the store; EDGEfab already uses it), others as providers |
 | EDGEfab | EDGEfab: Make a prop | `model` | `prop` | EDGE code: `fab_make` (real size, standing on its base, LODs, tangents) |
 | EDGEfab | EDGEfab: Game materials | `prop` | `prop`, `material` (list) | EDGE code: `fab_material` (the game's materials on the prop's parts, through EDGEmat's `mat_match`) |
 | EDGEmat | EDGEmat: New material | `text` or `image` | `material` | EDGE code: `mat_generate` (from words, through an image service) or `mat_from_image` (no service) |

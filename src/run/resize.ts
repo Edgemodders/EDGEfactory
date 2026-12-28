@@ -26,6 +26,15 @@ function weights(size: number, factor: number): { at: Int32Array; w: Float32Arra
   return { at, w };
 }
 
+/** A quarter of it: 0 to 3, along the top and then the bottom. */
+export function quarter(p: Pixels, at: number): Pixels {
+  const [width, height] = [p.width >> 1, p.height >> 1];
+  const [left, top] = [(at % 2) * (p.width - width), (at >> 1) * (p.height - height)];
+  const data = new Uint8Array(width * height * 4);
+  for (let y = 0; y < height; y++) data.set(p.data.subarray(((top + y) * p.width + left) * 4, ((top + y) * p.width + left + width) * 4), y * width * 4);
+  return { width, height, data };
+}
+
 export function enlarge(p: Pixels, factor: number): Pixels {
   const [width, height] = [p.width * factor, p.height * factor];
   const across = weights(p.width, factor);

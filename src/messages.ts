@@ -37,11 +37,13 @@ export interface BlockView {
   /** A Yes or No's: the person may answer it, and the answer it has. Its takes are what it is asked about. */
   asks?: { answer?: Way };
   failure?: string;
+  /** What the person may not do with the result, by its service's terms. */
+  terms?: string;
   /** A run stopped before it or on it: Resume goes on from here. */
   halted?: boolean;
   /** Why it has nothing and cannot run. */
   missing?: string;
-  /** What a waiting one waits for, or what skipped one, in words. */
+  /** What a waiting one waits for, what skipped one, or how far one is that runs, in words. */
   waits?: string;
   /** When it started, for one that runs. */
   since?: number;

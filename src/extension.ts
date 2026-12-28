@@ -7,6 +7,7 @@ import { BlockKind } from "./core/blocks";
 import { CANVAS_VIEW_TYPE, CanvasProvider } from "./editor";
 import { clearKey } from "./keys";
 import { HOME, VIEW_PAGES, pageForTab, urlOf } from "./docsPages";
+import { askTripoPlan } from "./running";
 import { connectAssistant, installServer, registerWithEditor } from "./mcp";
 import { PropertiesView, showProperties } from "./properties";
 import { BlocksView, PipelineRow, PipelinesView, Row, doubleClick } from "./views";
@@ -82,6 +83,7 @@ export function activate(context: vscode.ExtensionContext): void {
     command("edgefactory.openAsText", (uri?: vscode.Uri) => openWith(uri, "default")),
     command("edgefactory.openAsCanvas", (uri?: vscode.Uri) => openWith(uri, CANVAS_VIEW_TYPE)),
     command("edgefactory.clearKey", () => clearKey(context)),
+    command("edgefactory.tripoPlan", askTripoPlan),
     command("edgefactory.openDocs", () => openPage(urlOf(HOME))),
     ...Object.entries(VIEW_PAGES).map(([view, page]) => command(`edgefactory.docs.${view}`, () => openPage(urlOf(page)))),
     command("edgefactory.docs.editor", () => openPage(urlOf(pageForTab(activeViewType())))),

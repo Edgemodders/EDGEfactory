@@ -36,6 +36,9 @@ const testBuild = {
 /** Work on pictures, on a thread of its own (src/run/picture-thread.ts), and what runs a block's script (src/run/script.ts). */
 const beside = (outdir) => ({ ...extension, entryPoints: ["src/run/picture-worker.ts", "src/run/script-host.ts"], outfile: undefined, outdir, external: [] });
 
+/** EDGEfab's core in a file of its own, read when a block needs it (src/run/edgefab.ts). */
+const edgefab = (outdir) => ({ ...extension, entryPoints: ["src/run/edgefab-bundle.ts"], outfile: `${outdir}/edgefab.js`, external: [], metafile: true });
+
 const server = {
   ...common,
   minify: false,
@@ -49,14 +52,20 @@ const server = {
 };
 
 /** The npm packages the server holds, each with its version, license and license text. As EDGEfx's esbuild.mjs (MIT). */
-function notices(metafile) {
+function notices(metafile, what = "MCP server, bundled into one file") {
   const dirs = new Set(Object.keys(metafile.inputs).flatMap((i) => /^(.*?node_modules[\\/](?:@[^\\/]+[\\/])?[^\\/]+)/.exec(i)?.[1] ?? []));
   const parts = [...dirs].sort().map((dir) => {
     const pkg = JSON.parse(fs.readFileSync(path.join(dir, "package.json"), "utf8"));
     const file = fs.readdirSync(dir).find((f) => /^(licen[cs]e|copying)(\.|$)/i.test(f));
     return `${pkg.name} ${pkg.version} (${pkg.license ?? "unknown"})\n\n${file ? fs.readFileSync(path.join(dir, file), "utf8").trim() : `License: ${pkg.license ?? "see the package"}`}`;
   });
-  return `Third-party software in EDGEfactory's MCP server, bundled into one file:\n\n${parts.join(`\n\n${"-".repeat(72)}\n\n`)}\n`;
+  return `Third-party software in EDGEfactory's ${what}:\n\n${parts.join(`\n\n${"-".repeat(72)}\n\n`)}\n`;
+}
+async function buildEdgefab() {
+  const { metafile } = await esbuild.build(edgefab("dist"));
+  // What EDGEfab's core has inside already, it says itself.
+  const inside = fs.readFileSync("node_modules/@edgemodders/edgefab-core/dist/THIRD-PARTY-NOTICES.txt", "utf8");
+  fs.writeFileSync("dist/edgefab-THIRD-PARTY-NOTICES.txt", `${notices(metafile, "copy of EDGEfab's core, dist/edgefab.js")}\n${"=".repeat(72)}\n\n${inside}`);
 }
 async function buildServer() {
   const { metafile } = await esbuild.build(server);
@@ -73,6 +82,6 @@ const page = {
   outdir: "dist/webview",
 };
 
-if (tests) await Promise.all([testBuild, { ...beside("dist-test"), logLevel: "warning" }, { ...server, outfile: "dist-test/edgefactory-mcp.cjs", logLevel: "warning" }].map((b) => esbuild.build(b)));
-else if (watch) await Promise.all([extension, beside("dist"), page].map(async (b) => (await esbuild.context(b)).watch()));
-else await Promise.all([...[extension, beside("dist"), page].map((b) => esbuild.build(b)), buildServer()]);
+if (tests) await Promise.all([testBuild, { ...beside("dist-test"), logLevel: "warning" }, { ...edgefab("dist-test"), logLevel: "warning" }, { ...server, outfile: "dist-test/edgefactory-mcp.cjs", logLevel: "warning" }].map((b) => esbuild.build(b)));
+else if (watch) await Promise.all([extension, beside("dist"), edgefab("dist"), page].map(async (b) => (await esbuild.context(b)).watch()));
+else await Promise.all([...[extension, beside("dist"), page].map((b) => esbuild.build(b)), buildEdgefab(), buildServer()]);

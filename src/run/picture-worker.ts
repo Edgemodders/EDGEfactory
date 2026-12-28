@@ -6,7 +6,7 @@ import * as jpeg from "jpeg-js";
 import { PNG } from "pngjs";
 import { PictureWork } from "./picture-thread";
 import { pictureOf } from "./pictures";
-import { Pixels, enlarge, shrink } from "./resize";
+import { Pixels, enlarge, quarter, shrink } from "./resize";
 import { onBlack, readySheet } from "./sheet";
 
 /** Of 100: what a JPEG loses at this is not to be seen. */
@@ -24,6 +24,7 @@ const read = (): Pixels => (is.type === "png" ? PNG.sync.read(Buffer.from(bytes)
 function made(): Pixels | undefined {
   if (work.does === "sheet") return readySheet(read(), work.side);
   if (work.does === "on-black") return onBlack(read());
+  if (work.does === "quarter") return quarter(read(), work.at);
   if (work.does === "look") return shrink(onBlack(read(), work.on === "white" ? 255 : 0), work.longest);
   const [w, h] = [is!.width * work.factor, is!.height * work.factor];
   if (Math.max(w, h) > LONGEST) throw new Error(`It would be ${w} x ${h}; the longest side can be ${LONGEST}`);
