@@ -326,7 +326,7 @@ On EDGEfx's API (EDGEfx #1, built on 2026-12-26 at 09f87c4; its docs/api.md).
 | Before a run | What comes after an unasked one is counted in full and marked (`maybe`) |
 | Asking | `src/run/yesno.ts`; what it and Judge share, the numbered pictures and the price, is `src/run/look.ts` |
 | Not built | **Each**: every thing in its own way, which sorts them. It needs several results on one wire |
-| Not measured yet | As Judge's: **no real call yet**, the hand test makes the first |
+| The first real calls | 2026-12-28, by EDGEweb's run: one picture and two questions, about $0.05. It said yes, and not sure where a picture cannot tell |
 
 Later: **Try again until yes**. A No that sends the picture back to be drawn again would be a loop, which the canvas refuses. A block that does it by itself, with a highest number of tries, can say what it may cost.
 
@@ -343,7 +343,7 @@ Later: **Try again until yes**. A No that sends the picture back to be drawn aga
 | A file wired in | Known by what it is, not only as "the file". Before, a Pick with a file in it did not notice that the file had changed |
 | Asking | `src/run/ask.ts`: one question with pictures, answered in a fixed form, at OpenAI, Google Gemini or Claude, over plain HTTPS as the other calls. Yes or No uses it too |
 | A picture as it is sent | A JPEG, 1536 at most on its longest side, clear parts white (black for an effect). Made in the picture worker |
-| Not measured yet | What the model thinks, which is most of the cost: 1000 tokens are taken. How many tokens OpenAI counts for a picture with this model, which its docs do not name: its sibling models' sum is used. **No real call yet**: the hand test makes the first |
+| Not measured yet | What the model thinks, which is most of the cost: 1000 tokens are taken. How many tokens OpenAI counts for a picture with this model, which its docs do not name: its sibling models' sum is used. The first real calls, 2026-12-28: three pictures and two questions to OpenAI came to about $0.14, and one question to Claude to about $0.02, where $0.04 was said |
 
 ## Variations of an effect, as built (EDGEfactory 0.22.0)
 

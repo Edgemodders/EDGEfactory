@@ -476,6 +476,7 @@ Every test of EDGEfactory, with its steps for running again and each run's resul
 | Run | By | Result |
 |---|---|---|
 | 2026-12-27 | Claude, by script (`node tools/smoke/smoke.mjs judge`) and unit tests, with stand-ins for all three services | 1 to 3, 5 and 6 passed, and 7 by unit tests; also a file among the pictures, another order, one wired in alone, and refusals. Not run: a real call, so 4 |
+| 2026-12-28 | EDGEweb's session, by script in EDGEkit, EDGEfactory 0.28.0, with the first real calls (the owner approved the cost). The pipeline was written to a file and opened, not wired by hand | **Passed by EDGEweb's run**, all 7 steps, the look by its picture: of three vending machines it chose the one with holes rusted through. 7 with Claude. About $0.16 |
 
 ### Auto-save (EDGEfactory 0.25.0)
 
@@ -533,6 +534,7 @@ Every test of EDGEfactory, with its steps for running again and each run's resul
 | Run | By | Result |
 |---|---|---|
 | 2026-12-27 | Claude, by script (`node tools/smoke/smoke.mjs judge`) and unit tests, with a stand-in for OpenAI | 1 to 7 passed, with a picture from a file instead of a made one; also one inside a pipeline block, answered there, several things at once, one question after another, and ways that meet again in a Pick. Not run: a real call, and 8, the owner's |
+| 2026-12-28 | EDGEweb's session, by script in EDGEkit, EDGEfactory 0.28.0, with the first real calls (the owner approved the cost). The pipeline was written to a file and opened, not wired by hand | **Passed by EDGEweb's run**, all 8 steps, the look by its picture. It was not sure whether a picture was taken on a Tuesday, and waited. About $0.05. The words "Skipped: ..." were faint on the dimmed block: at full strength since 0.28.1 |
 
 ### Image to 3D (EDGEfactory 0.28.0)
 

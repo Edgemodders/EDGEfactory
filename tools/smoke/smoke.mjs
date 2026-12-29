@@ -1377,6 +1377,8 @@ try {
   check(await until(async () => (await how()) === 'done,done,skipped,done') && service.calls.length === asked3 + 2, `yes: that way runs, the other is skipped: ${await how()}`);
   check((await says('b4')) === 'Skipped: Yes or No said Yes' && (await pressed('b2')) === 'Yes' && /^Yes: Its edges/.test(await says('b2')) && !(await ask(`!!${block('b4', '.go')}`)), `it says why it is skipped: ${await says('b4')} / ${await says('b2')}`);
   check(/Yes or No \| Yes: Its edges/.test(await says('b5')) && (await pressed('b5')) === 'Yes', `the pipeline block shows the answer in it: ${await says('b5')}`);
+  const faded = await ask(`(() => { const b = ${block('b4')}, v = d.defaultView, o = (e) => { let n = 1; for (; e; e = e.parentElement) n *= v.getComputedStyle(e).opacity; return n; }; return [o(b.querySelector('header')), o(b.querySelector('.line .words'))].join(); })()`);
+  check(faded === '0.5,1', `a skipped block is dim, and why is plain to read: ${faded}`);
   await shoot('yesno.png');
   await way('b2', 'no');
   check(await until(async () => /^done,skipped,idle/.test(await how())) && /^You said No\. The model said Yes: Its edges/.test(await says('b2')) && (await ask(`${block('b2', '.run-on')}?.innerText ?? ''`)) === 'Run On: Upscale', `a click on No sends it the other way: ${await how()}, ${await says('b2')}`);

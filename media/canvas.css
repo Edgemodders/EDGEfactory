@@ -186,7 +186,8 @@ textarea { resize: vertical; user-select: text; }
 .ways { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 6px; }
 .ways .on { outline: 2px solid var(--edge-accent); }
 /* The flow does not come here. */
-.block.skipped { opacity: .65; }
+/* All but the words that say why, which stay plain to read. */
+.block.skipped > :not(.made), .block.skipped > .made > :not(.line) { opacity: .5; }
 .block.note { --face: color-mix(in srgb, var(--edge-accent) 8%, var(--vscode-editor-background)); }
 .block.note .result { margin-top: 10px; border: none; padding: 0 0 4px; min-height: 32px; }
 
