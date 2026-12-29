@@ -2,7 +2,7 @@
   "name": "edgefactory",
   "displayName": "EDGEfactory",
   "description": "An AI automation and pipeline builder for Cyberpunk 2077: turn a concept into a game-ready asset, step by step. In early development.",
-  "version": "0.28.1",
+  "version": "0.29.0",
   "publisher": "edgemodders",
   "preview": true,
   "pricing": "Free",
@@ -650,19 +650,21 @@
     "nexus:pull": "node ../EDGErepo/tools/nexus/nexus.mjs pull",
     "nexus:status": "node ../EDGErepo/tools/nexus/nexus.mjs status",
     "release:notes": "node tools/release-notes.mjs",
-    "smoke": "node tools/smoke/smoke.mjs canvas && node tools/smoke/smoke.mjs blocks && node tools/smoke/smoke.mjs pipes && node tools/smoke/smoke.mjs embedded && node tools/smoke/smoke.mjs judge"
+    "smoke": "node tools/smoke/smoke.mjs canvas && node tools/smoke/smoke.mjs blocks && node tools/smoke/smoke.mjs pipes && node tools/smoke/smoke.mjs embedded && node tools/smoke/smoke.mjs judge && node tools/smoke/smoke.mjs models"
   },
   "devDependencies": {
     "@edgemodders/edgefab-core": "0.2.1",
     "@modelcontextprotocol/sdk": "1.32.1",
     "@types/node": "^24.0.0",
     "@types/pngjs": "^6.0.5",
+    "@types/three": "0.170.0",
     "@types/vscode": "1.90.0",
     "@vscode/vsce": "^4.0.0",
     "esbuild": "^0.28.2",
     "jpeg-js": "0.4.4",
     "ovsx": "^1.3.0",
     "pngjs": "7.0.0",
+    "three": "0.170.0",
     "typescript": "~5.9.3",
     "zod": "4.6.7"
   }

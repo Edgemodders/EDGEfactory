@@ -17,7 +17,7 @@ import { isPicture } from "./core/types";
 import { waitsFor } from "./core/waits";
 import { edgefx } from "./edgefx";
 import { SERVICES, serviceKey } from "./keys";
-import { BlockView, TakeView } from "./messages";
+import { BlockView, ModelView, TakeView } from "./messages";
 import { effectWorkers } from "./run/effects";
 import { upscale } from "./run/local";
 import { animateEffect, editImage, effectDesign, effectPicture, imageToViews, textToImage } from "./run/images";
@@ -40,6 +40,8 @@ let playing: { run: Run; block: string } | undefined;
 const ALLOWED_KEY = "edgefactory.allowedScripts";
 /** The largest picture from outside the results folder shown in its block. */
 const PREVIEW_LIMIT = 16 * 1024 * 1024;
+/** The largest model a block draws, and the largest it draws a picture of before it is clicked. */
+const [MODEL_LIMIT, MODEL_LARGE] = [512 * 1024 * 1024, 64 * 1024 * 1024];
 
 /** A canvas that shows the pipeline. */
 export interface Canvas {
@@ -360,6 +362,22 @@ export class Run {
     return (shownOf(take?.outputs ?? s?.outputs) ?? shownOf(s?.takes[0]?.outputs))?.file;
   }
 
+  /** The file of the model a block shows, or of one that comes out of a pipeline block. */
+  async model(id: string, port: string | undefined, at = TOP): Promise<ArrayBuffer> {
+    const seen = this.runner.see();
+    const flat = this.flat();
+    const end = port === undefined ? undefined : portAt([...at.path, id], port, flat);
+    const s = end ? undefined : seen.get(flat.at([...at.path, id]) ?? "");
+    const value = end && seen.get(end.block)?.outputs[end.port];
+    const file = modelIn(end ? value && { value } : s?.take?.outputs ?? s?.outputs);
+    if (!file) throw new Error("The model is not there any more");
+    const { size } = await fs.promises.stat(file);
+    if (size > MODEL_LIMIT) throw new Error("This model is too large to show in a block");
+    const bytes = await fs.promises.readFile(file);
+    // A buffer of its own, whole: a small file's bytes lie in one that others share.
+    return bytes.byteLength === bytes.buffer.byteLength ? (bytes.buffer as ArrayBuffer) : new Uint8Array(bytes).buffer;
+  }
+
   /** What every block shows; `address` turns a result's file into one the page may load. For a place inside, what the blocks of its pipeline show. */
   views(address: (file: string) => string, at = TOP, shown = this.pipeline()): { blocks: Record<string, BlockView>; progress?: Progress } {
     const seen = this.runner.see();
@@ -405,8 +423,9 @@ export class Run {
       if (!v) return [];
       const shown = shownOf({ v });
       const picture = shown && (this.store.holds(shown.file) ? address(shown.file) : this.preview(shown.file));
-      const text = picture ? undefined : v.text ?? (v.file && path.basename(v.file));
-      return [{ port: o.id, title: o.title, ...(picture ? { url: picture, type: v.type, ...(shown.look ? { look: shown.look } : {}) } : {}), ...(text ? { text: text.slice(0, 2000) } : {}) }];
+      const model = modelView({ v });
+      const text = picture || model ? undefined : v.text ?? (v.file && path.basename(v.file));
+      return [{ port: o.id, title: o.title, ...(picture ? { url: picture, type: v.type, ...(shown.look ? { look: shown.look } : {}) } : {}), ...(model ? { model } : {}), ...(text ? { text: text.slice(0, 2000) } : {}) }];
     });
     const picks = all.filter((x) => (isPick(x.block.kind) || isJudge(x.block.kind) || isYesNo(x.block.kind)) && x.s.takes.length).map((x) => {
       const v = this.view(x.s, address, false);
@@ -445,13 +464,15 @@ export class Run {
   private view(s: Seen, address: (file: string) => string, playing: boolean): BlockView {
     const takes = s.takes.map((t): TakeView => {
       const image = shownOf(t.outputs);
+      const model = modelView(t.outputs);
       const first = Object.values(t.outputs)[0];
       const text = image ? undefined : first?.text ?? [...(first?.file ? [path.basename(first.file)] : []), ...(t.note ? [t.note] : [])].join("\n");
       const url = image && (this.store.holds(image.file) ? address(image.file) : this.preview(image.file));
-      return { id: takeName(s, t), ...(image && url ? { url, type: image.type, ...(image.look ? { look: image.look } : {}) } : {}), ...(text ? { text: text.slice(0, 2000) } : {}), about: aboutTake(t) };
+      return { id: takeName(s, t), ...(image && url ? { url, type: image.type, ...(image.look ? { look: image.look } : {}) } : {}), ...(model ? { model } : {}), ...(text ? { text: text.slice(0, 2000) } : {}), about: aboutTake(t) };
     });
     const own = s.takes.length || s.picksFrom ? undefined : shownOf(s.outputs);
     const url = own && this.preview(own.file);
+    const model = s.takes.length || s.picksFrom ? undefined : modelView(s.outputs);
     return {
       status: s.status, takes,
       ...(s.take ? { take: takeName(s, s.take) } : {}),
@@ -464,6 +485,7 @@ export class Run {
       ...(playing ? { playing } : {}),
       ...(s.take?.plan === "free" ? { terms: FREE_TERMS } : {}),
       ...(url ? { url } : {}),
+      ...(model ? { model } : {}),
     };
   }
 
@@ -496,6 +518,20 @@ function shownOf(outputs: Record<string, Value> | undefined): { file: string; ty
     if (file && isPicture(type)) return { file, type };
   }
   return undefined;
+}
+
+/** The model that came out, when it is one a block can draw. */
+const modelIn = (outputs: Record<string, Value> | undefined): string | undefined => Object.values(outputs ?? {}).find((v) => v.type === "model" && v.file && /\.glb$/i.test(v.file))?.file;
+
+function modelView(outputs: Record<string, Value> | undefined): ModelView | undefined {
+  const file = modelIn(outputs);
+  if (!file) return undefined;
+  try {
+    const { size, mtimeMs } = fs.statSync(file);
+    return { key: crypto.createHash("sha1").update(`${file}|${size}|${mtimeMs}`).digest("hex"), ...(size > MODEL_LARGE ? { large: true } : {}) };
+  } catch {
+    return undefined;
+  }
 }
 
 /** What a Judge has to say, with the numbers its results have. */

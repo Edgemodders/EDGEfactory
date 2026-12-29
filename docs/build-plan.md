@@ -402,6 +402,17 @@ Later: **Try again until yes**. A No that sends the picture back to be drawn aga
 | How far it is | `say` in a block's work: words on its line while it runs |
 | Not seen in a real call yet | All of it: the tests use a stand-in for Tripo, and the hand test makes the first call from here. EDGEfab has made the same calls since 2026-11-09 |
 
+### F3c Seeing it, as built (EDGEfactory 0.29.0)
+
+| Part | How |
+|---|---|
+| What draws | three.js 0.170 (MIT), as EDGEspace and REDcode. A script of its own, `dist/webview/model.js` (`src/webview/model.ts`), which the canvas loads when it first has a model to draw. It has one drawing surface, for the model that turns and for the pictures of the others |
+| The blocks' side | `src/webview/models.ts`: a frame for each model, which stays the same element while its block is filled again; its picture; the one that turns. The sums are in `src/webview/gaze.ts` |
+| The file | The page asks for it (`model` in `src/messages.ts`) by its block, never by a path, and gets its bytes. A page may load files only from the results folder, and letting it into another folder makes VS Code load the page again. `key` is the file as it is now, so one that changes on the disk is drawn again |
+| What the page may load | `connect-src blob:` is new in its rules: three.js reads a model's own textures out of the file that way. Nothing from outside the file |
+| Pictures | Tripo's own where there is one. Else drawn from the file, one after another, with nothing kept on the disk |
+| Not shown | Draco, Meshopt and KTX2 need decoders of their own. Tripo and Blender's plain GLB use none |
+
 ### F3a Pictures, as built (EDGEfactory 0.14.0)
 
 | Part | How |

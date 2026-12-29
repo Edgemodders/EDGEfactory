@@ -25,6 +25,7 @@ How to keep it (the Edgemodders convention):
 - A block that waits says what for, such as "Waiting for you to choose in Pick".
 - **Judge** has an AI model choose the best of what is wired into it, by what you write in the block, such as `the more detailed one`. It says why, and only that one goes on; click another to overrule it. With your own key for OpenAI, Google Gemini or Claude.
 - **Image to 3D** makes a model with textures from the four sides of a thing, with your own Tripo key. The question before it says how many credits it takes and how many you have. It says how far it is, and one that was stopped or cut off is fetched later and not paid for twice. A model made on Tripo's free plan says that it cannot go in a released mod.
+- A 3D model shows in its block, in **Model file** and **Image to 3D**. Click it, then drag to turn it and scroll to come nearer; Esc leaves it as a picture.
 - **Yes or No** asks an AI model your question about what is wired into it, such as `is there a car in this picture?`. What came in goes on through **Yes** or **No**, and the blocks on the other way are skipped at no cost. Click Yes or No to answer yourself; when the model is not sure, the run waits for you.
 - **EDGEfx: Effect picture** draws an effect from words, as 64 frames of one motion, and plays it in the block. It is made with OpenAI or Google Gemini, with your own key.
 - **EDGEfx: Effect**, **Change effect** and **Play in the game**: EDGEfx makes an effect from an effect picture, a picture of yours or one of the game's effects, changes it, and plays it in the running game until **Stop the Effect**. With **Live** on, each new effect plays by itself. The block shows the effect's picture playing, in its colour. They need EDGEfx 0.1.1 or newer.
@@ -45,7 +46,7 @@ How to keep it (the Edgemodders convention):
 - An error turns its block red with the reason below it, and a message names it with **Show Block**. The ✕ on the block, or **Clear Errors**, takes it away. Put it right and **Resume**, on the block or for the whole pipeline: what is done does not run again.
 - A line moves on a block that works, and along the top of the canvas, with how much of the run is done.
 - The text of a **Text** or **Note** block can be typed in the block itself, or only in its settings: a checkbox in the block's properties.
-- A click in an **Image file**, **Model file** or **Project** block chooses its file or folder. A double-click on a picture still opens it. A checkbox in the block's properties turns the click off.
+- A click in an **Image file**, **Model file** or **Project** block chooses its file or folder; with a model shown, the click is on its name. A double-click on a picture still opens it. A checkbox in the block's properties turns the click off.
 - **Text to image** lists its reference pictures as Image 1, Image 2 and so on, in the order they are sent. Drag them into another order.
 - Every result is kept beside the pipeline and shown in its block. Arrows go through them, and the one shown goes on. **Pick** shows them side by side and waits for your choice.
 - **Text to image** through OpenAI or Google Gemini, with your own key: REDcode's Keys when REDcode is installed. Before a paid call it says how many calls and about what they cost, and waits for a yes.

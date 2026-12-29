@@ -9,6 +9,14 @@ import { Pipeline, View } from "./core/pipeline";
 import { Progress, Status, Way } from "./core/state";
 import { PortType } from "./core/types";
 
+/** A 3D model a block has. Its file is asked for when it is to be drawn. */
+export interface ModelView {
+  /** The file as it is now: another when it changes. */
+  key: string;
+  /** Too large to be read before it is asked for. */
+  large?: true;
+}
+
 export interface TakeView {
   /** For a Pick or a Judge among several blocks, with the block's: `b2/t1`. */
   id: string;
@@ -20,6 +28,8 @@ export interface TakeView {
   type?: PortType;
   /** How an effect's picture plays. */
   look?: Look;
+  /** The model it is; `url` is a picture of it then. */
+  model?: ModelView;
   /** Its words, or its file's name, when it is no picture. */
   text?: string;
   /** How it was made, a line each. */
@@ -49,10 +59,11 @@ export interface BlockView {
   since?: number;
   /** What it played plays in the game now. */
   playing?: boolean;
-  /** The picture of a block that was given one. */
+  /** The picture of a block that was given one, or its model. */
   url?: string;
+  model?: ModelView;
   /** A pipeline block's: what comes out of it, by its ports, and the Picks, Judges and Yes or Nos in it that have something to choose from; `inner` is the one as it runs. */
-  results?: { port: string; title: string; url?: string; type?: PortType; look?: Look; text?: string }[];
+  results?: { port: string; title: string; url?: string; type?: PortType; look?: Look; model?: ModelView; text?: string }[];
   picks?: { inner: string; title: string; takes: TakeView[]; take?: string; verdict?: string; asks?: { answer?: Way }; waits: boolean }[];
 }
 
@@ -103,7 +114,9 @@ export type ToExtension =
   /** The quick access tools, in order. */
   | { type: "quick"; kinds: string[] }
   /** Opens a block's picture in a tab. */
-  | { type: "picture"; id: string; take?: string; port?: string; inside?: string };
+  | { type: "picture"; id: string; take?: string; port?: string; inside?: string }
+  /** The file of the model a block shows, or that comes out of a pipeline block's port. */
+  | { type: "model"; key: string; id: string; port?: string };
 
 export type ToPage =
   /** `way`: the pipeline shown is an embedded one; each pipeline from the file's own to it, with the block it is in, and its ports wired `outside`. `state`: with another one shown than before, what its blocks show. */
@@ -122,6 +135,8 @@ export type ToPage =
   /** The page asked for; with no html, the editor cannot draw markdown. */
   | { type: "page"; kind: string; text: string; html?: string }
   | { type: "refused"; text: string }
+  /** The file asked for, or why it cannot be had. */
+  | { type: "model"; key: string; bytes?: ArrayBuffer; error?: string }
   | { type: "add"; kind: string }
   /** Make Pipeline was chosen: the page answers with the blocks selected. */
   | { type: "makePipeline" };

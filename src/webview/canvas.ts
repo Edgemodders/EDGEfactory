@@ -18,6 +18,8 @@ import { VIEW_NAMES } from "../core/views";
 import { BlockView, Drawer, Groups, TakeView, ToExtension, ToPage } from "../messages";
 import { blockIcon, button, cleanHtml, el, svg } from "./dom";
 import { BLOCK_WIDTH, Box, Point, between, fitView, portPoint, toPaper, touches, wirePath, zoomAt } from "./geometry";
+import type { Models } from "./model";
+import { ModelFrames } from "./models";
 import { Panel } from "./panel";
 
 interface Kept {
@@ -27,6 +29,18 @@ interface Kept {
 }
 declare function acquireVsCodeApi(): { postMessage(m: ToExtension): void; getState(): Kept | undefined; setState(s: Kept): void };
 const vscode = acquireVsCodeApi();
+
+const ownScript = document.currentScript as HTMLScriptElement;
+/** The script that draws models, once one is to be drawn. */
+const modelScript = (): Promise<Models> => new Promise((done, no) => {
+  const s = el("script");
+  s.nonce = ownScript.nonce;
+  s.src = ownScript.dataset.models!;
+  s.onload = () => done((globalThis as unknown as { edgeModels: Models }).edgeModels);
+  s.onerror = () => no(new Error("What draws models could not be loaded"));
+  document.head.append(s);
+});
+const models = new ModelFrames(modelScript, (at, key) => vscode.postMessage({ type: "model", key, ...at }), () => view.zoom * devicePixelRatio);
 
 let pipeline: Pipeline | undefined;
 /** The embedded pipeline shown, by the blocks on the way to it; none: the file's own pipeline. */
@@ -185,6 +199,7 @@ window.addEventListener("message", (e: MessageEvent<ToPage>) => {
   else if (m.type === "makePipeline") makePipeline();
   else if (m.type === "page") drawPage(m);
   else if (m.type === "refused") say(m.text);
+  else if (m.type === "model") models.got(m.key, m.bytes, m.error);
   else if (m.type === "reveal") reveal(m.id);
   else if (m.type === "add") {
     flush();
@@ -282,6 +297,7 @@ function render(): void {
     d.element.remove();
     drawn.delete(id);
   }
+  models.only(here);
   for (const b of p?.blocks ?? []) {
     const mine = problems.filter((x) => x.block === b.id).map((x) => x.text);
     const wired = p!.wires.filter((w) => w.from.block === b.id || w.to.block === b.id);
@@ -500,7 +516,8 @@ function runResult(b: Block, kind: BlockKind): HTMLElement {
     box.append(takesOf(b, r, choose), ...saidOf(r));
   } else {
     const has = r.asks ? r.takes[0] ?? r : at >= 0 ? r.takes[at] : r;
-    if (has.url) {
+    if (has.model) box.append(models.frame({ id: b.id }, has.model, has.url));
+    else if (has.url) {
       const frame = el("div", "picture", ...framed(b.id, has, "The result"));
       frame.title = "Double-click to open it";
       box.append(frame);
@@ -598,7 +615,8 @@ function pipeResult(box: HTMLElement, b: Block, r: BlockView): void {
   }
   for (const x of r.results ?? []) {
     if (r.results!.length > 1 || r.picks?.length) box.append(el("div", "inner", x.title));
-    if (x.url) {
+    if (x.model) box.append(models.frame({ id: b.id, port: x.port }, x.model, x.url));
+    else if (x.url) {
       const frame = el("div", "picture", ...framed(b.id, x, x.title));
       frame.title = "Double-click to open it";
       frame.dataset.out = x.port;
@@ -683,7 +701,9 @@ function resultOf(b: Block, kind: BlockKind | undefined): HTMLElement {
   choosing(r, `${value}\nClick to choose another ${format}`);
   const missing = format !== "multiline" && runs[b.id]?.missing;
   if (missing) r.append(el("div", "gone", missing));
-  const url = runs[b.id]?.url;
+  const { url, model } = runs[b.id] ?? {};
+  // A click in the model turns it; one on its name chooses another file.
+  if (model) return el("div", "made", models.frame({ id: b.id }, model, undefined), choosing(el("div", "line", r.textContent ?? ""), `${value}\nClick to choose another ${format}`));
   if (!url) return r;
   const frame = el("div", "picture", picture(b.id, url, value));
   frame.title = "Double-click to open it";
@@ -775,6 +795,7 @@ function select(ids: Iterable<string>, wire?: Wire): void {
   selected.clear();
   for (const id of next) selected.add(id);
   selectedWire = wire;
+  if (models.block !== undefined && !selected.has(models.block)) models.end();
   drawSelection();
 }
 
@@ -806,6 +827,7 @@ function drawView(): void {
 function setView(v: View): void {
   view = v;
   drawView();
+  models.resized();
   const kept = vscode.getState();
   vscode.setState(scope.length ? { ...kept, views: { ...kept?.views, [scope.join()]: view } } : { ...kept, view });
 }
@@ -851,6 +873,8 @@ paper.addEventListener("wheel", (e) => {
   e.preventDefault();
   closeSearch();
   const step = e.deltaMode === 1 ? e.deltaY * 33 : e.deltaY;
+  const frame = on.closest<HTMLElement>(".model");
+  if (frame && models.turns(frame) && !e.ctrlKey) return models.nearer(step);
   setView(zoomAt(view, inPaper(e), view.zoom * Math.exp(-step * 0.0015)));
 }, { passive: false });
 
@@ -1265,7 +1289,9 @@ paper.addEventListener("pointerdown", (e) => {
   const port = target.closest<HTMLElement>(".port");
   const block = target.closest<HTMLElement>(".block");
   const wire = target.closest<SVGElement>("[data-wire]");
+  const frame = target.closest<HTMLElement>(".model");
   if (port && block) dragWire(e, block.dataset.id!, port);
+  else if (frame && models.turns(frame) && !e.shiftKey) turnModel(e, frame);
   else if (block) dragBlocks(e, block.dataset.id!);
   else if (wire) select([], pipeline.wires[Number(wire.dataset.wire)]);
   else if (e.shiftKey) dragBand(e);
@@ -1279,6 +1305,7 @@ paper.addEventListener("dblclick", (e) => {
   const block = target.closest<HTMLElement>(".block") ?? undefined;
   const shown = target.closest<HTMLElement>(".picture, .take");
   clearTimeout(chooseTimer);
+  if (shown?.classList.contains("model")) return models.reset();
   if (block && shown) {
     const { take, inside, out } = shown.dataset;
     return vscode.postMessage({ type: "picture", id: block.dataset.id!, ...(take ? { take } : {}), ...(inside ? { inside } : {}), ...(out ? { port: out } : {}) });
@@ -1289,6 +1316,20 @@ paper.addEventListener("dblclick", (e) => {
   else if (block) openPanel(block.dataset.id!);
   else openSearch(inPaper(e));
 });
+
+/** Turns the model that turns now. */
+function turnModel(e: PointerEvent, frame: HTMLElement): void {
+  let last = e;
+  frame.focus({ preventScroll: true });
+  frame.classList.add("held");
+  begin(paper, e, {
+    move(m) {
+      models.turn(m.clientX - last.clientX, m.clientY - last.clientY);
+      last = m;
+    },
+    end: () => frame.classList.remove("held"),
+  });
+}
 
 /** Drags the paper; a press that goes nowhere is a click. */
 function pan(e: PointerEvent, click?: () => void): void {
@@ -1339,6 +1380,7 @@ function choose(id: string, target: Element): void {
 function dragBlocks(e: PointerEvent, id: string): void {
   const was = selected.has(id);
   const chooser = !e.shiftKey && (e.target as Element).closest(".choose");
+  const model = !e.shiftKey && (e.target as Element).closest<HTMLElement>(".model");
   if (e.shiftKey) {
     select(was ? [...selected].filter((x) => x !== id) : [...selected, id]);
     if (was) return;
@@ -1361,7 +1403,8 @@ function dragBlocks(e: PointerEvent, id: string): void {
       if (moves.length) change([{ op: "move", moves }]);
       else if (at) render();
       else if (was && !e.shiftKey) select([id]); // a click on one of several leaves that one
-      if (m && !at && chooser) choose(id, chooser);
+      if (m && !at && model) models.start(model);
+      else if (m && !at && chooser) choose(id, chooser);
     },
   });
 }
@@ -1545,7 +1588,10 @@ window.addEventListener("keydown", (e) => {
   }
   if (e.key === "Escape" && !search) {
     if (drag) finish(undefined);
-    else if (document.activeElement?.matches(".edit")) paper.focus();
+    else if (models.block !== undefined) {
+      models.end();
+      paper.focus();
+    } else if (document.activeElement?.matches(".edit")) paper.focus();
     else if (!problemList.hidden) problemList.hidden = true;
     else if (pageKind) showPage(undefined);
     else if (panel.open) {
@@ -1556,6 +1602,19 @@ window.addEventListener("keydown", (e) => {
     return handled();
   }
   if (inField(e) || drag || !pipeline) return;
+  const frame = document.activeElement?.closest<HTMLElement>(".model");
+  if (frame && !ctrl && !e.altKey) {
+    const way = ({ arrowleft: [-1, 0], arrowright: [1, 0], arrowup: [0, -1], arrowdown: [0, 1] } as Record<string, [number, number]>)[key];
+    if (way && models.turns(frame)) {
+      models.turn(way[0] * 20 * view.zoom, way[1] * 20 * view.zoom);
+      return handled();
+    }
+    if (key === "enter" || key === " ") {
+      select([frame.closest<HTMLElement>(".block")!.dataset.id!]);
+      models.start(frame);
+      return handled();
+    }
+  }
   if (e.key === "Delete" || e.key === "Backspace") {
     const tool = document.activeElement?.closest<HTMLElement>("#quick [data-kind]");
     if (tool) {

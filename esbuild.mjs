@@ -78,10 +78,15 @@ const page = {
   platform: "browser",
   format: "iife",
   target: "es2022",
-  entryPoints: { canvas: "src/webview/canvas.ts", properties: "src/webview/properties.ts" },
+  entryPoints: { canvas: "src/webview/canvas.ts", model: "src/webview/model.ts", properties: "src/webview/properties.ts" },
   outdir: "dist/webview",
+  metafile: true,
 };
+async function buildPages() {
+  const { metafile } = await esbuild.build(page);
+  fs.writeFileSync("dist/webview/THIRD-PARTY-NOTICES.txt", notices(metafile, "pages, dist/webview"));
+}
 
 if (tests) await Promise.all([testBuild, { ...beside("dist-test"), logLevel: "warning" }, { ...edgefab("dist-test"), logLevel: "warning" }, { ...server, outfile: "dist-test/edgefactory-mcp.cjs", logLevel: "warning" }].map((b) => esbuild.build(b)));
 else if (watch) await Promise.all([extension, beside("dist"), edgefab("dist"), page].map(async (b) => (await esbuild.context(b)).watch()));
-else await Promise.all([...[extension, beside("dist"), page].map((b) => esbuild.build(b)), buildEdgefab(), buildServer()]);
+else await Promise.all([...[extension, beside("dist")].map((b) => esbuild.build(b)), buildPages(), buildEdgefab(), buildServer()]);

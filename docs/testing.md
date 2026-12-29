@@ -12,8 +12,8 @@ Every test of EDGEfactory, with its steps for running again and each run's resul
 |---|---|
 | `npm run typecheck` | The extension's types |
 | `npm run build` | The bundle |
-| `npm test` | Unit tests in `test/` (119 at 0.28.0): the pipeline file, every check, the block catalogue, the changes, the canvas's sums; the runner (order, side by side, failures, Pick, Stop, the spend check, out of date), the results folder, Upscale, OpenAI's and Tripo's calls against a stand-in on this PC; the groups, a person's own blocks and their scripts, and the MCP server as an assistant's client talks to it |
-| `npm run package`, then `npm run smoke` | Five parts of about a minute or less each (canvas, blocks, pipes, embedded, judge), on this PC only: the packaged extension in a VS Code of its own with the REDnode HUD theme, laying out the owner's example with the mouse and the keyboard, then saving, closing and opening it again, and running a second pipeline against a stand-in for the image service; then groups, a block's properties, and a block made and changed over MCP (`tools/smoke/smoke.mjs`). Its blocks folder is its own, never this user's. Pictures in `.vscode-test/smoke/` |
+| `npm test` | Unit tests in `test/` (122 at 0.29.0): the pipeline file, every check, the block catalogue, the changes, the canvas's sums; the runner (order, side by side, failures, Pick, Stop, the spend check, out of date), the results folder, Upscale, OpenAI's and Tripo's calls against a stand-in on this PC; the groups, a person's own blocks and their scripts, and the MCP server as an assistant's client talks to it |
+| `npm run package`, then `npm run smoke` | Six parts of about a minute or less each (canvas, blocks, pipes, embedded, judge, models), on this PC only: the packaged extension in a VS Code of its own with the REDnode HUD theme, laying out the owner's example with the mouse and the keyboard, then saving, closing and opening it again, and running a second pipeline against a stand-in for the image service; then groups, a block's properties, and a block made and changed over MCP (`tools/smoke/smoke.mjs`). Its blocks folder is its own, never this user's. Pictures in `.vscode-test/smoke/` |
 
 ## Hand tests
 
@@ -556,7 +556,29 @@ Every test of EDGEfactory, with its steps for running again and each run's resul
 
 | Run | By | Result |
 |---|---|---|
-| 2026-12-28 | Claude, by script (`node tools/smoke/smoke.mjs judge`) and unit tests, with a stand-in for Tripo | 1 to 6 passed, with a picture from a file and on the free plan, which the block says; also too few credits, a model that could not be fetched, a task Tripo gave up on, and going on after the editor was closed. Not run: a real call, and 7, the owner's |
+| 2026-12-28 | Claude, by script (`node tools/smoke/smoke.mjs judge`, since 0.29.0 `models`) and unit tests, with a stand-in for Tripo | 1 to 6 passed, with a picture from a file and on the free plan, which the block says; also too few credits, a model that could not be fetched, a task Tripo gave up on, and going on after the editor was closed. Not run: a real call, and 7, the owner's |
+
+### Models in their blocks (EDGEfactory 0.29.0)
+
+**Cost:** nothing.
+
+**Before:** close the test window and press F5 again. Make a new pipeline. The game is not needed. For a model, take any GLB: EDGEfab keeps those it made in `%LOCALAPPDATA%\EDGEfab\desk`, under each prop's `source\raw`.
+
+| # | Do | Should see |
+|---|---|---|
+| 1 | Lay down two **Model file** blocks (group **Inputs**). Click in each and choose a GLB | Each shows a picture of its model, with its colours |
+| 2 | Click the picture in one | A yellow frame round it |
+| 3 | Drag in it, then scroll over it | It turns with the mouse and comes nearer. The block and the paper stay where they are |
+| 4 | Click the picture in the other | That one turns now. The first is a picture again, as you left it |
+| 5 | Double-click the one that turns, then press Esc | It is seen as at first, then it is a picture again |
+| 6 | Click the file's name under a picture | The dialog to choose another file. Press Cancel |
+| 7 | **Look:** does turning it feel right, in speed and direction? | Yes or no |
+
+A model from **Image to 3D** does the same: try it at the end of that test.
+
+| Run | By | Result |
+|---|---|---|
+| 2026-12-29 | Claude, by script (`node tools/smoke/smoke.mjs models`) and unit tests, with a box with a texture; and once with a model Tripo made for EDGEfab (20 MB, its picture in half a second) | 1 to 6 passed; also a file that is no model, the arrow keys, and Image to 3D's model with a stand-in for Tripo. Not run: 7, the owner's |
 
 The owner's observations while testing and using it:
 

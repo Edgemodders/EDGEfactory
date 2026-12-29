@@ -388,6 +388,9 @@ class CanvasSession implements Canvas {
         if (file) void vscode.commands.executeCommand("vscode.open", vscode.Uri.file(file), { preview: true });
         return;
       }
+      case "model":
+        void this.look.run.model(m.id, m.port, this.place()).then((bytes) => this.post({ type: "model", key: m.key, bytes }), (err: Error) => this.post({ type: "model", key: m.key, error: err.message }));
+        return;
       case "browse":
         void this.browse(m.id, m.key);
         return;
@@ -538,7 +541,8 @@ class CanvasSession implements Canvas {
 function pageHtml(webview: vscode.Webview, root: vscode.Uri): string {
   const nonce = crypto.randomBytes(16).toString("base64");
   const uri = (...parts: string[]) => webview.asWebviewUri(vscode.Uri.joinPath(root, ...parts));
-  const csp = `default-src 'none'; script-src 'nonce-${nonce}'; style-src ${webview.cspSource}; img-src ${webview.cspSource} data:; base-uri 'none'; form-action 'none'`;
+  // blob: is a model's own textures, which are read out of its file on the page (src/webview/model.ts).
+  const csp = `default-src 'none'; script-src 'nonce-${nonce}'; style-src ${webview.cspSource}; img-src ${webview.cspSource} data:; connect-src blob:; base-uri 'none'; form-action 'none'`;
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -551,7 +555,7 @@ function pageHtml(webview: vscode.Webview, root: vscode.Uri): string {
 </head>
 <body>
 <div id="opening" role="status"><p>Opening the pipeline...</p></div>
-<script nonce="${nonce}" src="${uri("dist", "webview", "canvas.js")}"></script>
+<script nonce="${nonce}" src="${uri("dist", "webview", "canvas.js")}" data-models="${uri("dist", "webview", "model.js")}"></script>
 </body>
 </html>`;
 }

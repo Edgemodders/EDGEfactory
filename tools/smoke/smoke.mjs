@@ -5,11 +5,12 @@
 // pipeline is run, with a stand-in for the image service (no key, no cost, nothing leaves this PC). The
 // second part, `blocks`, makes a group, drags a block into it, hides one, writes a block's page, and has an
 // assistant make a block over MCP, which is then allowed and run. The third, `pipes`, drops a pipeline onto another as a
-// block, changes it, and puts pipelines in a group. The last, `judge`, has a model choose between pictures. Never the installed VS Code, and never this
+// block, changes it, and puts pipelines in a group. The fifth, `judge`, has a model choose between pictures;
+// the last, `models`, makes a 3D model with a stand-in for Tripo and turns models in their blocks. Never the installed VS Code, and never this
 // user's own blocks. From EDGEfx's tools/smoke/smoke.mjs.
 //
 //   npm run package && npm run smoke              every part
-//   node tools/smoke/smoke.mjs blocks             one of them (canvas, blocks, pipes, embedded, judge), each about a minute or less
+//   node tools/smoke/smoke.mjs blocks             one of them (canvas, blocks, pipes, embedded, judge, models), each about a minute or less
 //
 // Environment: EFT_CODE (a Code.exe that is not the one in use; default the newest build in .vscode-test/
 // here or in the EDGEdeck repo beside this one). Everything it writes is in .vscode-test/smoke
@@ -32,7 +33,7 @@ const vsix = path.join(repo, `${pkg.name}-${pkg.version}.vsix`);
 if (!fs.existsSync(vsix)) throw new Error(`${path.basename(vsix)} is missing: run npm run package first.`);
 
 const PART = process.argv[2];
-if (!['canvas', 'blocks', 'pipes', 'embedded', 'judge'].includes(PART)) throw new Error('Which part: canvas, blocks, pipes, embedded or judge? npm run smoke runs them all.');
+if (!['canvas', 'blocks', 'pipes', 'embedded', 'judge', 'models'].includes(PART)) throw new Error('Which part: canvas, blocks, pipes, embedded, judge or models? npm run smoke runs them all.');
 const T = path.join(repo, '.vscode-test', 'smoke', PART);
 // Only a folder an earlier run made is cleared: it has this mark in it.
 const MARK = path.join(T, 'made-by-edgefactory-smoke');
@@ -63,7 +64,38 @@ const VIEWS = quarters(2048);
 /** An effect picture as a service draws it: 64 frames on black, a spot that grows. */
 const FRAMES = (() => { const p = new PNG({ width: 2048, height: 2048 }); for (let i = 0; i < p.data.length; i += 4) { const [x, y] = [(i / 4) % 2048, Math.floor(i / 8192)]; const n = Math.floor(x / 256) + 8 * Math.floor(y / 256); const v = Math.hypot((x % 256) - 128, (y % 256) - 128) < 8 + n ? 230 : 0; p.data.set([v, v, v, 255], i); } return PNG.sync.write(p); })();
 const service = { calls: [], wait: 1500, refuse: '', choice: 2, answer: 'yes' };
-/** Tripo's: a task is done when it is asked after for the second time, or when `ready` says so; the model is no real one. */
+/** A box as a GLB, wider than it is high, with its own texture: another colour on each side. */
+const GLB = (() => {
+  const colours = [[230, 40, 40], [40, 200, 60], [50, 80, 230], [230, 210, 40], [200, 60, 210], [60, 210, 220]];
+  const paint = new PNG({ width: 6, height: 1 });
+  colours.forEach((c, i) => paint.data.set([...c, 255], i * 4));
+  const image = PNG.sync.write(paint);
+  const [places, uvs, corners] = [[], [], []];
+  [[2, 1], [0, 1], [1, 1], [2, -1], [0, -1], [1, -1]].forEach(([axis, way], side) => {
+    for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+      const p = [0, 0, 0];
+      p[axis] = way; p[(axis + 1) % 3] = a * way; p[(axis + 2) % 3] = b;
+      places.push(p[0] * 0.8, p[1] * 0.5, p[2] * 0.5);
+      uvs.push((side + 0.5) / 6, 0.5);
+    }
+    corners.push(...[0, 1, 2, 0, 2, 3].map((n) => side * 4 + n));
+  });
+  const parts = [Buffer.from(new Float32Array(places).buffer), Buffer.from(new Float32Array(uvs).buffer), Buffer.from(new Uint16Array(corners).buffer), image];
+  let at = 0;
+  const bufferViews = parts.map((p) => { const v = { buffer: 0, byteOffset: at, byteLength: p.length }; at += p.length + ((4 - (p.length % 4)) % 4); return v; });
+  const bin = Buffer.alloc(at);
+  parts.forEach((p, i) => p.copy(bin, bufferViews[i].byteOffset));
+  let json = JSON.stringify({
+    asset: { version: '2.0' }, scene: 0, scenes: [{ nodes: [0] }], nodes: [{ mesh: 0 }], meshes: [{ primitives: [{ attributes: { POSITION: 0, TEXCOORD_0: 1 }, indices: 2, material: 0 }] }],
+    materials: [{ doubleSided: true, pbrMetallicRoughness: { baseColorTexture: { index: 0 }, metallicFactor: 0 } }], textures: [{ source: 0, sampler: 0 }], samplers: [{ magFilter: 9728, minFilter: 9728 }], images: [{ bufferView: 3, mimeType: 'image/png' }],
+    accessors: [{ bufferView: 0, componentType: 5126, count: 24, type: 'VEC3', min: [-0.8, -0.5, -0.5], max: [0.8, 0.5, 0.5] }, { bufferView: 1, componentType: 5126, count: 24, type: 'VEC2' }, { bufferView: 2, componentType: 5123, count: 36, type: 'SCALAR' }],
+    bufferViews, buffers: [{ byteLength: at }],
+  });
+  json += ' '.repeat((4 - (json.length % 4)) % 4);
+  const words = (...n) => Buffer.from(new Uint32Array(n).buffer);
+  return Buffer.concat([words(0x46546c67, 2, 28 + json.length + bin.length, json.length, 0x4e4f534a), Buffer.from(json), words(bin.length, 0x004e4942), bin]);
+})();
+/** Tripo's: a task is done when it is asked after for the second time, or when `ready` says so. */
 const tripo = { calls: [], ready: true, credits: 500 };
 const tripoAnswers = (req, body) => {
   const base = `http://127.0.0.1:${standIn.address().port}`;
@@ -73,7 +105,7 @@ const tripoAnswers = (req, body) => {
   if (req.url === '/v3/files/presign') return data({ presigned_url: `${base}/tripo/put`, file_token: 'token' });
   if (req.method === 'POST') return data({ task_id: `task${tripo.calls.length}` });
   if (req.url.startsWith('/v3/tasks/')) return data(tripo.ready ? { status: 'success', progress: 100, credits_consumed: 30, output: { model_url: `${base}/tripo/model.glb`, rendered_image_url: `${base}/tripo/look.png` } } : { status: 'running', progress: 40 });
-  if (req.url === '/tripo/model.glb') return [200, 'model/gltf-binary', 'glTF'];
+  if (req.url === '/tripo/model.glb') return [200, 'model/gltf-binary', GLB];
   return [200, 'image/png', req.url === '/tripo/look.png' ? picture(256, 2) : ''];
 };
 const standIn = http.createServer((req, res) => {
@@ -148,7 +180,7 @@ exports.activate = () => ({ apiVersion: 1, version: '0.0.1',
   check(installed('edgemodders.edgefx-0.0.1'), "EDGEfx's stand-in installs");
 }
 
-const PORT = { canvas: 9341, blocks: 9343, pipes: 9345, embedded: 9347, judge: 9349 }[PART]; // one each: two parts may run side by side
+const PORT = { canvas: 9341, blocks: 9343, pipes: 9345, embedded: 9347, judge: 9349, models: 9351 }[PART]; // one each: two parts may run side by side
 const code = spawn(CODE, [work, '--new-window', ...dirs, `--remote-debugging-port=${PORT}`, '--skip-welcome', '--skip-release-notes', '--disable-workspace-trust',
   '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows'], { env, stdio: 'ignore' });
 
@@ -1399,8 +1431,10 @@ try {
   await goes('Ask It');
   check(await until(async () => (await state('b2')) === 'pick') && /Choose Yes or No to go on/.test(await says('b2')) && !(await pressed('b2')), `and on the canvas: ${await says('b2')}`);
   await shoot('yesno-unsure-2.png');
-  await key('s', 2);
-  await key('w', 2);
+  }
+  if (PART === 'models') {
+  service.wait = 50;
+  fs.writeFileSync(path.join(work, 'mine.png'), picture(64, 5));
   // Four views become a model at Tripo: the plan is asked once, credits are said, a stopped one is fetched at no new cost.
   fs.writeFileSync(path.join(work, 'model.factory.json'), JSON.stringify({ format: 1, name: 'model', blocks: [['b1', 'image-file', 0, 0, { file: 'mine.png' }], ['b2', 'image-to-views', 320, 0, {}], ['b3', 'image-to-3d', 640, 0, {}]].map(([id, kind, x, y, settings]) => ({ id, kind, x, y, settings })), wires: [['b1.image', 'b2.image'], ['b2.views', 'b3.image']].map(([from, to]) => ({ from: ends(from), to: ends(to) })) }));
   await until(() => boxOf(pipeRow('model')));
@@ -1429,6 +1463,41 @@ try {
   const kept3 = JSON.parse(fs.readFileSync(path.join(work, 'model.factory', 'b3', 't1.json'), 'utf8'));
   check(kept3.plan === 'free' && kept3.credits === 60 && fs.existsSync(path.join(work, 'model.factory', 'b3', kept3.outputs.model.file)) && !fs.existsSync(path.join(work, 'model.factory', 'b3', 'begun.json')), `what is kept: ${JSON.stringify(kept3).slice(0, 260)}`);
   await shoot('model.png');
+  // The model turns in its block once it is clicked, and is left as it was turned.
+  const model = (id) => block(id, '.model');
+  const turns = (id) => ask(`!!${block(id, '.model.turning canvas')}`);
+  const still = (id) => ask(`${block(id, '.model img')}?.src ?? ''`);
+  /** The colours in the middle of a model's picture, left and right of it. */
+  const seen = (id) => page.run(`(async () => { const d = document.getElementById('active-frame').contentDocument; const i = ${block(id, '.model img')}; if (!i) return ''; await i.decode(); const c = d.createElement('canvas'); [c.width, c.height] = [i.naturalWidth, i.naturalHeight]; const x = c.getContext('2d'); x.drawImage(i, 0, 0); return [0.35, 0.65].map((w) => { const [r, g, b, a] = x.getImageData(c.width * w, c.height / 2, 1, 1).data; return !a ? 'none' : r > 1.5 * g && r > 1.5 * b ? 'red' : g > 1.5 * r && g > 1.5 * b ? 'green' : b > 1.5 * r && b > 1.5 * g ? 'blue' : [r, g, b].join('/'); }).join(); })()`);
+  const its = await still('b3');
+  await pressIn(model('b3'));
+  check(await until(() => turns('b3')), `a click on it brings the model itself: ${await ask(`${model('b3')}.innerText`)}`);
+  await shoot('model-turning.png');
+  await key('Escape');
+  const first = await seen('b3');
+  check(!(await turns('b3')) && /^data:image\/png/.test(await still('b3')) && (await still('b3')) !== its, `Esc leaves a picture of it as it was: ${first}`);
+  await pressIn(model('b3'));
+  await until(() => turns('b3'));
+  const placed = () => ask(`${block('b3')}.style.left + ${q('#world')}.style.transform`);
+  const was = await placed();
+  const [mid, side] = [await at(model('b3')), await at(model('b3'), 0.05)];
+  await drag(mid, side);
+  await drop(side);
+  await win.send('Input.dispatchMouseEvent', { type: 'mouseWheel', x: mid.x, y: mid.y, deltaX: 0, deltaY: -200 });
+  await wait(200);
+  await shoot('model-turned.png');
+  check((await turns('b3')) && (await placed()) === was, 'a drag and the wheel are for the model: the block and the paper stay');
+  await click((await at(q('#paper'), 0.6, 0.9)).x, (await at(q('#paper'), 0.6, 0.9)).y);
+  const after = await seen('b3');
+  check(!(await turns('b3')) && after !== first && /red|green|blue|\d/.test(after), `a click on the paper ends it, and its picture is as it was turned: ${first}, then ${after}`);
+  await pressIn(model('b3'));
+  await until(() => turns('b3'));
+  await drag(mid, side);
+  await drop(side);
+  await double(mid.x, mid.y);
+  await wait(200);
+  await key('Escape');
+  check((await seen('b3')) === first, `a double-click turns it back to how it was at first: ${await seen('b3')}`);
   await pressIn(block('b3', '.gear'));
   check(await until(async () => /By Tripo v3\.1.*, 60 credits/.test(await ask(`${q('#panel')}.innerText`))), 'its settings say what made it and for how much');
   await key('Escape'); // the settings lie over the block's ▶
@@ -1436,6 +1505,48 @@ try {
   tripo.credits = 10;
   await pressIn(block('b3', '.go'));
   check(await until(async () => /Nothing was run\. Your Tripo account has 10 credits left, and this run needs 60/.test(await win.run("document.querySelector('.notifications-toasts')?.innerText ?? ''"))) && tripo.calls.length === 2, 'too few credits: it says so, asks nothing again and spends nothing');
+  // Model file: a picture of it drawn from the file, one that turns at a time, and what cannot be drawn says so.
+  fs.mkdirSync(path.join(T, 'elsewhere'));
+  fs.writeFileSync(path.join(T, 'elsewhere', 'box.glb'), GLB);
+  fs.writeFileSync(path.join(work, 'broken.glb'), 'glTF and nothing more');
+  fs.writeFileSync(path.join(work, 'files.factory.json'), JSON.stringify({ format: 1, name: 'files', blocks: [path.join(T, 'elsewhere', 'box.glb'), 'mine.glb', 'broken.glb'].map((file, i) => ({ id: `b${i + 1}`, kind: 'model-file', x: 320 * i, y: 0, settings: { file } })), wires: [] }));
+  fs.writeFileSync(path.join(work, 'mine.glb'), GLB);
+  await until(() => boxOf(pipeRow('files')));
+  await press(pipeRow('files'));
+  await openPage();
+  await until(async () => (await count('.block')) === 3);
+  check(await until(async () => (await seen('b1')) === 'red,red' || /^(red|green),(red|green)$/.test(await seen('b1'))) && (await until(() => still('b2'))), `Model file draws a picture of its file, wherever that is, with its texture: ${await seen('b1')}`);
+  check(await until(async () => (await ask(`${model('b3')}.innerText`)) === 'This file cannot be read as a model (GLB)'), 'and one that is no model says so');
+  await shoot('model-files.png');
+  await pressIn(model('b1'));
+  await until(() => turns('b1'));
+  await pressIn(model('b2'));
+  check(await until(() => turns('b2')) && !(await turns('b1')) && (await count('.model canvas')) === 1 && !!(await still('b1')), 'a click on another turns that one, and the first is a picture again');
+  for (let i = 0; i < 4; i++) await key('ArrowRight');
+  check(await turns('b2') && (await ask(`${block('b2')}.style.left`)) === '320px', 'the arrow keys turn it and do not move its block');
+  await key('Escape');
+  if (process.env.EFT_GLB) {
+    // A model of one's own, to look at: its picture, then turned.
+    fs.copyFileSync(process.env.EFT_GLB, path.join(work, 'mine.glb'));
+    await press(pipeRow('model'));
+    await wait(500);
+    await press(pipeRow('files'));
+    await openPage();
+    const kept = await still('b2');
+    const from = Date.now();
+    await until(async () => (await still('b2')) && (await still('b2')) !== kept);
+    log('note', `its picture took ${Date.now() - from} ms`);
+    await pressIn(model('b2'));
+    await until(() => turns('b2'));
+    const [a, b] = [await at(model('b2')), await at(model('b2'), 0.2, 0.3)];
+    await drag(a, b);
+    await drop(b);
+    await shoot('model-own.png');
+    await key('Escape');
+  }
+  await pressIn(block('b1', '.line'));
+  check(await until(() => win.run("/box|elsewhere/i.test(document.querySelector('.quick-input-widget:not([style*=\"display: none\"])')?.innerText ?? '') || !!document.querySelector('.quick-input-widget:not([style*=\"display: none\"]) input')")), 'a click on its name chooses another file');
+  await key('Escape');
   }
   if (PART === 'embedded') {
   // An error inside an embedded pipeline: its message goes to the block in there.

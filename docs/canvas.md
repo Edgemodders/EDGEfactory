@@ -103,7 +103,7 @@ OpenAI lists no price for a picture of 2048 by 2048. The figure is what EDGEfab'
 | **Detail** | Standard has about 20,000 triangles. High has about 60,000 and finer shapes; flat panels may ripple. Both have a sharp texture |
 | How long | A few minutes. The block says how far it is |
 | When it is stopped or cut off | Tripo goes on with what was begun, and the block says so. Run it again, also after a restart: what was paid for is fetched and not paid for twice |
-| What it shows | Tripo's own picture of the model. The model is a GLB file in the block's results |
+| What it shows | Tripo's own picture of the model. Click it, and the model itself [turns under the mouse](#models-in-their-blocks). It is a GLB file in the block's results |
 
 | Credits | In parts | In one piece |
 |---|---|---|
@@ -111,6 +111,21 @@ OpenAI lists no price for a picture of 2048 by 2048. The figure is what EDGEfab'
 | High | 80 | 60 |
 
 **Whose is the model?** On a paid Tripo plan it is yours. On the free plan Tripo keeps all rights to it, so it cannot go in a released mod ([Tripo's terms](https://www.tripo3d.ai/terms), 5.2). The first run asks which plan your key is on, and each model keeps the answer. One made on the free plan says so on its block. EDGEfab uses the same answer. To change it: **EDGEfactory: Set My Tripo Plan...** in the command palette.
+
+## Models in their blocks
+
+**Model file** and **Image to 3D** show their model as a picture: Tripo's own, or one drawn from the file. Click the picture, and the model itself is there.
+
+| Do | What happens |
+|---|---|
+| Drag in it | It turns. Its block stays where it is |
+| Scroll over it | It comes nearer or goes farther. Beside it, or with Ctrl held, the paper zooms as always |
+| The arrow keys | They turn it too |
+| Double-click it | It is seen as at first |
+| Esc, or a click elsewhere | It is a picture again, as you left it |
+| Click another model | That one turns instead: one at a time |
+
+In **Model file**, a click on the file's name under the picture chooses another file. A file over 64 MB is drawn when you click it, and one over 512 MB is not shown. A GLB with compressed shapes or textures (Draco, Meshopt, KTX2) is not shown either, and the block says so.
 
 ## Judge
 
