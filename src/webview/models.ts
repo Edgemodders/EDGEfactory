@@ -19,11 +19,14 @@ interface Turning {
 }
 
 /** What a picture drawn from a file is large: as wide as a block, twice over. */
+const WHITE = "This model has no colours of its own";
 const STILL = { width: 440, height: 330 };
 
 export class ModelFrames {
   /** The pictures drawn here, by the file's key, or why there is none. */
   private readonly stills = new Map<string, { url: string } | { error: string }>();
+  /** Those with no colours of their own, by the file's key. */
+  private readonly white = new Set<string>();
   private readonly asked = new Map<string, { done(bytes: ArrayBuffer): void; no(err: Error): void; bytes: Promise<ArrayBuffer> }>();
   private readonly frames = new Map<string, { element: HTMLElement; at: ModelAt; view: ModelView; url?: string }>();
   private turning: Turning | undefined;
@@ -178,12 +181,12 @@ export class ModelFrames {
     element.setAttribute("aria-label", t?.canvas ? "The model. The arrow keys turn it" : "The model. Enter: turn it");
     if (t?.canvas) {
       t.canvas.style.height = `${t.height}px`;
-      if (element.firstChild !== t.canvas || element.childNodes.length > 1) element.replaceChildren(t.canvas);
+      if (element.firstChild !== t.canvas) element.replaceChildren(t.canvas, ...(this.white.has(view.key) ? [el("span", "says over", WHITE)] : []));
       return;
     }
     const still = this.stills.get(view.key);
     const shown = still && "url" in still ? still.url : url;
-    const words = t ? "Opening the model..." : still && "error" in still ? still.error : shown ? "" : view.large ? "A large model: click to see it" : "Drawing the model...";
+    const words = t ? "Opening the model..." : still && "error" in still ? still.error : shown ? (this.white.has(view.key) ? WHITE : "") : view.large ? "A large model: click to see it" : "Drawing the model...";
     const parts: HTMLElement[] = [];
     if (shown) {
       const had = element.querySelector("img");
@@ -229,6 +232,8 @@ export class ModelFrames {
       this.ask(at, key);
     }
     const [models, bytes] = await Promise.all([(this.script ??= this.load()), a.bytes]);
-    return { model: await models.read(bytes), models };
+    const model = await models.read(bytes);
+    if (model.white) this.white.add(key);
+    return { model, models };
   }
 }

@@ -7,6 +7,8 @@ import { FIRST_LOOK, FIELD, Gaze, distance } from "./gaze";
 
 /** A model ready to be drawn. */
 export interface Model {
+  /** It has no colours and no pictures of its own, so it is all white. */
+  white: boolean;
   /** Draws it into the one drawing surface there is, so many pixels large, and gives that back. */
   draw(gaze: Gaze, width: number, height: number): HTMLCanvasElement;
   /** As a picture, which stays when another is drawn. */
@@ -66,7 +68,13 @@ async function read(bytes: ArrayBuffer): Promise<Model> {
     renderer.render(scene, camera);
     return renderer.domElement;
   };
+  let white = true;
+  thing.traverse((o) => {
+    const { geometry, material } = o as THREE.Mesh;
+    for (const m of (material ? [material].flat() : []) as THREE.MeshStandardMaterial[]) if (m.map || m.emissiveMap || geometry.hasAttribute("color") || m.color?.getHex() !== 0xffffff) white = false;
+  });
   return {
+    white,
     draw,
     picture: (gaze, width, height) => draw(gaze, width, height).toDataURL("image/png"),
     close() {

@@ -155,7 +155,13 @@ export class PipelinesView implements vscode.TreeDataProvider<PipelineRow>, vsco
   }
 
   private async write(file: vscode.Uri, group?: string): Promise<void> {
-    await vscode.workspace.fs.writeFile(file, new TextEncoder().encode(serializePipeline(newPipeline(nameOf(file)))));
+    try {
+      await vscode.workspace.fs.writeFile(file, new TextEncoder().encode(serializePipeline(newPipeline(nameOf(file)))));
+    } catch (err) {
+      const why = (err as vscode.FileSystemError).code === "NoPermissions" || /EPERM|EACCES/.test((err as Error).message) ? "Windows does not let it be written there. Choose another folder" : (err as Error).message;
+      void vscode.window.showErrorMessage(`"${nameOf(file)}" was not made in ${path.dirname(file.fsPath)}: ${why}`);
+      return;
+    }
     await this.made(file, group);
     await vscode.commands.executeCommand("vscode.openWith", file, CANVAS_VIEW_TYPE);
   }

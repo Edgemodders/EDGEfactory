@@ -12,7 +12,7 @@ Every test of EDGEfactory, with its steps for running again and each run's resul
 |---|---|
 | `npm run typecheck` | The extension's types |
 | `npm run build` | The bundle |
-| `npm test` | Unit tests in `test/` (122 at 0.29.0): the pipeline file, every check, the block catalogue, the changes, the canvas's sums; the runner (order, side by side, failures, Pick, Stop, the spend check, out of date), the results folder, Upscale, OpenAI's and Tripo's calls against a stand-in on this PC; the groups, a person's own blocks and their scripts, and the MCP server as an assistant's client talks to it |
+| `npm test` | Unit tests in `test/` (122 at 0.29.1): the pipeline file, every check, the block catalogue, the changes, the canvas's sums; the runner (order, side by side, failures, Pick, Stop, the spend check, out of date), the results folder, Upscale, OpenAI's and Tripo's calls against a stand-in on this PC; the groups, a person's own blocks and their scripts, and the MCP server as an assistant's client talks to it |
 | `npm run package`, then `npm run smoke` | Six parts of about a minute or less each (canvas, blocks, pipes, embedded, judge, models), on this PC only: the packaged extension in a VS Code of its own with the REDnode HUD theme, laying out the owner's example with the mouse and the keyboard, then saving, closing and opening it again, and running a second pipeline against a stand-in for the image service; then groups, a block's properties, and a block made and changed over MCP (`tools/smoke/smoke.mjs`). Its blocks folder is its own, never this user's. Pictures in `.vscode-test/smoke/` |
 
 ## Hand tests
@@ -562,7 +562,7 @@ Every test of EDGEfactory, with its steps for running again and each run's resul
 
 **Cost:** nothing.
 
-**Before:** close the test window and press F5 again. Make a new pipeline. The game is not needed. For a model, take any GLB: EDGEfab keeps those it made in `%LOCALAPPDATA%\EDGEfab\desk`, under each prop's `source\raw`.
+**Before:** close the test window and press F5 again. Make a new pipeline. The game is not needed. For a model, take any GLB: EDGEfab keeps those it made in `%LOCALAPPDATA%\EDGEfab\desk`, under each prop's `source\raw`. Choose `original.glb`: the file with the prop's own name has no colours in it.
 
 | # | Do | Should see |
 |---|---|---|
@@ -579,6 +579,7 @@ A model from **Image to 3D** does the same: try it at the end of that test.
 | Run | By | Result |
 |---|---|---|
 | 2026-12-29 | Claude, by script (`node tools/smoke/smoke.mjs models`) and unit tests, with a box with a texture; and once with a model Tripo made for EDGEfab (20 MB, its picture in half a second) | 1 to 6 passed; also a file that is no model, the arrow keys, and Image to 3D's model with a stand-in for Tripo. Not run: 7, the owner's |
+| 2026-12-29 | EDGEweb's session, by script in EDGEkit, EDGEfactory 0.29.0 (cf844e6), with the owner's drum and crate from EDGEfab's Desk | **Passed by EDGEweb's run**, all 7 steps, 7 from pictures: the side held follows the mouse, down brings the top forward, and a drag across the whole picture is half a turn. Found: the file with the prop's own name shows white, since it has no colours in it; since 0.29.1 the block says so, and "Before" above names `original.glb`. And New Pipeline in a folder that cannot be written said nothing; since 0.29.1 it does |
 
 The owner's observations while testing and using it:
 

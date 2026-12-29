@@ -125,6 +125,8 @@ OpenAI lists no price for a picture of 2048 by 2048. The figure is what EDGEfab'
 | Esc, or a click elsewhere | It is a picture again, as you left it |
 | Click another model | That one turns instead: one at a time |
 
+A model whose file has no colours and no pictures in it is white, and the block says so. In a prop's folder from EDGEfab, the file with the prop's own name is such a one; choose `original.glb`.
+
 In **Model file**, a click on the file's name under the picture chooses another file. A file over 64 MB is drawn when you click it, and one over 512 MB is not shown. A GLB with compressed shapes or textures (Draco, Meshopt, KTX2) is not shown either, and the block says so.
 
 ## Judge

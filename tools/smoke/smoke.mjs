@@ -64,8 +64,8 @@ const VIEWS = quarters(2048);
 /** An effect picture as a service draws it: 64 frames on black, a spot that grows. */
 const FRAMES = (() => { const p = new PNG({ width: 2048, height: 2048 }); for (let i = 0; i < p.data.length; i += 4) { const [x, y] = [(i / 4) % 2048, Math.floor(i / 8192)]; const n = Math.floor(x / 256) + 8 * Math.floor(y / 256); const v = Math.hypot((x % 256) - 128, (y % 256) - 128) < 8 + n ? 230 : 0; p.data.set([v, v, v, 255], i); } return PNG.sync.write(p); })();
 const service = { calls: [], wait: 1500, refuse: '', choice: 2, answer: 'yes' };
-/** A box as a GLB, wider than it is high, with its own texture: another colour on each side. */
-const GLB = (() => {
+/** A box as a GLB, wider than it is high, with its own texture: another colour on each side; or with no colours at all. */
+const glb = (painted) => {
   const colours = [[230, 40, 40], [40, 200, 60], [50, 80, 230], [230, 210, 40], [200, 60, 210], [60, 210, 220]];
   const paint = new PNG({ width: 6, height: 1 });
   colours.forEach((c, i) => paint.data.set([...c, 255], i * 4));
@@ -87,14 +87,15 @@ const GLB = (() => {
   parts.forEach((p, i) => p.copy(bin, bufferViews[i].byteOffset));
   let json = JSON.stringify({
     asset: { version: '2.0' }, scene: 0, scenes: [{ nodes: [0] }], nodes: [{ mesh: 0 }], meshes: [{ primitives: [{ attributes: { POSITION: 0, TEXCOORD_0: 1 }, indices: 2, material: 0 }] }],
-    materials: [{ doubleSided: true, pbrMetallicRoughness: { baseColorTexture: { index: 0 }, metallicFactor: 0 } }], textures: [{ source: 0, sampler: 0 }], samplers: [{ magFilter: 9728, minFilter: 9728 }], images: [{ bufferView: 3, mimeType: 'image/png' }],
+    materials: [!painted ? { name: 'plain' } : { doubleSided: true, pbrMetallicRoughness: { baseColorTexture: { index: 0 }, metallicFactor: 0 } }], textures: [{ source: 0, sampler: 0 }], samplers: [{ magFilter: 9728, minFilter: 9728 }], images: [{ bufferView: 3, mimeType: 'image/png' }],
     accessors: [{ bufferView: 0, componentType: 5126, count: 24, type: 'VEC3', min: [-0.8, -0.5, -0.5], max: [0.8, 0.5, 0.5] }, { bufferView: 1, componentType: 5126, count: 24, type: 'VEC2' }, { bufferView: 2, componentType: 5123, count: 36, type: 'SCALAR' }],
     bufferViews, buffers: [{ byteLength: at }],
   });
   json += ' '.repeat((4 - (json.length % 4)) % 4);
   const words = (...n) => Buffer.from(new Uint32Array(n).buffer);
   return Buffer.concat([words(0x46546c67, 2, 28 + json.length + bin.length, json.length, 0x4e4f534a), Buffer.from(json), words(bin.length, 0x004e4942), bin]);
-})();
+};
+const GLB = glb(true);
 /** Tripo's: a task is done when it is asked after for the second time, or when `ready` says so. */
 const tripo = { calls: [], ready: true, credits: 500 };
 const tripoAnswers = (req, body) => {
@@ -1509,14 +1510,17 @@ try {
   fs.mkdirSync(path.join(T, 'elsewhere'));
   fs.writeFileSync(path.join(T, 'elsewhere', 'box.glb'), GLB);
   fs.writeFileSync(path.join(work, 'broken.glb'), 'glTF and nothing more');
-  fs.writeFileSync(path.join(work, 'files.factory.json'), JSON.stringify({ format: 1, name: 'files', blocks: [path.join(T, 'elsewhere', 'box.glb'), 'mine.glb', 'broken.glb'].map((file, i) => ({ id: `b${i + 1}`, kind: 'model-file', x: 320 * i, y: 0, settings: { file } })), wires: [] }));
+  fs.writeFileSync(path.join(work, 'files.factory.json'), JSON.stringify({ format: 1, name: 'files', blocks: [path.join(T, 'elsewhere', 'box.glb'), 'mine.glb', 'broken.glb', 'white.glb'].map((file, i) => ({ id: `b${i + 1}`, kind: 'model-file', x: 320 * i, y: 0, settings: { file } })), wires: [] }));
   fs.writeFileSync(path.join(work, 'mine.glb'), GLB);
+  fs.writeFileSync(path.join(work, 'white.glb'), glb(false));
   await until(() => boxOf(pipeRow('files')));
   await press(pipeRow('files'));
   await openPage();
-  await until(async () => (await count('.block')) === 3);
+  await until(async () => (await count('.block')) === 4);
   check(await until(async () => (await seen('b1')) === 'red,red' || /^(red|green),(red|green)$/.test(await seen('b1'))) && (await until(() => still('b2'))), `Model file draws a picture of its file, wherever that is, with its texture: ${await seen('b1')}`);
   check(await until(async () => (await ask(`${model('b3')}.innerText`)) === 'This file cannot be read as a model (GLB)'), 'and one that is no model says so');
+  const white = 'This model has no colours of its own';
+  check(await until(async () => (await ask(`${model('b4')}.innerText`)) === white && !!(await still('b4'))) && !(await ask(`${model('b1')}.innerText`)), 'one with no colours is drawn, and says so');
   await shoot('model-files.png');
   await pressIn(model('b1'));
   await until(() => turns('b1'));
@@ -1524,6 +1528,22 @@ try {
   check(await until(() => turns('b2')) && !(await turns('b1')) && (await count('.model canvas')) === 1 && !!(await still('b1')), 'a click on another turns that one, and the first is a picture again');
   for (let i = 0; i < 4; i++) await key('ArrowRight');
   check(await turns('b2') && (await ask(`${block('b2')}.style.left`)) === '320px', 'the arrow keys turn it and do not move its block');
+  await key('Escape');
+  // A pipeline in a folder that does not take one: it says so.
+  const locked = path.join(work, 'locked');
+  fs.mkdirSync(locked);
+  execFileSync('icacls', [locked, '/deny', '*S-1-1-0:(WD)'], { stdio: 'ignore' });
+  const head = await boxOf(`${pipesPane}.querySelector('.pane-header .title')`);
+  await mouse('mouseMoved', head.x, head.y);
+  await press(`${pipesPane}.querySelector('.action-label[aria-label^="New Pipeline"]')`);
+  await until(() => win.run("!!document.activeElement?.closest('.quick-input-widget')"));
+  await win.run('document.activeElement.select()');
+  await win.send('Input.insertText', { text: path.join(locked, 'no.factory.json') });
+  await wait(500);
+  await key('Enter');
+  const told = () => win.run("document.querySelector('.notifications-toasts')?.innerText ?? ''");
+  check(await until(async () => /"no" was not made in .*locked: Windows does not let it be written there/.test(await told())), `a folder that cannot be written to: ${(await told()).slice(0, 200)}`);
+  execFileSync('icacls', [locked, '/remove:d', '*S-1-1-0'], { stdio: 'ignore' });
   await key('Escape');
   if (process.env.EFT_GLB) {
     // A model of one's own, to look at: its picture, then turned.
