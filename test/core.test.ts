@@ -7,7 +7,7 @@ import { Pipeline, checkPipeline, newPipeline, nextId, outputType, parsePipeline
 import { Op, applyOps, clipOf, clipText, connectOps, duplicateOps, pasteOps, readClip } from "../src/core/ops";
 import { schemaProblems } from "../src/core/settings";
 import { PORT_TYPES } from "../src/core/types";
-import { fitView, toPaper, touches, zoomAt } from "../src/webview/geometry";
+import { clearOf, fitView, toPaper, touches, zoomAt } from "../src/webview/geometry";
 
 const add = (id: string, kind: string, x = 0, y = 0): Op => ({ op: "add", id, kind, x, y });
 const wire = (a: string, ap: string, b: string, bp: string): Op => ({ op: "connect", from: { block: a, port: ap }, to: { block: b, port: bp } });
@@ -207,4 +207,17 @@ test("blocks copied as text go into another pipeline with their wires, and their
   assert.deepEqual(made.blocks.map((b) => [b.id, b.kind, b.x, b.y]), [["b5", "text-to-image", 336, 32], ["b6", "image-file", 16, 32]]);
   assert.deepEqual(made.wires, [{ from: { block: "b6", port: "image" }, to: { block: "b5", port: "references" } }]);
   for (const other of ["", "some words", '{"edgefactory": 1}', serializePipeline(p)]) assert.equal(readClip(other, "C:/one"), undefined);
+});
+
+test("the canvas makes room for a block's settings only when they would cover it", () => {
+  const area = { x: 260, y: 0, w: 700, h: 800 };
+  const v = { x: 0, y: 40, zoom: 1 };
+  assert.equal(clearOf(v, { x: 400, y: 0, w: 240, h: 300 }, area), v);
+  const to = clearOf(v, { x: 900, y: 0, w: 240, h: 300 }, area);
+  assert.deepEqual(to, { x: 960 - 16 - 1140, y: 40, zoom: 1 });
+  // Clear of them once, it stays where it is.
+  assert.equal(clearOf(to, { x: 900, y: 0, w: 240, h: 300 }, area), to);
+  // Zoomed in, a block wider than the room there is has its right edge in sight.
+  const near = clearOf({ x: 0, y: 0, zoom: 3 }, { x: 0, y: 0, w: 240, h: 300 }, { ...area, w: 400 });
+  assert.equal(near.x + 240 * 3, 660 - 16);
 });

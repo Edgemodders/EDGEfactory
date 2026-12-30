@@ -15,7 +15,7 @@ A [pipeline](pipelines.html) opens as graph paper. Blocks stand on it, and wires
 | Keep a block or a pipeline at hand | Drag it from its drawer onto the toolbar at the left edge, under the line: [quick access](#quick-access) |
 | Wire two blocks | Drag from an output on the right of a block to an input on the left of another. The ports it fits light up. A wire that does not fit is refused, with the reason |
 | Take a wire out | Drag it off its input, or click it and press Delete |
-| Change a block's settings | The settings button in its title bar, or double-click the block |
+| Change a block's settings | The settings button in its title bar, or double-click the block. When they would lie over the block, the canvas moves aside, and goes back when you close them |
 | Write in a **Text** block, or choose an **Image file**'s picture | Click in the block |
 | Choose several blocks | Shift+click, or Shift and drag a box |
 | Copy, cut and paste them | Ctrl+C, Ctrl+X and Ctrl+V, or the right-click menu. The wires between them come too, and they go into another pipeline as well; their results do not. They land where the pointer is |

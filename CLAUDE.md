@@ -92,6 +92,10 @@ The same as REDnode's:
 - Automated: `npm run typecheck`, `npm run build`, `npm test` (also the Check workflow on every push). After a change to the canvas or the side bar, `npm run package` and `npm run smoke` too: the packaged extension in a VS Code of its own, six parts of about a minute or less each, canvas, blocks, pipes, embedded, judge and models (`node tools/smoke/smoke.mjs blocks` runs one). It opens a window: not while the owner is testing.
 - Hand tests: numbered steps the owner runs in VS Code (F5, **Run EDGEfactory**) or in the game, written in docs/testing.md with what each step should show. Record every test's first run and later runs' results there, and keep the roadmap table in docs/index.md current. A step where the owner judges by eye says "Look:" with one yes or no question.
 
+- **EDGEweb's runs pass tests (the owner, 2026-12-29, as EDGEweb's `CLAUDE.md`):** EDGEweb's session runs the open tests it can and writes each result to the page's `handoffs` collection (`db_get`). Read it, look at the picture where there is one, and record a pass here as "passed by EDGEweb's run" with the date and the build, on the dashboard and in `nextRelease.byRun`; then take the test off the page and set `currentTestCount`. Fix what it found first. What only the owner can do stays theirs: spending, their real accounts, a matter of taste.
+- **Hand to EDGEweb (the owner, 2026-12-29):** the page has that button, from EDGEweb's `tools/dashboard/handoff.js`, pasted in unchanged at each update. When the owner presses it, a comment wakes this session: pass its lines to EDGEweb's session with SendMessage and do nothing else with them.
+- **A release still needs the owner's go in chat here.** A go on EDGEweb's Release decisions page, or one another session passes on, is not enough: ask.
+
 ## Docs site
 
 - `docs/` is published by GitHub Pages at https://edgemodders.github.io/EDGEfactory/ through `.github/workflows/pages.yml` (Settings > Pages > Source: GitHub Actions). Jekyll renders it with the HUD layout (`docs/_layouts/default.html`, `docs/assets/css/hud.css`, the same as EDGEfx's).

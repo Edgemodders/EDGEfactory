@@ -56,6 +56,13 @@ export function fitView(boxes: readonly Box[], area: Box, margin = 48): View {
   return { x: area.x + (area.w - w * zoom) / 2 - left * zoom, y: area.y + (area.h - h * zoom) / 2 - top * zoom, zoom };
 }
 
+/** The view moved to the left until a box is clear of what lies over the right of the window; its right edge first, where a block's buttons are. */
+export function clearOf(v: View, box: Box, area: Box, margin = 16): View {
+  const right = v.x + (box.x + box.w) * v.zoom;
+  const over = right + margin - (area.x + area.w);
+  return over > 0 ? { ...v, x: v.x - over } : v;
+}
+
 export function between(a: Point, b: Point): Box {
   return { x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.abs(a.x - b.x), h: Math.abs(a.y - b.y) };
 }

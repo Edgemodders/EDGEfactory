@@ -17,7 +17,7 @@ import { PortType, typeName, typeNames } from "../core/types";
 import { VIEW_NAMES } from "../core/views";
 import { BlockView, Drawer, Groups, TakeView, ToExtension, ToPage } from "../messages";
 import { blockIcon, button, cleanHtml, el, svg } from "./dom";
-import { BLOCK_WIDTH, Box, Point, between, fitView, portPoint, toPaper, touches, wirePath, zoomAt } from "./geometry";
+import { BLOCK_WIDTH, Box, Point, between, clearOf, fitView, portPoint, toPaper, touches, wirePath, zoomAt } from "./geometry";
 import type { Models } from "./model";
 import { ModelFrames } from "./models";
 import { Panel } from "./panel";
@@ -113,7 +113,10 @@ const browse = (id: string, key: string) => {
 const panel = new Panel({
   set: (id, key, value) => change([{ op: "set", id, key, value }]),
   browse,
-  closed: () => paper.focus(),
+  closed: () => {
+    paper.focus();
+    moveBack();
+  },
   guide: (kind) => vscode.postMessage({ type: "guide", kind }),
   sources: (id, port) => (pipeline?.wires ?? []).filter((w) => w.to.block === id && w.to.port === port).map((w) => {
     const b = findBlock(pipeline!, w.from.block);
@@ -811,20 +814,59 @@ function openPanel(id: string): void {
   select([id]);
   panel.show(b, problems.filter((x) => x.block === id), aboutOf(id));
   panel.focusFirst();
+  makeRoom(b);
+}
+
+/** Where the canvas was before it made room for the settings, and where that left it. */
+let aside: { from: View; to: View } | undefined;
+
+/** The settings lie over the right of the canvas: it moves aside when they would cover the block they are of. */
+function makeRoom(b: Block): void {
+  const to = clearOf(view, boxOf(b), clearArea());
+  if (to === view) return;
+  aside = { from: aside?.to === view ? aside.from : view, to };
+  glide(to);
+}
+
+/** The settings are closed: back to where it was, unless the person moved it meanwhile. */
+function moveBack(): void {
+  const { from, to } = aside ?? {};
+  aside = undefined;
+  if (from && view === to) glide(from);
+}
+
+let gliding = 0;
+/** Moves the view in as long as the settings take to slide. What is shown on the way is not kept. */
+function glide(to: View): void {
+  const [from, began] = [shownView, performance.now()];
+  setView(to);
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const step = (now: number) => {
+    const part = Math.min(1, Math.max(0, (now - began) / 140));
+    const eased = 1 - (1 - part) ** 2;
+    drawView({ zoom: to.zoom, x: from.x + (to.x - from.x) * eased, y: from.y + (to.y - from.y) * eased });
+    gliding = part < 1 ? requestAnimationFrame(step) : 0;
+  };
+  drawView(from);
+  gliding = requestAnimationFrame(step);
 }
 
 // ---- the view
 
-function drawView(): void {
-  world.style.transform = `translate(${view.x}px, ${view.y}px) scale(${view.zoom})`;
-  paper.style.setProperty("--x", `${view.x}px`);
-  paper.style.setProperty("--y", `${view.y}px`);
+/** What is drawn now: the view, or on the way to it. */
+let shownView = view;
+function drawView(at = view): void {
+  shownView = at;
+  world.style.transform = `translate(${at.x}px, ${at.y}px) scale(${at.zoom})`;
+  paper.style.setProperty("--x", `${at.x}px`);
+  paper.style.setProperty("--y", `${at.y}px`);
   paper.style.setProperty("--grid", `${GRID * view.zoom}px`);
   paper.classList.toggle("far", view.zoom < 0.5);
   zoomText.textContent = `${Math.round(view.zoom * 100)}%`;
 }
 
 function setView(v: View): void {
+  cancelAnimationFrame(gliding);
   view = v;
   drawView();
   models.resized();
@@ -1403,6 +1445,13 @@ function dragBlocks(e: PointerEvent, id: string): void {
       if (moves.length) change([{ op: "move", moves }]);
       else if (at) render();
       else if (was && !e.shiftKey) select([id]); // a click on one of several leaves that one
+      if (m && !at && panel.open && !e.shiftKey) {
+        // Not at once: a second click of a double-click is still to land where the first did.
+        setTimeout(() => {
+          const now = pipeline && findBlock(pipeline, id);
+          if (now && !drag && panel.open && selected.size === 1 && selected.has(id)) makeRoom(now);
+        }, 400);
+      }
       if (m && !at && model) models.start(model);
       else if (m && !at && chooser) choose(id, chooser);
     },

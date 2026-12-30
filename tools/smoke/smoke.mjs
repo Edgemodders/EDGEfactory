@@ -1499,10 +1499,26 @@ try {
   await wait(200);
   await key('Escape');
   check((await seen('b3')) === first, `a double-click turns it back to how it was at first: ${await seen('b3')}`);
+  const paperAt = () => ask(`${q('#world')}.style.transform`);
+  const before = await paperAt();
   await pressIn(block('b3', '.gear'));
+  const covered = () => ask(`${block('b3')}.getBoundingClientRect().right > ${q('#panel')}.getBoundingClientRect().left`);
+  check(await until(async () => (await ask(`${q('#panel')}.classList.contains('open')`)) && !(await covered())) && (await paperAt()) !== before, "a block's settings do not lie over it: the canvas moves aside");
+  await wait(300);
+  await shoot('settings-aside.png');
   check(await until(async () => /By Tripo v3\.1.*, 60 credits/.test(await ask(`${q('#panel')}.innerText`))), 'its settings say what made it and for how much');
-  await key('Escape'); // the settings lie over the block's ▶
-  await until(() => ask(`${q('#panel')}.hidden || ${q('#panel')}.getBoundingClientRect().left >= d.defaultView.innerWidth - 2`));
+  await key('Escape');
+  check(await until(async () => (await paperAt()) === before), 'closed, the canvas is where it was');
+  // The settings open again, and the person moves the canvas: it stays where they put it.
+  await pressIn(block('b3', '.gear'));
+  await wait(300);
+  const empty = await at(q('#paper'), 0.55, 0.9);
+  await win.send('Input.dispatchMouseEvent', { type: 'mouseWheel', x: empty.x, y: empty.y, deltaX: 0, deltaY: 100 });
+  await wait(100);
+  const put = await paperAt();
+  await key('Escape');
+  await wait(300);
+  check((await paperAt()) === put, 'moved meanwhile, it stays');
   tripo.credits = 10;
   await pressIn(block('b3', '.go'));
   check(await until(async () => /Nothing was run\. Your Tripo account has 10 credits left, and this run needs 60/.test(await win.run("document.querySelector('.notifications-toasts')?.innerText ?? ''"))) && tripo.calls.length === 2, 'too few credits: it says so, asks nothing again and spends nothing');
