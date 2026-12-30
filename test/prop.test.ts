@@ -116,6 +116,8 @@ function copied(dir: string): string {
   fs.writeFileSync(path.join(dir, file), box());
   return file;
 }
+/** EDGEmat's core finds a project's own files by the game's paths, with their \\, so only on Windows. GitHub's check runs on Linux. */
+const WINDOWS = { skip: process.platform !== "win32" && "Windows only" };
 const json = (...at: string[]) => JSON.parse(fs.readFileSync(path.join(...at), "utf8"));
 
 test("a model becomes a prop in the results: its size, its name, and a model to look at", async (c) => {
@@ -165,7 +167,7 @@ test("a prop stopped half way leaves nothing", async (c) => {
   assert.deepEqual(left, []);
 });
 
-test("a prop goes into its own folder of a project, and again in its own place, unasked", async (c) => {
+test("a prop goes into its own folder of a project, and again in its own place, unasked", WINDOWS, async (c) => {
   const t = await bench(c);
   await t.run("ad");
   assert.deepEqual(t.told, []);
@@ -185,7 +187,7 @@ test("a prop goes into its own folder of a project, and again in its own place, 
   assert.equal(json(t.last("ad").outputs.gameobject.file!).size.height, 2);
 });
 
-test("a prop from elsewhere is replaced only after a yes", async (c) => {
+test("a prop from elsewhere is replaced only after a yes", WINDOWS, async (c) => {
   const t = await bench(c);
   const mesh = path.join(t.project, "source", "archive", "my_mod", "props", "old_radio", "old_radio.mesh");
   fs.mkdirSync(path.dirname(mesh), { recursive: true });
@@ -219,7 +221,7 @@ test("what goes wrong is said on the block", async (c) => {
   assert.equal(t.store.takes("ad").length, 0);
 });
 
-test("an add that is stopped goes on to its end", async (c) => {
+test("an add that is stopped goes on to its end", WINDOWS, async (c) => {
   const t = await bench(c);
   let going = () => {};
   const begun = new Promise<void>((r) => (going = r));
