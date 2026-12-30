@@ -338,8 +338,8 @@ export const BLOCK_KINDS: BlockKind[] = [
     }),
   },
   {
-    kind: "shadow-box", title: "Shadow Box", group: "Game", runner: "extension",
-    description: "Shows the game object in the running game, in EDGEfab's Shadow Box.",
+    kind: "shadow-box", title: "Shadow Box", group: "Game", runner: "extension", works: true,
+    description: "Shows the game object in the running game, in EDGEfab's Shadow Box. For that it puts one small archive in the game, edgefactory_preview.archive, over the one before. It needs REDcode, REDnode and the Shadow Box.",
     inputs: [{ id: "gameobject", title: "Game object", accepts: ["gameobject"] }],
     outputs: [],
     settings: settings({

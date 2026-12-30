@@ -129,6 +129,8 @@ const standIn = http.createServer((req, res) => {
 await new Promise((r) => standIn.listen(0, '127.0.0.1', r));
 // The blocks folder and the MCP server's fixed place are under it: not this user's.
 env.LOCALAPPDATA = path.join(T, 'local');
+// The game's own address is never looked for, whatever runs on this PC: a part with a stand-in for it writes this file.
+env.EDGE_REDNODE_EDITOR = path.join(T, 'editor.json');
 // Connect an Assistant looks for the assistants' settings here, never in this user's own. Of its rows only
 // Connect Cursor is pressed, which writes a file there: Claude Code's and Codex's run their real commands.
 env.EDGEFACTORY_CONNECT_HOME = path.join(T, 'home');
@@ -198,6 +200,7 @@ const client = { async call(method, a) {
   if (method === 'cr2w.fileToJson') return { json: fs.readFileSync(a.file, 'utf8') };
   if (method === 'cr2w.fromJson') return write(a.outFile, a.json), {};
   if (method === 'archive.extract') return write(a.outFile, 'a texture'), {};
+  if (method === 'project.pack') return write(path.join(a.outDir, a.modName + '.archive'), files(a.dir).join('\\n')), {};
   if (method !== 'project.import') throw new Error('not in the stand-in: ' + method);
   const to = path.join(a.archiveDir, path.relative(a.rawDir, a.file));
   if (/glb$/.test(to)) write(to.replace(/glb$/, 'mesh'), JSON.stringify(mesh)); else write(to.replace(/\\.\\w+$/, '.xbm'), 'a texture');
@@ -1690,6 +1693,36 @@ try {
   fs.writeFileSync(path.join(work, 'Base', 'source', 'archive', 'lamp.mesh'), 'y');
   await pressIn(inBar('Run All'));
   check(await until(() => fs.existsSync(path.join(work, 'packed.factory', 'b5', 't2.json')), 80) && await until(() => !fs.existsSync(path.join(work, 'packed.factory', 'b5', 't1-files'))) && !fs.existsSync(path.join(work, 'packed.factory', 'b4', 't2.json')), 'a file more in one project packs again, and nothing else runs; the mod before goes');
+  // The Shadow Box, first with no game, then with a stand-in for the game's address.
+  const boxed = propPipeline('boxed');
+  boxed.blocks.push({ id: 'b5', kind: 'shadow-box', x: 960, y: 0, settings: { title: 'For the street' } });
+  boxed.wires.push({ from: ends('b4.gameobject'), to: ends('b5.gameobject') });
+  boxed.blocks.find((b) => b.id === 'b4').settings.name = 'crate three';
+  fs.writeFileSync(path.join(work, 'boxed.factory.json'), JSON.stringify(boxed));
+  await until(() => boxOf(pipeRow('boxed')));
+  await press(pipeRow('boxed'));
+  await openPage();
+  await until(async () => (await count('.block')) === 5);
+  await pressIn(inBar('Run All'));
+  check(await until(async () => (await state('b5')) === 'failed', 80) && /Start the game with REDnode/.test(await ask(`${block('b5')}.innerText`)), 'the Shadow Box with no game says to start it');
+  const box = { asked: [], packed: '' };
+  const game = http.createServer((req, res) => {
+    let body = '';
+    req.on('data', (d) => (body += d)).on('end', () => {
+      const a = JSON.parse(body);
+      box.asked.push(a);
+      if (a.call === 'show') box.packed = fs.readFileSync(a.args[1].files[0], 'utf8');
+      res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ ok: true, result: { open: box.packed !== '', takes: true, by: 'EDGEfactory', title: '', objects: [], time: 'stopped', note: '' } }));
+    });
+  });
+  await new Promise((r) => game.listen(0, '127.0.0.1', r));
+  fs.writeFileSync(env.EDGE_REDNODE_EDITOR, JSON.stringify({ port: game.address().port, token: 'a', pid: process.pid }));
+  await pressIn(block('b5', '.go'));
+  check(await until(async () => (await state('b5')) === 'done', 80) && /crate_three is in the Shadow Box, in the game\. Drag to turn it; Esc leaves/.test(await ask(`${block('b5')}.innerText`)), `with one it shows the object: ${(await ask(`${block('b5')}.innerText`)).replaceAll('\n', ' ')}`);
+  const shown = box.asked.find((a) => a.call === 'show');
+  check(shown?.editor === 'EDGEfactory' && /crate_three\.ent$/.test(shown.args[0][0].entity) && path.basename(shown.args[1].files[0]) === 'edgefactory_preview.archive' && /crate_three\.mesh/.test(box.packed) && !/crate_two/.test(box.packed) && !fs.existsSync(shown.args[1].files[0]), 'its own files only, in the one archive, which is not left behind');
+  await shoot('shadow-box.png');
+  game.close();
   }
   if (PART === 'embedded') {
   // An error inside an embedded pipeline: its message goes to the block in there.

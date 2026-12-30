@@ -577,13 +577,25 @@ Built in this order, each step with its hand test. Project: Pack comes in here, 
 | A setting that stops the run | Not built: the block says which files were in two projects. To build when it is missed |
 | A free plan's model | Goes on with the mod, as with a prop, and the block says so |
 
+### F4 step 3: The Shadow Box, as built (EDGEfactory 0.32.0)
+
+| Part | How |
+|---|---|
+| Where | `src/run/box.ts` (the block), `src/run/shadowBox.ts` (EDGEfab's client file, copied unchanged: change it in EDGEfab) |
+| What is packed | The object's own folder in its project, which holds all of a prop. Not the whole project: the archive stays in the game, and other files of the project should not |
+| With what | `project.pack` of REDcode's REDbridge, so any REDcode does; Project: Pack is not needed before it |
+| Who writes in the game | The Shadow Box, from the archive's path it is given. The archive's own folder is a temporary one and is removed |
+| The order | The game is asked first, then it packs: a no, or no game, costs nothing |
+| A box that closes by itself | Looked at 4 s after it opened, and said on the block with the box's own reason |
+| By script | Never the real game: `EDGE_REDNODE_EDITOR` names a stand-in's address in the tests, and in every smoke part |
+
 ## Later phases: what each builds on
 
 | Phase | Builds on | First steps |
 |---|---|---|
 | F2 Running | F1's core and catalogue | Built: "F2, as built" above |
 | F3 Images to a model | F2's runner and takes | Edit, Upscale, Image to views (try an image model asked for a sheet first), Image to 3D with Tripo (EDGEfab already calls it: read how, don't duplicate its terms handling), each take's licence record |
-| F4 Into the game | F3's model | Its plan is above; steps 1 and 2 are built |
+| F4 Into the game | F3's model | Its plan is above; steps 1 to 3 are built |
 | F5 Agents | The core with no VS Code imports, and the server of 0.3.0 | `factory_read`, `factory_edit`, `factory_run` and `factory_pick` in `src/mcp-server.ts`. Looking at blocks, making them and Connect an Assistant are done |
 | F6 Tool blocks | The catalogue as data; what EDGEfx's, EDGEfab's and EDGEmat's blocks needed | The design's "Blocks from the other tools" (agreed 2026-12-26): the form of a tool's own block descriptions, EDGEfx's blocks moved to it, then `request` issues |
 

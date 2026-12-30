@@ -12,7 +12,7 @@ Every test of EDGEfactory, with its steps for running again and each run's resul
 |---|---|
 | `npm run typecheck` | The extension's types |
 | `npm run build` | The bundle |
-| `npm test` | Unit tests in `test/` (136 at 0.31.0): the pipeline file, every check, the block catalogue, the changes, the canvas's sums; the runner (order, side by side, failures, Pick, Stop, the spend check, out of date), the results folder, Upscale, OpenAI's and Tripo's calls against a stand-in on this PC; the groups, a person's own blocks and their scripts, and the MCP server as an assistant's client talks to it |
+| `npm test` | Unit tests in `test/` (140 at 0.32.0): the pipeline file, every check, the block catalogue, the changes, the canvas's sums; the runner (order, side by side, failures, Pick, Stop, the spend check, out of date), the results folder, Upscale, OpenAI's and Tripo's calls against a stand-in on this PC; the groups, a person's own blocks and their scripts, and the MCP server as an assistant's client talks to it |
 | `npm run package`, then `npm run smoke` | Seven parts of about a minute or less each (canvas, blocks, pipes, embedded, judge, models, props), on this PC only: the packaged extension in a VS Code of its own with the REDnode HUD theme, laying out the owner's example with the mouse and the keyboard, then saving, closing and opening it again, and running a second pipeline against a stand-in for the image service; then groups, a block's properties, and a block made and changed over MCP (`tools/smoke/smoke.mjs`). Its blocks folder is its own, never this user's. Pictures in `.vscode-test/smoke/` |
 
 ## Hand tests
@@ -621,6 +621,25 @@ A model from **Image to 3D** does the same: try it at the end of that test.
 | Run | By | Result |
 |---|---|---|
 | 2026-12-30 | Claude, by script (`node tools/smoke/smoke.mjs props`) and unit tests, with a stand-in for REDcode; and once outside the editor with REDcode's own packing code from its main and the real REDbridge: two scratch projects, 33 files and 37 MB in 2.7 s, with a tweak beside the archive and a file that both had | 1, 2, 4, 5 and 6 passed. Not run: in the editor with the real REDcode, 3's press (the button is there), and 7, the owner's |
+
+### Shadow Box (EDGEfactory 0.32.0)
+
+**Cost:** nothing.
+
+**Before:** close the test window and press F5 again (**Run EDGEfactory** is enough). Start the game with REDnode and load a save, somewhere quiet. The Shadow Box (0.1.11) is in your game already. Take the pipeline from **Make a prop and Add to project**, with its prop in a project. Each run of the block writes one file into the game, `edgefactory_preview.archive` in `archive\pc\mod`.
+
+| # | Do | Should see |
+|---|---|---|
+| 1 | Drag **Shadow Box** from the drawer's **Game** group and wire **Add to project** into it. Press its ▶ | "Asking the game". In the game, a request from EDGEfactory: press F10 and allow it |
+| 2 | Look at the game | The prop stands in the black room. The block says that it is in the Shadow Box |
+| 3 | **Look:** drag to turn it. Is it the thing from the block, upright, with its colours? | Yes or no |
+| 4 | Press Esc in the game. In **Make a prop** change the height to twice as much, and press ▶ on **Shadow Box** | It is made, added and shown again, twice as high, with no request in the game |
+| 5 | Write a **Title** in the block's settings and press ▶ | Only the Shadow Box runs. The title is on the panel in the game |
+| 6 | Close the game and press ▶ on **Shadow Box** | The block is red and says to start the game with REDnode and load a save |
+
+| Run | By | Result |
+|---|---|---|
+| 2026-12-30 | Claude, by script (`node tools/smoke/smoke.mjs props`) and unit tests, with a stand-in for the game; and once outside the editor with the real REDbridge and that stand-in: a prop from a Tripo model, 32 files and 37 MB, in 1.7 s | 1, 5 and 6 passed, as far as they are in the editor; also a no from the player, a box that closes again, an object that is gone and a stop. Not run: anything in the game, which is the owner's |
 
 The owner's observations while testing and using it:
 

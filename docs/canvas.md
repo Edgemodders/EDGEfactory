@@ -146,6 +146,22 @@ It is the block **Project** with another **Action** in its settings. Take it fro
 | What it keeps | The last mod only, as a mod can be large |
 | What it needs | REDcode 0.10.21 or newer in the same editor, with the game's folder set. That version is not released yet |
 
+## Shadow Box
+
+**Shadow Box** shows a game object in the running game: EDGEfab's black room with one lamp, where the object stands by itself and the game itself draws it. Wire **Add to project** into it and press its ▶.
+
+| | |
+|---|---|
+| In the game | Drag to turn the object, scroll to come nearer, Esc to leave. V stays where V is |
+| The first time | The game asks whether EDGEfactory may use the Shadow Box. Press F10 there and allow it. It holds until the game is closed |
+| **Title** | A line for the panel in the game. Empty: none |
+| **Time** | Standing still, or running for something that moves |
+| Shown again | After a change to the object, press ▶ again: it takes the place of the one before, seen from where you left the view |
+| When the game is not running | The block says so, and nothing is packed |
+| What it needs | REDcode in the same editor; in the game REDnode, the Shadow Box and a save loaded |
+
+**What it puts in the game:** one archive, `edgefactory_preview.archive` in `archive\pc\mod`, with this object's own files and nothing else of the project. It is written only when you run the block, over the one before, and it stays there. Delete it when the game is closed if you do not want it.
+
 ## Models in their blocks
 
 **Model file**, **Image to 3D**, **Make a prop** and **Add to project** show their model as a picture: Tripo's own, or one drawn from the file. Click the picture, and the model itself is there.

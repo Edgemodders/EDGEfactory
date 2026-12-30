@@ -19,6 +19,7 @@ import { edgefx } from "./edgefx";
 import { packs, redbridge } from "./redcode";
 import { SERVICES, serviceKey } from "./keys";
 import { BlockView, ModelView, TakeView } from "./messages";
+import { shadowBox } from "./run/box";
 import { effectWorkers } from "./run/effects";
 import { upscale } from "./run/local";
 import { animateEffect, editImage, effectDesign, effectPicture, imageToViews, textToImage } from "./run/images";
@@ -41,7 +42,7 @@ const PICTURES = textToImage(STAND_IN);
 const packing = new Set<() => void>();
 const trees = new Trees(() => packing.forEach((changed) => changed()));
 const VERSION: string = vscode.extensions.getExtension("edgemodders.edgefactory")?.packageJSON.version ?? "";
-const WORKERS: Record<string, Worker> = { upscale, "text-to-image": PICTURES, "edit-image": editImage(STAND_IN), "image-to-views": imageToViews(STAND_IN), "edgefx-design": effectDesign(STAND_IN), "edgefx-animate": animateEffect(STAND_IN), "edgefx-effect-picture": effectPicture(STAND_IN), judge: judge(STAND_IN), "yes-or-no": yesNo(STAND_IN), "image-to-3d": imageTo3D(() => edgefabCore().readSettings().tripoPlan, STAND_IN), ...effectWorkers(edgefx), "edgefab-make-prop": makeProp(VERSION), "add-to-project": addToProject({ bridge: redbridge, replace: askReplace }), "project-pack": packProjects({ ...packs, stamp: (folder) => trees.look(folder) }) };
+const WORKERS: Record<string, Worker> = { upscale, "text-to-image": PICTURES, "edit-image": editImage(STAND_IN), "image-to-views": imageToViews(STAND_IN), "edgefx-design": effectDesign(STAND_IN), "edgefx-animate": animateEffect(STAND_IN), "edgefx-effect-picture": effectPicture(STAND_IN), judge: judge(STAND_IN), "yes-or-no": yesNo(STAND_IN), "image-to-3d": imageTo3D(() => edgefabCore().readSettings().tripoPlan, STAND_IN), ...effectWorkers(edgefx), "edgefab-make-prop": makeProp(VERSION), "add-to-project": addToProject({ bridge: redbridge, replace: askReplace }), "project-pack": packProjects({ ...packs, stamp: (folder) => trees.look(folder) }), "shadow-box": shadowBox(redbridge) };
 const PLAY = "edgefx-play";
 /** What plays in the game: the block, in its run, that had it played last. EDGEfx plays one at a time. */
 let playing: { run: Run; block: string } | undefined;
