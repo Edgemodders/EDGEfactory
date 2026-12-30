@@ -15,7 +15,7 @@ EDGEfactory is an AI automation and pipeline builder for Cyberpunk 2077: on a ca
 
 ## Roadmap status
 
-As of 2026-12-26. Each phase ends with a hand test by the owner.
+As of 2026-12-30. Each phase ends with a hand test, by the owner or by EDGEweb's run.
 
 | Phase | Status |
 |---|---|
