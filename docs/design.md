@@ -93,7 +93,8 @@ Where a tool has both, a block uses its core package (works the same in VS Code 
 | 3D | Image to 3D | `views` | `model` | Remote: Tripo first (its key is in the store; EDGEfab already uses it), others as providers |
 | EDGEfab | EDGEfab: Make a prop | `model` | `prop` | EDGE code: `fab_make` (real size, standing on its base, LODs, tangents) |
 | EDGEfab | EDGEfab: Game materials | `prop` | `prop`, `material` (list) | EDGE code: `fab_material` (the game's materials on the prop's parts, through EDGEmat's `mat_match`) |
-| EDGEmat | EDGEmat: New material | `text` or `image` | `material` | EDGE code: `mat_generate` (from words, through an image service) or `mat_from_image` (no service) |
+| EDGEmat | EDGEmat: Material picture | `text` | `image` | Remote: an image model asked for a surface that repeats, in EDGEmat's words |
+| EDGEmat | EDGEmat: New material | `image`, `gameobject` | `gameobject` | EDGE code: EDGEmat's `makeMaterial`, on all of the object or some of its parts |
 | EDGEfx | EDGEfx: Effect design | `text` | `design` | Remote: an image model asked for one still, in EDGEfx's words |
 | EDGEfx | EDGEfx: Animate effect | `design` or `image`; how it moves is written in the block | `sheet` | Remote: an image model asked for 64 frames of that design, moving so |
 | EDGEfx | EDGEfx: Effect picture | `text`, `image` (optional) | `sheet` | Remote: an image model asked for 64 frames, in EDGEfx's words |
@@ -202,7 +203,7 @@ Each phase ends with the owner's hand test.
 | Image to views: an image model asked for a sheet, or a dedicated service | Try both in F3 against Tripo's results |
 | Which 3D providers after Tripo | Decided in F3, by quality and terms |
 | A remote block's progress: how often to ask the service | Each provider's own advice, else every few seconds |
-| Where EDGEmat: New material's `material` goes: no block takes one yet (found in F1) | An optional list input on EDGEfab: Game materials, settled in F4 |
+| Where EDGEmat: New material's `material` goes (found in F1) | Settled 2026-12-30: the block takes a game object and gives it back with the material on |
 | What a tool's description of its blocks holds, for F6 | Written once EDGEfab's and EDGEmat's blocks are built by hand and what they need is known |
 
 ## Draft 0's questions, answered

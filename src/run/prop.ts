@@ -5,8 +5,9 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { Worker as Thread } from "node:worker_threads";
 import type { AddRequest, AddResult } from "@edgemodders/edgefab-core";
+import { listed, partName } from "../core/parts";
 import { edgefabCore } from "./edgefab";
-import type { AddWork, Heard, MakeWork, PropMade, Said } from "./prop-worker";
+import type { AddWork, Heard, MakeWork, MaterialMade, MaterialWork, PropMade, Said, Worn } from "./prop-worker";
 import { Worker } from "./runner";
 
 /** What Add to project keeps of what it built: all that a block after it needs to find it. */
@@ -22,15 +23,23 @@ export interface GameObject {
   size?: { height: number; width: number; depth: number };
   /** EDGEfab's id of the prop in it. */
   prop: string;
+  /** The parts with a new material on, each with its .mi; and the files it needs besides those in its own folder, game paths. */
+  wears?: Record<string, string>;
+  also?: string[];
+  /** What the New material block that gave this did. */
+  worn?: Worn;
+  /** The materials that block made in the project, each with when. */
+  made?: Record<string, string>;
 }
 
-const named = ({ name }: Record<string, unknown>) => (String(name).trim() && !/[a-z0-9]/i.test(String(name)) ? "Its name needs a letter from A to Z or a digit" : undefined);
+export const named = ({ name }: Record<string, unknown>) => (String(name).trim() && !/[a-z0-9]/i.test(String(name)) ? "Its name needs a letter from A to Z or a digit" : undefined);
 const metres = (n: number) => `${+n.toFixed(2)} m`;
 
 /** Work on a thread of its own (prop-worker.ts). `call` makes its calls to REDbridge; `signal` ends it. */
-function onThread(work: MakeWork, ways: { signal: AbortSignal }): Promise<PropMade>;
-function onThread(work: AddWork, ways: { call: AddRequest["call"]; log(line: string): void }): Promise<AddResult>;
-function onThread(work: MakeWork | AddWork, { signal, call, log }: { signal?: AbortSignal; call?: AddRequest["call"]; log?(line: string): void }): Promise<unknown> {
+export function onThread(work: MakeWork, ways: { signal: AbortSignal }): Promise<PropMade>;
+export function onThread(work: AddWork, ways: { call: AddRequest["call"]; log(line: string): void }): Promise<AddResult>;
+export function onThread(work: MaterialWork, ways: { call: AddRequest["call"]; log(line: string): void }): Promise<MaterialMade>;
+export function onThread(work: MakeWork | AddWork | MaterialWork, { signal, call, log }: { signal?: AbortSignal; call?: AddRequest["call"]; log?(line: string): void }): Promise<unknown> {
   return new Promise((done, fail) => {
     signal?.throwIfAborted();
     const thread = new Thread(path.join(__dirname, "prop-worker.js"), { workerData: work });
@@ -81,12 +90,19 @@ export const makeProp = (version: string): Worker => ({
 export interface ProjectHost {
   /** REDbridge, for one piece of work. Throws with why there is none. */
   bridge(): Promise<AddRequest["call"]>;
-  /** Asks whether a prop the block did not put there may be replaced. */
-  replace(name: string, project: string): Promise<boolean>;
+  /** Asks whether a prop, or a material, the block did not put there may be replaced. */
+  replace(name: string, project: string, what: "prop" | "material"): Promise<boolean>;
+}
+
+let last: Promise<unknown> = Promise.resolve();
+/** One at a time, as two may write in the same project. */
+export function inTurn(work: () => Promise<void>): Promise<void> {
+  const next = last.then(work);
+  last = next.catch(() => undefined);
+  return next;
 }
 
 export function addToProject(host: ProjectHost): Worker {
-  let last: Promise<unknown> = Promise.resolve();
   return {
     refuses: named,
     async run({ settings, inputs, earlier, signal, say, room, keep }) {
@@ -99,13 +115,12 @@ export function addToProject(host: ProjectHost): Worker {
       const at = path.join("props", name, name);
       const mod = slug(project.name, "mod");
 
-      // One at a time, as two may write in the same project.
-      const work = last.then(async () => {
+      await inTurn(async () => {
         signal.throwIfAborted();
         if (fs.existsSync(path.join(project.archive, mod, `${at}.mesh`))) {
           const there = readJson<{ asset?: { id?: string } }>(path.join(project.raw, mod, `${at}.edgefab.json`))?.asset?.id;
           const mine = there !== undefined && earlier.some((t) => readJson<GameObject>(t.outputs.gameobject?.file)?.prop === there);
-          if (!mine && !(await host.replace(name, project.name))) throw new Error(`${project.name} already has a prop named ${name}, and it was left as it is. Give this one another File name in its settings`);
+          if (!mine && !(await host.replace(name, project.name, "prop"))) throw new Error(`${project.name} already has a prop named ${name}, and it was left as it is. Give this one another File name in its settings`);
           signal.throwIfAborted();
         }
         const call = await host.bridge();
@@ -125,16 +140,14 @@ export function addToProject(host: ProjectHost): Worker {
         }
         await keep({
           outputs: { gameobject: { type: "gameobject", file, ...(view ? { view } : {}) } }, ...(prop.plan ? { plan: prop.plan } : {}),
-          note: [`${r.replaced ? "Replaced" : "Added"} in ${project.name}: ${r.entity}.`, ...r.notes].join(" "),
+          note: [`${r.replaced ? "Replaced" : "Added"} in ${project.name}: ${r.entity}${r.materials.length > 1 ? `, with the parts ${listed(r.materials.map((m) => partName(m.name, name)))}` : ""}.`, ...r.notes].join(" "),
         });
       });
-      last = work.catch(() => undefined);
-      await work;
     },
   };
 }
 
-function readJson<T>(file: string | undefined): T | undefined {
+export function readJson<T>(file: string | undefined): T | undefined {
   try {
     return JSON.parse(fs.readFileSync(file!, "utf8")) as T;
   } catch {

@@ -3,6 +3,6 @@
 import { createRequire } from "node:module";
 import * as path from "node:path";
 
-type Core = typeof import("@edgemodders/edgefab-core");
+type Core = typeof import("./edgefab-bundle");
 let core: Core | undefined;
 export const edgefabCore = (): Core => (core ??= createRequire(__filename)(path.join(__dirname, "edgefab.js")) as Core);

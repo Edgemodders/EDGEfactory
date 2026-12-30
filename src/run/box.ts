@@ -17,19 +17,20 @@ const STAYS_MS = 4000;
 
 const onDisk = (project: string, gamePath: string) => path.join(project, "source", "archive", ...gamePath.split("\\"));
 
-/** The object's own folder in its project, for a pack of nothing but it: hard links where the drive allows. */
+/** The object's own folder in its project and its new materials, for a pack of nothing but it: hard links where the drive allows. */
 function gather(o: GameObject, to: string): void {
   const folder = path.win32.dirname(o.entity);
   const from = onDisk(o.project, folder);
   if (!fs.existsSync(onDisk(o.project, o.entity)) || !fs.existsSync(onDisk(o.project, o.mesh))) throw new Error(`${o.name} is no longer in ${path.basename(o.project)}. Run Add to project again`);
-  for (const f of fs.readdirSync(from, { recursive: true }) as string[]) {
-    if (!fs.statSync(path.join(from, f)).isFile()) continue;
-    const at = path.join(onDisk(to, folder), f);
+  const its = (fs.readdirSync(from, { recursive: true }) as string[]).filter((f) => fs.statSync(path.join(from, f)).isFile()).map((f) => [path.join(from, f), path.join(onDisk(to, folder), f)]);
+  // A new material's files are in a folder of their own in the project.
+  const also = (o.also ?? []).filter((f) => fs.existsSync(onDisk(o.project, f))).map((f) => [onDisk(o.project, f), onDisk(to, f)]);
+  for (const [file, at] of [...its, ...also]) {
     fs.mkdirSync(path.dirname(at), { recursive: true });
     try {
-      fs.linkSync(path.join(from, f), at);
+      fs.linkSync(file, at);
     } catch {
-      fs.copyFileSync(path.join(from, f), at);
+      fs.copyFileSync(file, at);
     }
   }
 }

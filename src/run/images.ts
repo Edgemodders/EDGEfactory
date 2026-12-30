@@ -9,6 +9,7 @@ import { openai } from "./openai";
 import { onThread } from "./picture-thread";
 import { pictureOf } from "./pictures";
 import { Coming, Work, Worker } from "./runner";
+import { texturePrompt } from "../core/texture";
 import { Asked, ImageService, LARGE, Size, eachPicture, readPictures, sizeLike } from "./service";
 
 type Drawable = "image" | "views" | "design" | "sheet";
@@ -51,6 +52,13 @@ const IMAGE_TO_VIEWS: Job = {
   size: () => LARGE,
   prompt: (inputs) => viewsPrompt(words(inputs.notes)),
   gives: () => ({ port: "views", type: "views" }),
+};
+
+const MATERIAL_PICTURE: Job = {
+  sends: "", called: "",
+  size: () => ({ width: 1024, height: 1024 }),
+  prompt: (inputs, s) => texturePrompt(words(inputs.words), String(s.detail)),
+  gives: () => ({ port: "image", type: "image" }),
 };
 
 const EFFECT_DESIGN: Job = {
@@ -121,6 +129,7 @@ function drawing(job: Job, base?: string): Worker {
 /** `base` is a stand-in's address for every service, for the tests; none: each service's own. */
 export const textToImage = (base?: string): Worker => drawing(TEXT_TO_IMAGE, base);
 export const editImage = (base?: string): Worker => drawing(EDIT_IMAGE, base);
+export const materialPicture = (base?: string): Worker => drawing(MATERIAL_PICTURE, base);
 export const effectDesign = (base?: string): Worker => drawing(EFFECT_DESIGN, base);
 export const animateEffect = (base?: string): Worker => drawing(ANIMATE_EFFECT, base);
 export const effectPicture = (base?: string): Worker => drawing(EFFECT_PICTURE, base);

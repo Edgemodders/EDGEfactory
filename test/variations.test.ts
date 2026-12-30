@@ -8,7 +8,7 @@ import { PNG } from "pngjs";
 import { Op, applyOps } from "../src/core/ops";
 import { newPipeline, outputType, wireProblem } from "../src/core/pipeline";
 import { World } from "../src/core/state";
-import { animateEffect, editImage, effectDesign } from "../src/run/images";
+import { animateEffect, editImage, effectDesign, materialPicture } from "../src/run/images";
 import { upscale } from "../src/run/local";
 import { Runner } from "../src/run/runner";
 import { Store } from "../src/run/store";
@@ -41,7 +41,7 @@ async function bench(c: { after(f: () => void): void }, ops: Op[]) {
   let p = applyOps(newPipeline("t"), ops);
   const store = new Store(path.join(dir, "t.factory"));
   const world: World = { takes: (b) => store.takes(b), hash: (t) => t, file: (f) => (fs.existsSync(path.join(dir, f)) ? { full: path.join(dir, f), stamp: "1" } : undefined) };
-  const workers: Record<string, any> = { "edgefx-design": effectDesign(base), "edgefx-animate": animateEffect(base), "edit-image": editImage(base), upscale };
+  const workers: Record<string, any> = { "edgefx-design": effectDesign(base), "edgefx-animate": animateEffect(base), "edgemat-material-picture": materialPicture(base), "edit-image": editImage(base), upscale };
   const told: string[] = [];
   const asked: number[] = [];
   const runner = new Runner({
@@ -117,4 +117,15 @@ test("a design changed or made larger is still one; a Pick among files and resul
   assert.equal(t.store.takes("b8")[0].outputs.image.type, "image");
   assert.match(wireProblem(t.p(), end("b1", "text"), end("b9", "design"))!, /Effect design block between them, and write the motion in the block/);
   assert.equal(wireProblem(t.p(), end("b2", "design"), end("b10", "picture")), undefined, "a design can be an effect as it is");
+});
+
+test("a material picture asks for a flat picture that repeats, as near as it is told", async (c) => {
+  const t = await bench(c, [
+    add("b1", "text", { text: " rusty steel plate " }), add("b2", "edgemat-material-picture", { detail: "fine" }), wire("b1", "text", "b2", "words"),
+  ]);
+  await t.runner.start("all");
+  await until(() => !t.runner.busy);
+  assert.deepEqual([t.told, t.seen("b2").outputs.image.type, t.bodies.length], [[], "image", 1]);
+  assert.match(t.bodies[0], /A seamless, tileable texture of rusty steel plate, seen straight on.*no shadows.*about 30 cm away/);
+  assert.match(t.bodies[0], /"size":"1024x1024"/);
 });

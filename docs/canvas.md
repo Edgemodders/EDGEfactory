@@ -146,6 +146,26 @@ It is the block **Project** with another **Action** in its settings. Take it fro
 | What it keeps | The last mod only, as a mod can be large |
 | What it needs | REDcode 0.10.21 or newer in the same editor, with the game's folder set. That version is not released yet |
 
+## New material
+
+**EDGEmat: New material** makes a picture into a material of the game and puts it on a game object in its project. Wire a picture and **Add to project** into it, and wire its **Game object** on to the **Shadow Box** to see it in the game. The block shows the object with the material on.
+
+| | |
+|---|---|
+| The picture | Any picture of a surface: a photo, or one from **Material picture**. The middle square of it is used, and edges that do not meet are blended |
+| **Name** | The material's name in the project. Empty: the object's name and the part's |
+| **Part** | Which part it goes on, or several with commas. Empty: all of them. **Add to project** names the parts under its result |
+| **Shine**, **Metal**, **Bumps** | How it takes the light. The bumps come from the picture, on top of the object's own |
+| **Repeats** | How many times it repeats across the object |
+| How long | About half a minute, and some ten seconds more for each part after the first. A stop waits until it is whole |
+| In the project | `source\archive\edgemat\materials`, a folder for each material |
+| Again | After a change it makes its own material anew, and takes it off a part it no longer covers. A material with that name from elsewhere is replaced only after a yes |
+| What it needs | REDcode in the same editor |
+
+**Two materials on one object:** wire them one after the other, the second's **Game object** from the first's, each with its own **Part**. Not side by side from the same **Add to project**: the project holds one object, so the last to run would be the one you see. To take a material off again, change its **Part**, or give the part another one: taking the block away leaves the project as it is.
+
+**Material picture** draws the picture from words, through OpenAI or Google Gemini, for about 5 cents with OpenAI: "rusty steel plate", "worn blue leather". It asks for a flat picture that repeats without a seam. **Detail** is how near the surface is seen from. It is a block of its own so that a change to the shine or the part never pays for a picture again.
+
 ## Shadow Box
 
 **Shadow Box** shows a game object in the running game: EDGEfab's black room with one lamp, where the object stands by itself and the game itself draws it. Wire **Add to project** into it and press its ▶.

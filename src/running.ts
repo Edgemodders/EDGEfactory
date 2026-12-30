@@ -22,7 +22,7 @@ import { BlockView, ModelView, TakeView } from "./messages";
 import { shadowBox } from "./run/box";
 import { effectWorkers } from "./run/effects";
 import { upscale } from "./run/local";
-import { animateEffect, editImage, effectDesign, effectPicture, imageToViews, textToImage } from "./run/images";
+import { animateEffect, editImage, effectDesign, effectPicture, imageToViews, materialPicture, textToImage } from "./run/images";
 import { judge } from "./run/judge";
 import { ownWorker } from "./run/own";
 import { pictureOf } from "./run/pictures";
@@ -30,6 +30,7 @@ import { Estimate, Runner, Seen, Trouble, Worker } from "./run/runner";
 import { Store, resultsFolder } from "./run/store";
 import { edgefabCore } from "./run/edgefab";
 import { Mod, packProjects } from "./run/pack";
+import { newMaterial } from "./run/material";
 import { addToProject, makeProp } from "./run/prop";
 import { imageTo3D, tripoCreditsLeft } from "./run/tripo";
 import { Trees } from "./run/trees";
@@ -42,7 +43,7 @@ const PICTURES = textToImage(STAND_IN);
 const packing = new Set<() => void>();
 const trees = new Trees(() => packing.forEach((changed) => changed()));
 const VERSION: string = vscode.extensions.getExtension("edgemodders.edgefactory")?.packageJSON.version ?? "";
-const WORKERS: Record<string, Worker> = { upscale, "text-to-image": PICTURES, "edit-image": editImage(STAND_IN), "image-to-views": imageToViews(STAND_IN), "edgefx-design": effectDesign(STAND_IN), "edgefx-animate": animateEffect(STAND_IN), "edgefx-effect-picture": effectPicture(STAND_IN), judge: judge(STAND_IN), "yes-or-no": yesNo(STAND_IN), "image-to-3d": imageTo3D(() => edgefabCore().readSettings().tripoPlan, STAND_IN), ...effectWorkers(edgefx), "edgefab-make-prop": makeProp(VERSION), "add-to-project": addToProject({ bridge: redbridge, replace: askReplace }), "project-pack": packProjects({ ...packs, stamp: (folder) => trees.look(folder) }), "shadow-box": shadowBox(redbridge) };
+const WORKERS: Record<string, Worker> = { upscale, "text-to-image": PICTURES, "edit-image": editImage(STAND_IN), "image-to-views": imageToViews(STAND_IN), "edgefx-design": effectDesign(STAND_IN), "edgefx-animate": animateEffect(STAND_IN), "edgefx-effect-picture": effectPicture(STAND_IN), judge: judge(STAND_IN), "yes-or-no": yesNo(STAND_IN), "image-to-3d": imageTo3D(() => edgefabCore().readSettings().tripoPlan, STAND_IN), ...effectWorkers(edgefx), "edgefab-make-prop": makeProp(VERSION), "add-to-project": addToProject({ bridge: redbridge, replace: askReplace }), "edgemat-material-picture": materialPicture(STAND_IN), "edgemat-new-material": newMaterial({ bridge: redbridge, replace: askReplace }), "project-pack": packProjects({ ...packs, stamp: (folder) => trees.look(folder) }), "shadow-box": shadowBox(redbridge) };
 const PLAY = "edgefx-play";
 /** What plays in the game: the block, in its run, that had it played last. EDGEfx plays one at a time. */
 let playing: { run: Run; block: string } | undefined;
@@ -605,12 +606,12 @@ function aboutTake(t: Take): string[] {
 
 const FREE_TERMS = "Made on a free Tripo plan: the rights are Tripo's, so it cannot go in a released mod";
 
-/** Asks before a prop takes the place of one in the project that this block did not put there. */
-async function askReplace(name: string, project: string): Promise<boolean> {
+/** Asks before a prop or a material takes the place of one in the project that this block did not put there. */
+async function askReplace(name: string, project: string, what: "prop" | "material"): Promise<boolean> {
   const yes = "Replace It";
-  return (await vscode.window.showWarningMessage(`${project} already has a prop named ${name}. Replace it?`, {
+  return (await vscode.window.showWarningMessage(`${project} already has a ${what} named ${name}. Replace it?`, {
     modal: true,
-    detail: "This block did not put it there. Its files in the project are overwritten. To keep both, cancel and give this one another File name in the block's settings.",
+    detail: `This block did not put it there. Its files in the project are overwritten${what === "material" ? ", for everything that wears it" : ""}. To keep both, cancel and give this one another ${what === "prop" ? "File name" : "Name"} in the block's settings.`,
   }, yes)) === yes;
 }
 

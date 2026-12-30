@@ -23,6 +23,7 @@ export const ICONS: Record<string, Icon> = {
   "image-to-3d": { lines: "M8.5 16.5h-6v-14h16v5M5 14l4-5.5 2 2.5M16 10l5.5 3v6l-5.5 3-5.5-3v-6zM10.5 13l5.5 3 5.5-3M16 16v6" },
   "edgefab-make-prop": { lines: "M2.5 4.5h13v13h-13zM2.5 4.5l13 13M5.8 4.5l9.7 9.7M2.5 7.8l9.7 9.7M20 4.5v13M18 4.5h4M18 17.5h4M2 21h20" },
   "edgefab-game-materials": { lines: "M8.5 4.5l6 3.4v7.6l-6 3.4-6-3.4v-7.6zM2.5 7.9l6 3.4 6-3.4M8.5 11.3v7.6M17.5 3.5h4v4h-4zM17.5 9.8h4v4h-4z", filled: "M16.7 15.5h5.6v5.6h-5.6z" },
+  "edgemat-material-picture": { lines: "M2.5 5v-2.5h8v2.5M6.5 2.5v8.5M4.8 11h3.4M13.5 6.5h8v15h-15v-7M12 14h9.5M17 6.5v7.5M10 14v7.5M17.5 14v7.5" },
   "edgemat-new-material": { lines: "M18.3 11.2a8.3 8.3 0 1 1-6-6M5.8 13.5a5 5 0 0 1 4.7-5M18.5 2v7M15 5.5h7" },
   "edgefx-design": { lines: "M2.5 2.5h19v19h-19zM12 5.5v3.5M12 15v3.5M5.5 12h3.5M15 12h3.5", filled: "M12 9l3 3-3 3-3-3z" },
   "edgefx-animate": { lines: "M2.5 6h12v12h-12zM17.5 6h1.5v12h-1.5M21.5 6v12", filled: "M8.5 8.5l3.5 3.5-3.5 3.5-3.5-3.5z" },

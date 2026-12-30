@@ -12,7 +12,7 @@ Every test of EDGEfactory, with its steps for running again and each run's resul
 |---|---|
 | `npm run typecheck` | The extension's types |
 | `npm run build` | The bundle |
-| `npm test` | Unit tests in `test/` (140 at 0.32.0): the pipeline file, every check, the block catalogue, the changes, the canvas's sums; the runner (order, side by side, failures, Pick, Stop, the spend check, out of date), the results folder, Upscale, OpenAI's and Tripo's calls against a stand-in on this PC; the groups, a person's own blocks and their scripts, and the MCP server as an assistant's client talks to it |
+| `npm test` | Unit tests in `test/` (143 at 0.33.0): the pipeline file, every check, the block catalogue, the changes, the canvas's sums; the runner (order, side by side, failures, Pick, Stop, the spend check, out of date), the results folder, Upscale, OpenAI's and Tripo's calls against a stand-in on this PC; the groups, a person's own blocks and their scripts, and the MCP server as an assistant's client talks to it |
 | `npm run package`, then `npm run smoke` | Seven parts of about a minute or less each (canvas, blocks, pipes, embedded, judge, models, props), on this PC only: the packaged extension in a VS Code of its own with the REDnode HUD theme, laying out the owner's example with the mouse and the keyboard, then saving, closing and opening it again, and running a second pipeline against a stand-in for the image service; then groups, a block's properties, and a block made and changed over MCP (`tools/smoke/smoke.mjs`). Its blocks folder is its own, never this user's. Pictures in `.vscode-test/smoke/` |
 
 ## Hand tests
@@ -640,6 +640,25 @@ A model from **Image to 3D** does the same: try it at the end of that test.
 | Run | By | Result |
 |---|---|---|
 | 2026-12-30 | Claude, by script (`node tools/smoke/smoke.mjs props`) and unit tests, with a stand-in for the game; and once outside the editor with the real REDbridge and that stand-in: a prop from a Tripo model, 32 files and 37 MB, in 1.7 s | 1, 5 and 6 passed, as far as they are in the editor; also a no from the player, a box that closes again, an object that is gone and a stop. Not run: anything in the game, which is the owner's |
+
+### New material (EDGEfactory 0.33.0)
+
+**Cost:** about 5 cents for one picture from OpenAI, in step 1. The rest is free.
+
+**Before:** close the test window and press F5 again (**Run EDGEfactory** is enough). Take the pipeline from **Shadow Box**, with its prop in a project. For steps 3 and 6 the game runs with REDnode and a save loaded.
+
+| # | Do | Should see |
+|---|---|---|
+| 1 | Drag **Text** and, from the **EDGEmat** group, **Material picture** onto the canvas. Write "rusty steel plate" in Text, wire it into **Words** and press ▶ on Material picture. Agree to the cost | A flat square picture of rusty steel, with no objects and no shadows |
+| 2 | Drag **New material** between **Add to project** and **Shadow Box**. Wire the picture and Add to project into it, and its **Game object** into Shadow Box. Press its ▶ | It says what it does, for a minute or so with a prop of several parts. The block then shows the prop in rusty steel, and says which parts it is on |
+| 3 | **Look:** press ▶ on **Shadow Box**. In the game, is the prop in rusty steel, with its own shape and bumps still there? | Yes or no |
+| 4 | Look at the text under **Add to project**. If it names parts, write one of them in New material's **Part** and press ▶ on New material. With a prop of one part, change **Repeats** to 8 instead | Only that part is rusty and the others are as they were; or the rust is finer. No picture is paid for again |
+| 5 | Write "nose" in **Part** and press ▶ | The block is red and says which parts there are. Empty **Part** again |
+| 6 | Change **Shine** to Glossy and turn **Metal** on. Press ▶ on **Shadow Box** and agree | New material runs, then the Shadow Box. The prop shines like metal in the game |
+
+| Run | By | Result |
+|---|---|---|
+| 2026-12-30 | Claude, by script (`node tools/smoke/smoke.mjs props`) and unit tests, with stand-ins for the service, REDcode and the game; and outside the editor with the real REDbridge: a prop of six parts from a Tripo model, all six in 64 to 75 s and one in 34 s | 1, 2, 4 and 5 passed, as far as they are in the editor; also two materials one after the other, a part given back, a material from elsewhere and its files in the Shadow Box's archive. Not run: a real picture from a service, and anything in the game |
 
 The owner's observations while testing and using it:
 

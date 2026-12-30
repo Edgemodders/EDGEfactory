@@ -2,7 +2,7 @@
   "name": "edgefactory",
   "displayName": "EDGEfactory",
   "description": "An AI automation and pipeline builder for Cyberpunk 2077: turn a concept into a game-ready asset, step by step. In early development.",
-  "version": "0.32.0",
+  "version": "0.33.0",
   "publisher": "edgemodders",
   "preview": true,
   "pricing": "Free",
@@ -654,6 +654,7 @@
   },
   "devDependencies": {
     "@edgemodders/edgefab-core": "0.2.1",
+    "@edgemodders/edgemat-core": "0.3.4",
     "@modelcontextprotocol/sdk": "1.32.1",
     "@types/node": "^24.0.0",
     "@types/pngjs": "^6.0.5",

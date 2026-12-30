@@ -589,13 +589,28 @@ Built in this order, each step with its hand test. Project: Pack comes in here, 
 | A box that closes by itself | Looked at 4 s after it opened, and said on the block with the box's own reason |
 | By script | Never the real game: `EDGE_REDNODE_EDITOR` names a stand-in's address in the tests, and in every smoke part |
 
+### F4 step 4: New material, as built (EDGEfactory 0.33.0)
+
+| Part | How |
+|---|---|
+| Two blocks | Material picture (words to a picture, `src/run/images.ts`, EDGEmat's words copied into `src/core/texture.ts`) and New material (a picture onto a game object, `src/run/material.ts`). Until then the design had one block that gave a `material`, which no block took |
+| A game object in, a game object out (the owner, 2026-12-30) | So the Shadow Box shows it at once, and it needs nothing newer than EDGEmat's core 0.3.4, which EDGEfab's published core has inside |
+| Where it runs | On the thread of `src/run/prop-worker.ts`, one at a time with Add to project |
+| The model's own bumps | EDGEmat keeps them only under a part that wears the model's own material, so each part is put back on that first, every time. EDGEmat's core asks the game's archives for them, and a prop's are in the project: the thread asks `texture.fileToPng` then |
+| Whose a material is | Its record in `source\raw` says when it was made; the result keeps the same time. Another time there: somebody made it anew, and it asks |
+| A part it no longer covers | Gets back what the block before it put there, or the model's own, but only when it still wears this block's |
+| What stays of the one before | Nothing in the same folder. After another name, the old material stays in the project, as something else may wear it |
+| For the Shadow Box | `gameobject.json` lists the files outside the object's own folder (`also`), and they are packed too |
+| The object in the block | `src/run/glb.ts`: the model to look at, with the picture on those parts. An impression: the game's own light and shine are in the Shadow Box |
+| Tried with the real REDbridge | A prop of six parts from a Tripo model: all six in 64 to 75 s, one in 34 s, each with its own bumps |
+
 ## Later phases: what each builds on
 
 | Phase | Builds on | First steps |
 |---|---|---|
 | F2 Running | F1's core and catalogue | Built: "F2, as built" above |
 | F3 Images to a model | F2's runner and takes | Edit, Upscale, Image to views (try an image model asked for a sheet first), Image to 3D with Tripo (EDGEfab already calls it: read how, don't duplicate its terms handling), each take's licence record |
-| F4 Into the game | F3's model | Its plan is above; steps 1 to 3 are built |
+| F4 Into the game | F3's model | Its plan is above; steps 1 to 4 are built, but for Game materials |
 | F5 Agents | The core with no VS Code imports, and the server of 0.3.0 | `factory_read`, `factory_edit`, `factory_run` and `factory_pick` in `src/mcp-server.ts`. Looking at blocks, making them and Connect an Assistant are done |
 | F6 Tool blocks | The catalogue as data; what EDGEfx's, EDGEfab's and EDGEmat's blocks needed | The design's "Blocks from the other tools" (agreed 2026-12-26): the form of a tool's own block descriptions, EDGEfx's blocks moved to it, then `request` issues |
 

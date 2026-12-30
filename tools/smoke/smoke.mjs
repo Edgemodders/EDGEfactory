@@ -198,6 +198,7 @@ const write = (file, text) => { fs.mkdirSync(path.dirname(file), { recursive: tr
 const mesh = { Data: { RootChunk: { $type: 'CMesh', appearances: [], parameters: [], materialEntries: [], preloadLocalMaterialInstances: [], boundingBox: { Min: { X: -1, Y: -1, Z: 0 }, Max: { X: 1, Y: 1, Z: 1 } }, localMaterialBuffer: { materials: [{ $type: 'CMaterialInstance', baseMaterial: {}, values: [] }] } } } };
 const client = { async call(method, a) {
   if (method === 'cr2w.fileToJson') return { json: fs.readFileSync(a.file, 'utf8') };
+  if (method === 'texture.fileToPng') return write(a.outFile, Buffer.from('${picture(8, 1).toString('base64')}', 'base64')), {};
   if (method === 'cr2w.fromJson') return write(a.outFile, a.json), {};
   if (method === 'archive.extract') return write(a.outFile, 'a texture'), {};
   if (method === 'project.pack') return write(path.join(a.outDir, a.modName + '.archive'), files(a.dir).join('\\n')), {};
@@ -237,7 +238,7 @@ async function connect(url, heard) {
   return { socket, send, run };
 }
 const targets = () => fetch(`http://127.0.0.1:${PORT}/json`).then((r) => r.json()).catch(() => []);
-const until = async (ask, tries = 40, every = 250) => { for (let i = 0; i < tries; i++) { const v = await Promise.resolve(ask()).catch(() => null); if (v) return v; await wait(every); } return null; };
+const until = async (ask, tries = 40, every = 250) => { for (let i = 0; i < tries; i++) { const v = await Promise.resolve().then(ask).catch(() => null); if (v) return v; await wait(every); } return null; };
 
 // A step that waits for an answer that does not come must not leave the window open: the parts take under a
 // minute each. The exit puts the link handler back.
@@ -385,7 +386,7 @@ try {
   const every = await openGroups();
   check(/^Inputs, Images, .*Flow$/.test(every), `the drawer is out, every group open: ${every}`);
   const named = await ask("[...d.querySelectorAll('#palette .group')].filter((g) => /^EDGE/.test(g.textContent)).map((g) => `${g.textContent}: ${[...g.closest('h3').nextElementSibling.children].map((k) => k.textContent).join(', ')}`).join('; ')");
-  check(named === 'EDGEfab: Make a prop, Game materials; EDGEmat: New material; EDGEfx: Effect design, Animate effect, Effect picture, Effect, Change effect, Play in the game', `a tool's own group does not say its name again on each block: ${named}`);
+  check(named === 'EDGEfab: Make a prop, Game materials; EDGEmat: Material picture, New material; EDGEfx: Effect design, Animate effect, Effect picture, Effect, Change effect, Play in the game', `a tool's own group does not say its name again on each block: ${named}`);
   await pressIn(q('#palette [aria-label="Collapse All"]'));
   check((await openGroups()) === '' && (await ask(`${q('#palette [data-kind]')}.getBoundingClientRect().height`)) === 0, 'Collapse All closes the groups in the drawer');
   await pressIn("[...d.querySelectorAll('#palette .group')].find((g) => g.innerText === 'Images')");
@@ -1693,17 +1694,19 @@ try {
   fs.writeFileSync(path.join(work, 'Base', 'source', 'archive', 'lamp.mesh'), 'y');
   await pressIn(inBar('Run All'));
   check(await until(() => fs.existsSync(path.join(work, 'packed.factory', 'b5', 't2.json')), 80) && await until(() => !fs.existsSync(path.join(work, 'packed.factory', 'b5', 't1-files'))) && !fs.existsSync(path.join(work, 'packed.factory', 'b4', 't2.json')), 'a file more in one project packs again, and nothing else runs; the mod before goes');
-  // The Shadow Box, first with no game, then with a stand-in for the game's address.
+  // A new material on the object, then the Shadow Box: first with no game, then with a stand-in for the game's address.
   const boxed = propPipeline('boxed');
-  boxed.blocks.push({ id: 'b5', kind: 'shadow-box', x: 960, y: 0, settings: { title: 'For the street' } });
-  boxed.wires.push({ from: ends('b4.gameobject'), to: ends('b5.gameobject') });
+  fs.writeFileSync(path.join(work, 'stone.png'), picture(64, 1));
+  boxed.blocks.push({ id: 'b5', kind: 'shadow-box', x: 1280, y: 0, settings: { title: 'For the street' } }, { id: 'b6', kind: 'image-file', x: 640, y: 480, settings: { file: 'stone.png' } }, { id: 'b7', kind: 'edgemat-new-material', x: 960, y: 0, settings: { name: 'Stone' } });
+  boxed.wires.push({ from: ends('b4.gameobject'), to: ends('b7.gameobject') }, { from: ends('b6.image'), to: ends('b7.source') }, { from: ends('b7.gameobject'), to: ends('b5.gameobject') });
   boxed.blocks.find((b) => b.id === 'b4').settings.name = 'crate three';
   fs.writeFileSync(path.join(work, 'boxed.factory.json'), JSON.stringify(boxed));
   await until(() => boxOf(pipeRow('boxed')));
   await press(pipeRow('boxed'));
   await openPage();
-  await until(async () => (await count('.block')) === 5);
+  await until(async () => (await count('.block')) === 7);
   await pressIn(inBar('Run All'));
+  check(await until(async () => (await state('b7')) === 'done', 120) && /Stone is on crate_three\./.test(await ask(`${block('b7')}.innerText`)) && !!(await ask(`!!${block('b7', '.model')}`)), `a new material goes on the object, which shows with it: ${(await ask(`${block('b7')}.innerText`)).replaceAll('\n', ' ')}`);
   check(await until(async () => (await state('b5')) === 'failed', 80) && /Start the game with REDnode/.test(await ask(`${block('b5')}.innerText`)), 'the Shadow Box with no game says to start it');
   const box = { asked: [], packed: '' };
   const game = http.createServer((req, res) => {
@@ -1720,7 +1723,7 @@ try {
   await pressIn(block('b5', '.go'));
   check(await until(async () => (await state('b5')) === 'done', 80) && /crate_three is in the Shadow Box, in the game\. Drag to turn it; Esc leaves/.test(await ask(`${block('b5')}.innerText`)), `with one it shows the object: ${(await ask(`${block('b5')}.innerText`)).replaceAll('\n', ' ')}`);
   const shown = box.asked.find((a) => a.call === 'show');
-  check(shown?.editor === 'EDGEfactory' && /crate_three\.ent$/.test(shown.args[0][0].entity) && path.basename(shown.args[1].files[0]) === 'edgefactory_preview.archive' && /crate_three\.mesh/.test(box.packed) && !/crate_two/.test(box.packed) && !fs.existsSync(shown.args[1].files[0]), 'its own files only, in the one archive, which is not left behind');
+  check(shown?.editor === 'EDGEfactory' && /crate_three\.ent$/.test(shown.args[0][0].entity) && path.basename(shown.args[1].files[0]) === 'edgefactory_preview.archive' && /crate_three\.mesh/.test(box.packed) && /stone\.mi/.test(box.packed) && !/crate_two/.test(box.packed) && !fs.existsSync(shown.args[1].files[0]), 'its own files and its material\'s only, in the one archive, which is not left behind');
   await shoot('shadow-box.png');
   game.close();
   }

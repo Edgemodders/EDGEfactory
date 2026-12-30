@@ -234,12 +234,26 @@ export const BLOCK_KINDS: BlockKind[] = [
     settings: settings(),
   },
   {
-    kind: "edgemat-new-material", title: "EDGEmat: New material", group: "EDGEmat", runner: "edge",
-    description: "Makes a new material from words (through an image service) or from a picture (on this PC).",
-    inputs: [{ id: "source", title: "Text or image", accepts: ["text", "image"] }],
-    outputs: [{ id: "material", title: "Material", type: "material" }],
+    kind: "edgemat-material-picture", title: "EDGEmat: Material picture", group: "EDGEmat", runner: "remote", works: true,
+    description: "Draws a material from words: a flat picture that repeats without a seam, for New material.",
+    inputs: [{ id: "words", title: "Words", accepts: ["text"] }],
+    outputs: [{ id: "image", title: "Image", type: "image" }],
     settings: settings({
-      name: { type: "string", title: "Name", default: "" },
+      ...CHANGE_SETTINGS,
+      detail: { type: "string", title: "Detail", description: "How near it is seen from.", enum: ["fine", "medium", "coarse"], enumTitles: ["Fine", "Medium", "Coarse"], default: "medium" },
+    }),
+  },
+  {
+    kind: "edgemat-new-material", title: "EDGEmat: New material", group: "EDGEmat", runner: "edge", works: true, latest: true,
+    description: "Makes a picture into a material and puts it on a game object in its project, on all of it or on some of its parts. The object's own bumps stay. It needs REDcode.",
+    inputs: [
+      { id: "source", title: "Image", accepts: ["image"] },
+      { id: "gameobject", title: "Game object", accepts: ["gameobject"] },
+    ],
+    outputs: [{ id: "gameobject", title: "Game object", type: "gameobject" }],
+    settings: settings({
+      name: { type: "string", title: "Name", description: "Empty: the object's name and the part's.", default: "" },
+      part: { type: "string", title: "Part", description: "Which part it goes on, or several with commas. Empty: all of them. The block's result names them.", default: "" },
       shine: { type: "string", title: "Shine", enum: ["matte", "satin", "glossy"], enumTitles: ["Matte", "Satin", "Glossy"], default: "satin" },
       metal: { type: "boolean", title: "Metal", default: false },
       bumps: { type: "number", title: "Bumps", description: "0 is flat, 1 moderate, 2 strong.", minimum: 0, maximum: 2, default: 1 },

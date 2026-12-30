@@ -9,12 +9,15 @@ import { PNG } from "pngjs";
 import { Op, applyOps } from "../src/core/ops";
 import { newPipeline } from "../src/core/pipeline";
 import { World } from "../src/core/state";
+import { newMaterial } from "../src/run/material";
 import { addToProject, makeProp } from "../src/run/prop";
 import { Runner } from "../src/run/runner";
 import { Store } from "../src/run/store";
 
-/** A box as a GLB, 1.6 m wide, 1 m high and deep, in one colour from a picture. */
-function box(): Buffer {
+/** A box as a GLB, 1.6 m wide, 1 m high and deep, in one colour from a picture. With more names, its sides are shared out among them. */
+function box(...names: string[]): Buffer {
+  if (!names.length) names = ["paint"];
+  const sides = 6 / names.length;
   const image = PNG.sync.write(Object.assign(new PNG({ width: 1, height: 1 }), { data: Buffer.from([200, 60, 40, 255]) }));
   const [places, uvs, corners]: number[][] = [[], [], []];
   [[2, 1], [0, 1], [1, 1], [2, -1], [0, -1], [1, -1]].forEach(([axis, way], side) => {
@@ -32,9 +35,9 @@ function box(): Buffer {
   const bin = Buffer.alloc(at);
   parts.forEach((p, i) => p.copy(bin, bufferViews[i].byteOffset));
   let json = JSON.stringify({
-    asset: { version: "2.0" }, scene: 0, scenes: [{ nodes: [0] }], nodes: [{ mesh: 0 }], meshes: [{ primitives: [{ attributes: { POSITION: 0, TEXCOORD_0: 1 }, indices: 2, material: 0 }] }],
-    materials: [{ name: "paint", pbrMetallicRoughness: { baseColorTexture: { index: 0 }, metallicFactor: 0 } }], textures: [{ source: 0 }], images: [{ bufferView: 3, mimeType: "image/png" }],
-    accessors: [{ bufferView: 0, componentType: 5126, count: 24, type: "VEC3", min: [-0.8, -0.5, -0.5], max: [0.8, 0.5, 0.5] }, { bufferView: 1, componentType: 5126, count: 24, type: "VEC2" }, { bufferView: 2, componentType: 5123, count: 36, type: "SCALAR" }],
+    asset: { version: "2.0" }, scene: 0, scenes: [{ nodes: [0] }], nodes: [{ mesh: 0 }], meshes: [{ primitives: names.map((_, i) => ({ attributes: { POSITION: 0, TEXCOORD_0: 1 }, indices: 2 + i, material: i })) }],
+    materials: names.map((name) => ({ name, pbrMetallicRoughness: { baseColorTexture: { index: 0 }, metallicFactor: 0 } })), textures: [{ source: 0 }], images: [{ bufferView: 3, mimeType: "image/png" }],
+    accessors: [{ bufferView: 0, componentType: 5126, count: 24, type: "VEC3", min: [-0.8, -0.5, -0.5], max: [0.8, 0.5, 0.5] }, { bufferView: 1, componentType: 5126, count: 24, type: "VEC2" }, ...names.map((_, i) => ({ bufferView: 2, byteOffset: i * sides * 12, componentType: 5123, count: sides * 6, type: "SCALAR" }))],
     bufferViews, buffers: [{ byteLength: at }],
   });
   json = json.padEnd(Math.ceil(json.length / 4) * 4);
@@ -57,6 +60,12 @@ async function bench(c: { after(f: () => void): void }) {
   c.after(() => fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5 }));
   process.env.EDGEFAB_DATA = path.join(dir, "edgefab");
   fs.writeFileSync(path.join(dir, "Old Radio.glb"), box());
+  fs.writeFileSync(path.join(dir, "Lamp.glb"), box("shade", "foot"));
+  for (const [name, colour] of [["cloth", [30, 60, 160]], ["brass", [180, 140, 60]]] as const) {
+    const png = new PNG({ width: 32, height: 32 });
+    for (let i = 0; i < 1024; i++) png.data.set([...colour.map((c) => c + (i % 4) * 8), 255], i * 4);
+    fs.writeFileSync(path.join(dir, `${name}.png`), PNG.sync.write(png));
+  }
   const project = path.join(dir, "My Mod");
   for (const d of ["archive", "raw"]) fs.mkdirSync(path.join(project, "source", d), { recursive: true });
   fs.writeFileSync(path.join(project, "My Mod.cpmodproj"), "<project/>");
@@ -69,6 +78,7 @@ async function bench(c: { after(f: () => void): void }) {
     if (bridge.fails) throw new Error(bridge.fails);
     const write = (file: string, text: string) => (fs.mkdirSync(path.dirname(file), { recursive: true }), fs.writeFileSync(file, text));
     if (method === "cr2w.fileToJson") return { json: fs.readFileSync(params.file, "utf8") };
+    if (method === "texture.fileToPng") return assert.ok(fs.existsSync(params.file)), fs.writeFileSync(params.outFile, PNG.sync.write(new PNG({ width: 4, height: 4 }))), { file: params.outFile };
     if (method === "cr2w.fromJson") return write(params.outFile, params.json), { file: params.outFile };
     if (method === "archive.extract") return write(params.outFile, "a texture"), { file: params.outFile };
     assert.equal(method, "project.import");
@@ -84,6 +94,11 @@ async function bench(c: { after(f: () => void): void }) {
     add("pr", "project", { folder: "My Mod" }), add("ad", "add-to-project", { collision: "box" }), wire("mp", "prop", "ad", "prop"), wire("pr", "project", "ad", "project"),
     // A model made in the pipeline, on a free plan.
     add("im", "image-file", { file: "x.png" }), add("v", "image-to-views"), wire("im", "image", "v", "image"), add("t", "image-to-3d"), wire("v", "views", "t", "image"), add("mt", "edgefab-make-prop"), wire("t", "model", "mt", "model"),
+    // The lamp in the same project, with a material on its second part and then one on all of it.
+    add("lm", "model-file", { file: "Lamp.glb" }), add("lp", "edgefab-make-prop"), wire("lm", "model", "lp", "model"),
+    add("la", "add-to-project", { collision: "box" }), wire("lp", "prop", "la", "prop"), wire("pr", "project", "la", "project"),
+    add("i1", "image-file", { file: "brass.png" }), add("n1", "edgemat-new-material", { part: "01" }), wire("i1", "image", "n1", "source"), wire("la", "gameobject", "n1", "gameobject"),
+    add("i2", "image-file", { file: "cloth.png" }), add("n2", "edgemat-new-material", { name: "Blue cloth" }), wire("i2", "image", "n2", "source"), wire("n1", "gameobject", "n2", "gameobject"),
   ]);
   const told: string[] = [];
   const asked: string[] = [];
@@ -94,6 +109,7 @@ async function bench(c: { after(f: () => void): void }) {
     const workers: Record<string, any> = {
       "edgefab-make-prop": makeProp("1.2.3"),
       "add-to-project": addToProject({ bridge: async () => { if (bridge.none) throw new Error(bridge.none); return call; }, replace: async (name, of) => (asked.push(`${name} in ${of}`), box_.replace) }),
+      "edgemat-new-material": newMaterial({ bridge: async () => call, replace: async (name, of) => (asked.push(`${name} in ${of}`), box_.replace) }),
       "image-to-views": { run: async ({ keep }: any) => keep({ outputs: { views: { type: "views", bytes: PNG.sync.write(new PNG({ width: 2, height: 2 })), ending: "png" } } }) },
       "image-to-3d": { run: async ({ keep }: any) => keep({ outputs: { model: { type: "model", bytes: box(), ending: "glb" } }, plan: "free" }) },
     };
@@ -233,4 +249,68 @@ test("an add that is stopped goes on to its end", WINDOWS, async (c) => {
   const at = path.join(t.project, "source", "archive", "my_mod", "props", "old_radio", "old_radio.ent");
   for (let i = 0; i < 400 && !fs.existsSync(at); i++) await new Promise((r) => setTimeout(r, 10));
   assert.ok(fs.existsSync(at), "no half prop is left in the project");
+});
+
+/** What each part of the lamp wears in the project: the new material's folder, or its own. */
+const wears = (t: { project: string }) => {
+  const root = json(t.project, "source", "archive", "my_mod", "props", "lamp", "lamp.mesh").Data.RootChunk;
+  const text = (v: any) => String(v?.$value ?? v?.DepotPath?.$value ?? v?.DepotPath ?? v);
+  return Object.fromEntries(root.materialEntries.map((e: any) => [
+    text(e.name), text(e.isLocalInstance ? root.localMaterialBuffer.materials[e.index].baseMaterial : root.externalMaterials[e.index]),
+  ]).map(([part, mi]: string[]) => [part, mi.startsWith("edgemat\\") ? mi.split("\\").at(-2) : /^my_mod\\props\\lamp\\/.test(mi) ? "its own" : mi]));
+};
+
+test("a new material goes on one part of a prop, and the next on all of it", WINDOWS, async (c) => {
+  const t = await bench(c);
+  await t.run("n1");
+  assert.deepEqual(t.told, []);
+  assert.match(t.last("la").note!, /lamp\.ent, with the parts 00 and 01\./);
+  assert.match(t.last("n1").note!, /^lamp 01 is on 01 of lamp\. In My Mod: edgemat\\materials\\lamp_01\.$/);
+  const { gameobject } = t.last("n1").outputs;
+  const o = json(gameobject.file!);
+  assert.deepEqual(Object.keys(o.wears), ["lamp_01"]);
+  assert.deepEqual(wears(t), { lamp_00: "its own", lamp_01: "lamp_01" });
+  const at = path.join(t.project, "source", "archive");
+  assert.ok(o.also.length >= 4 && o.also.every((f: string) => f.startsWith("edgemat\\materials\\lamp_01\\") && fs.existsSync(path.join(at, f))), "its files, for the Shadow Box");
+  const glb = fs.readFileSync(gameobject.view!);
+  const looks = JSON.parse(glb.toString("utf8", 20, 20 + glb.readUInt32LE(12)));
+  const has = (name: string) => looks.materials.find((m: any) => m.name === name).pbrMetallicRoughness.baseColorTexture.extensions?.KHR_texture_transform?.scale;
+  assert.deepEqual([has("lamp_01"), has("lamp_00"), glb.readUInt32LE(8)], [[4, 4], undefined, glb.length], "the model to look at wears it too");
+
+  await t.run("n2");
+  assert.deepEqual([t.told, Object.keys(json(t.last("n2").outputs.gameobject.file!).wears).sort()], [[], ["lamp_00", "lamp_01"]]);
+  assert.match(t.last("n2").note!, /^Blue cloth is on all of lamp: 00 and 01\./);
+  assert.deepEqual(wears(t), { lamp_00: "blue_cloth", lamp_01: "blue_cloth" });
+
+  // On the first part alone, by its whole name: the other gets back what the block before it put there.
+  t.set("n2", "part", "lamp_00");
+  await t.run("n2");
+  assert.deepEqual(wears(t), { lamp_00: "blue_cloth", lamp_01: "lamp_01" });
+  // And off the other, which nothing covers then: the model's own again.
+  t.set("n1", "part", "00");
+  await t.run("n1");
+  assert.deepEqual(wears(t), { lamp_00: "lamp_00", lamp_01: "its own" });
+  assert.deepEqual([t.told, t.asked], [[], []]);
+});
+
+test("a part it does not have, a material from elsewhere, and what a change leaves behind", WINDOWS, async (c) => {
+  const t = await bench(c);
+  t.set("n1", "part", "handle");
+  await t.run("n1");
+  assert.deepEqual(t.told, ["lamp has no part named handle. Its parts: 00 and 01"]);
+  t.set("n1", "part", "01");
+  await t.run("n1");
+  const folder = path.join(t.project, "source", "archive", "edgemat", "materials", "lamp_01");
+  const four = fs.readdirSync(folder);
+  t.set("n1", "repeat", 8);
+  await t.run("n1");
+  assert.equal(fs.readdirSync(folder).length, four.length, "nothing of the four repeats stays");
+  assert.deepEqual(t.asked, [], "its own");
+
+  const record = path.join(t.project, "source", "raw", "edgemat", "materials", "lamp_01", "lamp_01.edgemat.json");
+  fs.writeFileSync(record, JSON.stringify({ ...json(record), made: "2020-01-01T00:00:00.000Z" }));
+  t.box.replace = false;
+  t.set("n1", "repeat", 2);
+  await t.run("n1");
+  assert.deepEqual([t.asked, t.told.at(-1)], [["lamp 01 in My Mod"], "My Mod already has a material named lamp 01, and it was left as it is. Give this one another Name in its settings"]);
 });

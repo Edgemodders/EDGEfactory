@@ -39,7 +39,10 @@ async function bench(c: { after(f: () => void): void }, { there = true } = {}) {
     fs.writeFileSync(path.join(own, f), f);
   }
   const file = path.join(dir, "gameobject.json");
-  fs.writeFileSync(file, JSON.stringify({ format: 1, name: "Crate", project: path.join(dir, "Mod"), entity: "mod\\props\\crate\\crate.ent", mesh: "mod\\props\\crate\\crate.mesh", appearance: "default", size: { height: 1, width: 1.6, depth: 2 }, prop: "p_1" }));
+  fs.writeFileSync(file, JSON.stringify({ format: 1, name: "Crate", project: path.join(dir, "Mod"), entity: "mod\\props\\crate\\crate.ent", mesh: "mod\\props\\crate\\crate.mesh", appearance: "default", size: { height: 1, width: 1.6, depth: 2 }, prop: "p_1", also: ["edgemat\\materials\\cloth\\cloth.mi", "edgemat\\materials\\cloth\\gone.mi"] }));
+  const cloth = path.join(dir, "Mod", "source", "archive", "edgemat", "materials", "cloth");
+  fs.mkdirSync(cloth, { recursive: true });
+  for (const f of ["cloth.mi", "other.mi"]) fs.writeFileSync(path.join(cloth, f), "a material");
   const packs: any[] = [];
   const stop = new AbortController();
   const run = async (settings = {}) => {
@@ -56,10 +59,10 @@ async function bench(c: { after(f: () => void): void }, { there = true } = {}) {
   return { dir, own, game, packs, run, stop };
 }
 
-test("the object's own files go into one archive, and the box shows it; nothing is left behind", async (c) => {
+test("the object's own files and its new material's go into one archive, and the box shows it; nothing is left behind", async (c) => {
   const t = await bench(c);
   assert.equal(await t.run({ title: "For the street" }), "Crate is in the Shadow Box, in the game. Drag to turn it; Esc leaves.");
-  assert.deepEqual(t.packs.map(({ at, ...p }) => p), [{ method: "project.pack", name: "edgefactory_preview", files: ["mod/props/crate/crate.ent", "mod/props/crate/crate.mesh", "mod/props/crate/textures/crate_d.xbm"] }]);
+  assert.deepEqual(t.packs.map(({ at, ...p }) => p), [{ method: "project.pack", name: "edgefactory_preview", files: ["edgemat/materials/cloth/cloth.mi", "mod/props/crate/crate.ent", "mod/props/crate/crate.mesh", "mod/props/crate/textures/crate_d.xbm"] }]);
   const show = t.game.asked.find((a) => a.call === "show");
   assert.deepEqual([show.editor, show.package, show.bytes], ["EDGEfactory", "shadow-box", "an archive"]);
   assert.deepEqual(show.args[0], [{ entity: "mod\\props\\crate\\crate.ent", title: "Crate", key: "edgefactory:p_1", appearance: "default", size: { height: 1, width: 2 } }]);
