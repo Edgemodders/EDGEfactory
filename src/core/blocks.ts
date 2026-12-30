@@ -54,6 +54,8 @@ export interface BlockKind {
   writes?: string;
   /** What it shows can be typed in the block itself, on the canvas, or its file or folder chosen with a click there. */
   inline?: boolean;
+  /** What it does lies outside the pipeline, such as in a project: only its last result holds, and there is none to go back to. */
+  latest?: boolean;
   /** Made by the person or their assistant (own.ts), not EDGEfactory's. */
   own?: boolean;
   /** Changes when what an own block does changes, so results made before are out of date. */
@@ -205,13 +207,14 @@ export const BLOCK_KINDS: BlockKind[] = [
     }),
   },
   {
-    kind: "edgefab-make-prop", title: "EDGEfab: Make a prop", group: "EDGEfab", runner: "edge",
-    description: "Prepares a model for the game: real size, standing on its base, with levels of detail.",
+    kind: "edgefab-make-prop", title: "EDGEfab: Make a prop", group: "EDGEfab", runner: "edge", works: true,
+    description: "Prepares a model for the game: real size, standing on its base, with levels of detail. A model from Tripo takes about half a minute.",
     inputs: [{ id: "model", title: "Model", accepts: ["model"] }],
     outputs: [{ id: "prop", title: "Prop", type: "prop" }],
     settings: settings({
-      name: { type: "string", title: "Name", default: "" },
-      height: { type: "number", title: "Height in metres", description: "A model in parts comes without a real size.", minimum: 0.01, maximum: 100, default: 1 },
+      name: { type: "string", title: "Name", description: "Its files are named by it. Empty: the model file's name, or for a model made here, the pipeline's.", default: "" },
+      size: { type: "string", title: "Size", description: "A model from Image to 3D has no real size of its own.", enum: ["height", "own"], enumTitles: ["By its height", "As the model has it"], default: "height" },
+      height: { type: "number", title: "Height in metres", minimum: 0.01, maximum: 100, default: 1, when: { setting: "size", is: ["height"] } },
     }),
   },
   {
@@ -305,8 +308,8 @@ export const BLOCK_KINDS: BlockKind[] = [
     }),
   },
   {
-    kind: "add-to-project", title: "Add to project", group: "Game", runner: "edge",
-    description: "Builds the prop into a WolvenKit project, ready for the game to load.",
+    kind: "add-to-project", title: "Add to project", group: "Game", runner: "edge", works: true, latest: true,
+    description: "Builds the prop into a WolvenKit project: its mesh, its materials and the entity to place. Again, it replaces the one it built. It needs REDcode.",
     inputs: [
       { id: "prop", title: "Prop", accepts: ["prop"] },
       { id: "project", title: "Project", accepts: ["project"] },
@@ -315,7 +318,7 @@ export const BLOCK_KINDS: BlockKind[] = [
     settings: settings({
       name: { type: "string", title: "File name", description: "Empty: the prop's own name.", default: "" },
       collision: {
-        type: "string", title: "Collision", enum: ["physical", "box", "none"], enumTitles: ["Physical", "Box", "None"], default: "physical",
+        type: "string", title: "Collision", description: "Physical and Box both stop V.", enum: ["physical", "box", "none"], enumTitles: ["Physical", "Box", "None"], default: "physical",
       },
     }),
   },

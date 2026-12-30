@@ -112,9 +112,26 @@ OpenAI lists no price for a picture of 2048 by 2048. The figure is what EDGEfab'
 
 **Whose is the model?** On a paid Tripo plan it is yours. On the free plan Tripo keeps all rights to it, so it cannot go in a released mod ([Tripo's terms](https://www.tripo3d.ai/terms), 5.2). The first run asks which plan your key is on, and each model keeps the answer. One made on the free plan says so on its block. EDGEfab uses the same answer. To change it: **EDGEfactory: Set My Tripo Plan...** in the command palette.
 
+## Make a prop and Add to project
+
+**EDGEfab: Make a prop** prepares a model for the game, with EDGEfab's own code: at its real size, standing on its base, with levels of detail. **Add to project** builds the prop into a WolvenKit project.
+
+| | Make a prop | Add to project |
+|---|---|---|
+| In | A model, from **Image to 3D** or a **Model file** | The prop, and a **Project**: a folder with a `.cpmodproj` file |
+| **Name**, **File name** | Its files are named by it. Empty: the model file's name, or the pipeline's for a model made in it | Empty: the prop's own name |
+| Other settings | **Size**: by a height you give in metres, or as the model has it. A model from Image to 3D has no real size of its own | **Collision**: physical, a box, or none |
+| What it makes | A prop in the pipeline's results. It does not go on EDGEfab's Desk | The mesh, its materials and textures, and an entity to place, in `source\archive\<project>\props\<name>` |
+| How long | About half a minute for a model from Tripo, a second for a small one | Two to three minutes for a model from Tripo, a few seconds for a small one |
+| What it needs | Nothing | REDcode in the same editor, with the game's folder set. The game's files are only read |
+
+Add to project writes in the prop's own folders and nowhere else in the project. Run it again and it replaces the prop it put there. A prop of that name from elsewhere is replaced only after your yes. It has no older results to go back to: the project holds the last one. Once it writes, **Stop** lets it finish, so that no half prop is left.
+
+A prop from a Tripo model takes about 110 MB in the results. When the model was made on Tripo's free plan, both blocks and the prop's own record say that it cannot go in a released mod.
+
 ## Models in their blocks
 
-**Model file** and **Image to 3D** show their model as a picture: Tripo's own, or one drawn from the file. Click the picture, and the model itself is there.
+**Model file**, **Image to 3D**, **Make a prop** and **Add to project** show their model as a picture: Tripo's own, or one drawn from the file. Click the picture, and the model itself is there.
 
 | Do | What happens |
 |---|---|

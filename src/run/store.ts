@@ -10,7 +10,7 @@ import { PORT_TYPES } from "../core/types";
 /** What a block's runner made, before it has a place. */
 export interface Made {
   /** Bytes, words, or a file already in the result's own folder (`room`). None: a block that only does something. */
-  outputs: Record<string, { type: Value["type"]; bytes: Uint8Array; ending: string } | { type: "text"; text: string } | { type: Value["type"]; file: string; look?: Value["look"]; picture?: string }>;
+  outputs: Record<string, { type: Value["type"]; bytes: Uint8Array; ending: string } | { type: "text"; text: string } | { type: Value["type"]; file: string; look?: Value["look"]; picture?: string; view?: string }>;
   service?: string;
   model?: string;
   usd?: number;
@@ -183,7 +183,7 @@ export class Store {
           return at;
         };
         outputs[port] = v;
-        written[port] = { ...v, file: kept(v.file), ...(v.look ? { look: { ...v.look, file: kept(v.look.file) } } : {}), ...(v.picture ? { picture: kept(v.picture) } : {}) };
+        written[port] = { ...v, file: kept(v.file), ...(v.look ? { look: { ...v.look, file: kept(v.look.file) } } : {}), ...(v.picture ? { picture: kept(v.picture) } : {}), ...(v.view ? { view: kept(v.view) } : {}) };
         continue;
       }
       const file = `${id}-${port}.${v.ending}`;
@@ -192,11 +192,14 @@ export class Store {
       written[port] = { type: v.type, file };
     }
     await fs.promises.writeFile(path.join(dir, `${id}.json`), `${JSON.stringify({ id, ...about, outputs: written, ...more }, null, 2)}\n`, { flag: "wx" });
-    const take: Take = { id, ...about, outputs, ...more };
+    const take: Take = { id, ...about, outputs: planned(outputs, plan), ...more };
     this.blocks.set(about.block, [...this.takes(about.block), take].sort((a, b) => numberOf(a.id) - numberOf(b.id)));
     return take;
   }
 }
+
+/** What came out, each with the plan it was made on: a block after it may have to say whose it is. */
+const planned = (outputs: Record<string, Value>, plan: Take["plan"]): Record<string, Value> => (plan ? Object.fromEntries(Object.entries(outputs).map(([port, v]) => [port, { ...v, plan }])) : outputs);
 
 /** A file a take names, in full: in the block's folder or in the take's own there; nothing for one that leads out, or is not there. */
 function inside(dir: string, file: unknown): string | undefined {
@@ -217,17 +220,18 @@ function readTake(raw: any, dir: string): Take | undefined {
     }
     const file = inside(dir, v?.file);
     if (!PORT_TYPES.includes(v?.type) || !file) return undefined;
-    const [look, played, picture] = [readLook(v.look), inside(dir, v.look?.file), inside(dir, v.picture)];
-    outputs[port] = { type: v.type, file, ...(look && played ? { look: { ...look, file: played } } : {}), ...(picture ? { picture } : {}) };
+    const [look, played, picture, view] = [readLook(v.look), inside(dir, v.look?.file), inside(dir, v.picture), inside(dir, v.view)];
+    outputs[port] = { type: v.type, file, ...(look && played ? { look: { ...look, file: played } } : {}), ...(picture ? { picture } : {}), ...(view ? { view } : {}) };
   }
   const text = (v: unknown) => (typeof v === "string" ? v : undefined);
+  const plan = raw.plan === "paid" || raw.plan === "free" ? raw.plan : undefined;
   return {
-    id: raw.id, block: raw.block, kind: raw.kind, key: raw.key, date: raw.date, outputs,
+    id: raw.id, block: raw.block, kind: raw.kind, key: raw.key, date: raw.date, outputs: planned(outputs, plan),
     seconds: Number(raw.seconds) || 0,
     settings: raw.settings && typeof raw.settings === "object" ? raw.settings : {},
     inputs: raw.inputs && typeof raw.inputs === "object" ? raw.inputs : {},
     ...(text(raw.service) ? { service: raw.service } : {}), ...(text(raw.model) ? { model: raw.model } : {}), ...(Number.isFinite(raw.usd) ? { usd: raw.usd } : {}),
-    ...(Number.isFinite(raw.credits) ? { credits: raw.credits } : {}), ...(raw.plan === "paid" || raw.plan === "free" ? { plan: raw.plan } : {}),
+    ...(Number.isFinite(raw.credits) ? { credits: raw.credits } : {}), ...(plan ? { plan } : {}),
     ...(text(raw.note) ? { note: raw.note } : {}),
   };
 }

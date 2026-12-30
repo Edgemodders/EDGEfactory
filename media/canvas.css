@@ -189,6 +189,7 @@ textarea { resize: vertical; user-select: text; }
 .take:has(.number) .said { padding-top: 22px; }
 .verdict { margin-top: 6px; overflow-wrap: anywhere; }
 .made[data-status="stale"] .verdict { opacity: .6; }
+.brief { margin-top: 6px; color: var(--dim); overflow-wrap: anywhere; }
 .terms { margin-top: 6px; color: var(--vscode-editorWarning-foreground, var(--dim)); overflow-wrap: anywhere; }
 /* A Yes or No's own answer, for the person to give or to overrule. */
 .ways { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 6px; }

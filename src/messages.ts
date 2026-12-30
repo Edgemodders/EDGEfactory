@@ -32,6 +32,8 @@ export interface TakeView {
   model?: ModelView;
   /** Its words, or its file's name, when it is no picture. */
   text?: string;
+  /** For what is made of a model, under it: its size, or where it went. */
+  brief?: string;
   /** How it was made, a line each. */
   about: string[];
 }

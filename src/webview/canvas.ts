@@ -519,7 +519,7 @@ function runResult(b: Block, kind: BlockKind): HTMLElement {
     box.append(takesOf(b, r, choose), ...saidOf(r));
   } else {
     const has = r.asks ? r.takes[0] ?? r : at >= 0 ? r.takes[at] : r;
-    if (has.model) box.append(models.frame({ id: b.id }, has.model, has.url));
+    if (has.model) box.append(models.frame({ id: b.id }, has.model, has.url), ...("brief" in has && has.brief ? [el("div", "brief", has.brief)] : []));
     else if (has.url) {
       const frame = el("div", "picture", ...framed(b.id, has, "The result"));
       frame.title = "Double-click to open it";

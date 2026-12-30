@@ -16,6 +16,7 @@ import { Progress, Take, Value, World, isJudge, isPick, isWay, isYesNo, makesTak
 import { isPicture } from "./core/types";
 import { waitsFor } from "./core/waits";
 import { edgefx } from "./edgefx";
+import { redbridge } from "./redcode";
 import { SERVICES, serviceKey } from "./keys";
 import { BlockView, ModelView, TakeView } from "./messages";
 import { effectWorkers } from "./run/effects";
@@ -27,13 +28,15 @@ import { pictureOf } from "./run/pictures";
 import { Estimate, Runner, Seen, Trouble, Worker } from "./run/runner";
 import { Store, resultsFolder } from "./run/store";
 import { edgefabCore } from "./run/edgefab";
+import { addToProject, makeProp } from "./run/prop";
 import { imageTo3D, tripoCreditsLeft } from "./run/tripo";
 import { yesNo } from "./run/yesno";
 
 /** A stand-in for the services, for the tests: on this PC only, and no real key goes to it. */
 const STAND_IN = /^http:\/\/127\.0\.0\.1:\d+$/.exec(process.env.EDGEFACTORY_IMAGES ?? "")?.[0];
 const PICTURES = textToImage(STAND_IN);
-const WORKERS: Record<string, Worker> = { upscale, "text-to-image": PICTURES, "edit-image": editImage(STAND_IN), "image-to-views": imageToViews(STAND_IN), "edgefx-design": effectDesign(STAND_IN), "edgefx-animate": animateEffect(STAND_IN), "edgefx-effect-picture": effectPicture(STAND_IN), judge: judge(STAND_IN), "yes-or-no": yesNo(STAND_IN), "image-to-3d": imageTo3D(() => edgefabCore().readSettings().tripoPlan, STAND_IN), ...effectWorkers(edgefx) };
+const VERSION: string = vscode.extensions.getExtension("edgemodders.edgefactory")?.packageJSON.version ?? "";
+const WORKERS: Record<string, Worker> = { upscale, "text-to-image": PICTURES, "edit-image": editImage(STAND_IN), "image-to-views": imageToViews(STAND_IN), "edgefx-design": effectDesign(STAND_IN), "edgefx-animate": animateEffect(STAND_IN), "edgefx-effect-picture": effectPicture(STAND_IN), judge: judge(STAND_IN), "yes-or-no": yesNo(STAND_IN), "image-to-3d": imageTo3D(() => edgefabCore().readSettings().tripoPlan, STAND_IN), ...effectWorkers(edgefx), "edgefab-make-prop": makeProp(VERSION), "add-to-project": addToProject({ bridge: redbridge, replace: askReplace }) };
 const PLAY = "edgefx-play";
 /** What plays in the game: the block, in its run, that had it played last. EDGEfx plays one at a time. */
 let playing: { run: Run; block: string } | undefined;
@@ -468,7 +471,7 @@ export class Run {
       const first = Object.values(t.outputs)[0];
       const text = image ? undefined : first?.text ?? [...(first?.file ? [path.basename(first.file)] : []), ...(t.note ? [t.note] : [])].join("\n");
       const url = image && (this.store.holds(image.file) ? address(image.file) : this.preview(image.file));
-      return { id: takeName(s, t), ...(image && url ? { url, type: image.type, ...(image.look ? { look: image.look } : {}) } : {}), ...(model ? { model } : {}), ...(text ? { text: text.slice(0, 2000) } : {}), about: aboutTake(t) };
+      return { id: takeName(s, t), ...(image && url ? { url, type: image.type, ...(image.look ? { look: image.look } : {}) } : {}), ...(model ? { model } : {}), ...(text ? { text: text.slice(0, 2000) } : {}), ...(first?.view && t.note ? { brief: /^.*?\.(?= |$)/.exec(t.note)?.[0] ?? t.note } : {}), about: aboutTake(t) };
     });
     const own = s.takes.length || s.picksFrom ? undefined : shownOf(s.outputs);
     const url = own && this.preview(own.file);
@@ -520,8 +523,8 @@ function shownOf(outputs: Record<string, Value> | undefined): { file: string; ty
   return undefined;
 }
 
-/** The model that came out, when it is one a block can draw. */
-const modelIn = (outputs: Record<string, Value> | undefined): string | undefined => Object.values(outputs ?? {}).find((v) => v.type === "model" && v.file && /\.glb$/i.test(v.file))?.file;
+/** The model that came out, or what came of one, when a block can draw it. */
+const modelIn = (outputs: Record<string, Value> | undefined): string | undefined => Object.values(outputs ?? {}).map((v) => v.view ?? (v.type === "model" ? v.file : undefined)).find((f) => f && /\.glb$/i.test(f));
 
 function modelView(outputs: Record<string, Value> | undefined): ModelView | undefined {
   const file = modelIn(outputs);
@@ -578,6 +581,15 @@ function aboutTake(t: Take): string[] {
 }
 
 const FREE_TERMS = "Made on a free Tripo plan: the rights are Tripo's, so it cannot go in a released mod";
+
+/** Asks before a prop takes the place of one in the project that this block did not put there. */
+async function askReplace(name: string, project: string): Promise<boolean> {
+  const yes = "Replace It";
+  return (await vscode.window.showWarningMessage(`${project} already has a prop named ${name}. Replace it?`, {
+    modal: true,
+    detail: "This block did not put it there. Its files in the project are overwritten. To keep both, cancel and give this one another File name in the block's settings.",
+  }, yes)) === yes;
+}
 
 /**
  * Whether the person's Tripo plan is paid or free, which decides whose a model is (Tripo's terms, 5.2). Asked once:

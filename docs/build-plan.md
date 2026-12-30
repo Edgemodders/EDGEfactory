@@ -542,13 +542,36 @@ A model that reads words and looks at pictures, with the person's own key: `src/
 
 **Game** came after this was agreed. Agreed with the owner the same day: its trial and its request to REDbridge now, and the block itself after Yes or No, before Image to 3D, as it helps every effect test.
 
+## F4 Into the game: the plan (agreed with the owner 2026-12-30)
+
+Built in this order, each step with its hand test. Project: Pack comes in here, as an object must be packed before the Shadow Box can show it.
+
+| Step | What | Rules agreed |
+|---|---|---|
+| 1 | Make a prop and Add to project, with EDGEfab's published core | A prop stays in the pipeline's results, not on EDGEfab's Desk. Add to project writes only in the prop's own folders; again, it replaces that prop |
+| 2 | Project: Pack (above) | On REDcode's main until it is released (Edgemodders/REDcode#67) |
+| 3 | The Shadow Box | One archive with one name, `edgefactory_preview.archive`, in the game's `archive\pc\mod`, written only when the person runs that block, never by a script of ours |
+| 4 | EDGEmat: New material, then EDGEfab: Game materials | Game materials waits for releases of EDGEfab and EDGEmat: the published edgefab-core 0.2.1 has no `matchMaterials`, which needs edgemat-core 0.6 |
+
+### F4 step 1: Make a prop and Add to project, as built (EDGEfactory 0.30.0)
+
+| Part | How |
+|---|---|
+| Where | `src/run/prop.ts` (the blocks), `src/run/prop-worker.ts` (a thread), `src/redcode.ts` (REDcode's API and its REDbridge) |
+| A thread | EDGEfab's core works on a Tripo model of 24 MB for 24 s in one go, and on adding it for 18 s in all. Beside other extensions that would hold them all up. Each piece of work has a thread of its own, and its calls to REDbridge are made outside it, by messages |
+| Whose it is | A take's `plan` goes with its values, from Image to 3D through the prop to the game object. EDGEfab's core notes a model from a file as one's own, so for one from Tripo the prop's `asset.json` gets EDGEfab's own words for it |
+| Replacing | The prop in the project has EDGEfab's id in its `.edgefab.json`. When one of this block's own results made it, it is replaced without a question |
+| Only the last | `latest` in the catalogue: what the block did is outside the pipeline, so older results are not offered |
+| A game object | `gameobject.json` in the results: its name, the project's folder, the game paths of the entity and the mesh, its size. What Pack and the Shadow Box go by |
+| To look at | `view` on a value: a GLB of what was made of a model. The block draws it, with the first sentence of its note under it |
+
 ## Later phases: what each builds on
 
 | Phase | Builds on | First steps |
 |---|---|---|
 | F2 Running | F1's core and catalogue | Built: "F2, as built" above |
 | F3 Images to a model | F2's runner and takes | Edit, Upscale, Image to views (try an image model asked for a sheet first), Image to 3D with Tripo (EDGEfab already calls it: read how, don't duplicate its terms handling), each take's licence record |
-| F4 Into the game | F3's model | `@edgemodders/edgefab-core` and `@edgemodders/edgemat-core` as dependencies (check they are published; if not, a `request` issue to each); EDGEfab's Make a prop and Game materials, EDGEmat's New material, Add to project, the Shadow Box client |
+| F4 Into the game | F3's model | Its plan is above; step 1 is built |
 | F5 Agents | The core with no VS Code imports, and the server of 0.3.0 | `factory_read`, `factory_edit`, `factory_run` and `factory_pick` in `src/mcp-server.ts`. Looking at blocks, making them and Connect an Assistant are done |
 | F6 Tool blocks | The catalogue as data; what EDGEfx's, EDGEfab's and EDGEmat's blocks needed | The design's "Blocks from the other tools" (agreed 2026-12-26): the form of a tool's own block descriptions, EDGEfx's blocks moved to it, then `request` issues |
 

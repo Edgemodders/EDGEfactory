@@ -33,7 +33,7 @@ const vsix = path.join(repo, `${pkg.name}-${pkg.version}.vsix`);
 if (!fs.existsSync(vsix)) throw new Error(`${path.basename(vsix)} is missing: run npm run package first.`);
 
 const PART = process.argv[2];
-if (!['canvas', 'blocks', 'pipes', 'embedded', 'judge', 'models'].includes(PART)) throw new Error('Which part: canvas, blocks, pipes, embedded, judge or models? npm run smoke runs them all.');
+if (!['canvas', 'blocks', 'pipes', 'embedded', 'judge', 'models', 'props'].includes(PART)) throw new Error('Which part: canvas, blocks, pipes, embedded, judge, models or props? npm run smoke runs them all.');
 const T = path.join(repo, '.vscode-test', 'smoke', PART);
 // Only a folder an earlier run made is cleared: it has this mark in it.
 const MARK = path.join(T, 'made-by-edgefactory-smoke');
@@ -96,6 +96,11 @@ const glb = (painted) => {
   return Buffer.concat([words(0x46546c67, 2, 28 + json.length + bin.length, json.length, 0x4e4f534a), Buffer.from(json), words(bin.length, 0x004e4942), bin]);
 };
 const GLB = glb(true);
+/** A model file that becomes a prop in the project Mod. */
+const propPipeline = (name) => ({
+  format: 1, name, blocks: [['b1', 'model-file', 0, 0, { file: 'crate.glb' }], ['b2', 'edgefab-make-prop', 320, 0, {}], ['b3', 'project', 320, 480, { folder: 'Mod' }], ['b4', 'add-to-project', 640, 0, { collision: 'box' }]].map(([id, kind, x, y, settings]) => ({ id, kind, x, y, settings })),
+  wires: [['b1', 'model', 'b2', 'model'], ['b2', 'prop', 'b4', 'prop'], ['b3', 'project', 'b4', 'project']].map(([a, from, b, to]) => ({ from: { block: a, port: from }, to: { block: b, port: to } })),
+});
 /** Tripo's: a task is done when it is asked after for the second time, or when `ready` says so. */
 const tripo = { calls: [], ready: true, credits: 500 };
 const tripoAnswers = (req, body) => {
@@ -159,15 +164,24 @@ check(installed(`edgemodders.edgefactory-${pkg.version}`), `the .vsix installs (
 try { install('edgemodders.rednode-hud-theme'); } catch { /* checked below */ }
 check(installed('edgemodders.rednode-hud-theme-'), 'the REDnode HUD theme installs, for the pictures');
 
+/** Installs an extension in another tool's place: its name, with only what `main` does. */
+function standInFor(name, main) {
+  const at = path.join(T, name);
+  fs.mkdirSync(at);
+  fs.writeFileSync(path.join(at, 'package.json'), JSON.stringify({ name, publisher: 'edgemodders', version: '0.0.1', description: 'A stand-in', engines: { vscode: '^1.90.0' }, main: './main.js', activationEvents: [], contributes: {} }));
+  fs.writeFileSync(path.join(at, 'main.js'), main);
+  const its = path.join(T, `${name}.vsix`);
+  execFileSync(process.execPath, [path.join(repo, 'node_modules', '@vscode', 'vsce', 'vsce'), 'package', '--no-dependencies', '--allow-missing-repository', '--skip-license', '--out', its], { cwd: at, stdio: 'ignore' });
+  install(its);
+  check(installed(`edgemodders.${name}-0.0.1`), `the stand-in for ${name} installs`);
+}
+
 // EDGEfx's stand-in: an extension of its name with the calls the blocks make (EDGEfx's docs/api.md), which notes each
 // in a file and never looks for the game. In one part only: another checks what is said without EDGEfx.
 const FX_LOG = path.join(T, 'edgefx.jsonl');
 const fxAsked = () => (fs.existsSync(FX_LOG) ? fs.readFileSync(FX_LOG, 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []);
 if (PART === 'embedded') {
-  const at = path.join(T, 'edgefx');
-  fs.mkdirSync(at);
-  fs.writeFileSync(path.join(at, 'package.json'), JSON.stringify({ name: 'edgefx', publisher: 'edgemodders', version: '0.0.1', description: 'A stand-in', engines: { vscode: '^1.90.0' }, main: './main.js', activationEvents: [], contributes: {} }));
-  fs.writeFileSync(path.join(at, 'main.js'), `const fs = require('fs'), path = require('path');
+  standInFor('edgefx', `const fs = require('fs'), path = require('path');
 const note = (x) => fs.appendFileSync(${JSON.stringify(FX_LOG)}, JSON.stringify(x) + '\\n');
 const put = (into, name) => { const f = path.join(into, name + '.effect.asset', 'source', 'archive', 'edgefx', name + '.effect'); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, name); return f; };
 exports.activate = () => ({ apiVersion: 1, version: '0.0.1',
@@ -175,13 +189,24 @@ exports.activate = () => ({ apiVersion: 1, version: '0.0.1',
   async change(file, changes, into) { note({ change: file, changes }); return { file: put(into, 'burst_changed'), gamePath: 'x', said: 'size: 2 times' }; },
   async play(file, where) { note({ play: file, where }); return 'It plays 4 m in front of V, until stop.'; },
   async stop() { note({ stop: true }); return true; } });`);
-  const fx = path.join(T, 'edgefx.vsix');
-  execFileSync(process.execPath, [path.join(repo, 'node_modules', '@vscode', 'vsce', 'vsce'), 'package', '--no-dependencies', '--allow-missing-repository', '--skip-license', '--out', fx], { cwd: at, stdio: 'ignore' });
-  install(fx);
-  check(installed('edgemodders.edgefx-0.0.1'), "EDGEfx's stand-in installs");
 }
+// REDcode's: its REDbridge keeps the JSON it is given in place of the game's own kind of file, and is there a moment late.
+if (PART === 'props') standInFor('redcode-cyberpunk', `const fs = require('fs'), path = require('path');
+const write = (file, text) => { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, text); };
+const mesh = { Data: { RootChunk: { $type: 'CMesh', appearances: [], parameters: [], materialEntries: [], preloadLocalMaterialInstances: [], boundingBox: { Min: { X: -1, Y: -1, Z: 0 }, Max: { X: 1, Y: 1, Z: 1 } }, localMaterialBuffer: { materials: [{ $type: 'CMaterialInstance', baseMaterial: {}, values: [] }] } } } };
+const client = { async call(method, a) {
+  if (method === 'cr2w.fileToJson') return { json: fs.readFileSync(a.file, 'utf8') };
+  if (method === 'cr2w.fromJson') return write(a.outFile, a.json), {};
+  if (method === 'archive.extract') return write(a.outFile, 'a texture'), {};
+  if (method !== 'project.import') throw new Error('not in the stand-in: ' + method);
+  const to = path.join(a.archiveDir, path.relative(a.rawDir, a.file));
+  if (/glb$/.test(to)) write(to.replace(/glb$/, 'mesh'), JSON.stringify(mesh)); else write(to.replace(/\\.\\w+$/, '.xbm'), 'a texture');
+  return { ok: true, mesh: {} };
+} };
+let asked = 0;
+exports.activate = () => ({ apiVersion: 1, bridge: () => (++asked > 3 ? client : undefined) });`);
 
-const PORT = { canvas: 9341, blocks: 9343, pipes: 9345, embedded: 9347, judge: 9349, models: 9351 }[PART]; // one each: two parts may run side by side
+const PORT = { canvas: 9341, blocks: 9343, pipes: 9345, embedded: 9347, judge: 9349, models: 9351, props: 9353 }[PART]; // one each: two parts may run side by side
 const code = spawn(CODE, [work, '--new-window', ...dirs, `--remote-debugging-port=${PORT}`, '--skip-welcome', '--skip-release-notes', '--disable-workspace-trust',
   '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows'], { env, stdio: 'ignore' });
 
@@ -1286,7 +1311,7 @@ try {
 
   // New Pipeline...: in the list at once, wherever it is made.
   const listed = async (name, group) => { const from = Date.now(); const there = await until(() => boxOf(pipeRow(name)), 60, 50); log('note', `${name} (${group}): ${there ? `listed after ${Date.now() - from} ms` : 'not listed after 3 s'}`); return !!there; };
-  const inQuick = () => until(() => win.run("!!document.activeElement?.closest('.quick-input-widget')"));
+  const inQuick = () => until(() => win.run("!!document.activeElement?.matches('.quick-input-widget input')"));
   for (const [name, folder] of [['here', work], ['desked', path.join(env.LOCALAPPDATA, 'EDGEfactory', 'desk')]]) {
     await hover(`${pipesPane}.querySelector('.pane-header')`);
     await press(`${pipesPane}.querySelector('.action-label[aria-label^="New Pipeline"]')`);
@@ -1561,6 +1586,16 @@ try {
   check(await until(async () => /"no" was not made in .*locked: Windows does not let it be written there/.test(await told())), `a folder that cannot be written to: ${(await told()).slice(0, 200)}`);
   execFileSync('icacls', [locked, '/remove:d', '*S-1-1-0'], { stdio: 'ignore' });
   await key('Escape');
+  // Without REDcode, Add to project says so on itself; the prop before it is made.
+  fs.mkdirSync(path.join(work, 'Mod', 'source', 'archive'), { recursive: true });
+  fs.writeFileSync(path.join(work, 'crate.glb'), GLB);
+  fs.writeFileSync(path.join(work, 'alone.factory.json'), JSON.stringify(propPipeline('alone')));
+  await until(() => boxOf(pipeRow('alone')));
+  await press(pipeRow('alone'));
+  await openPage();
+  await until(async () => (await count('.block')) === 4);
+  await pressIn(inBar('Run All'));
+  check(await until(async () => (await state('b4')) === 'failed', 80) && (await state('b2')) === 'done' && /It needs REDcode, which is not in this editor/.test(await ask(`${block('b4')}.innerText`)), `Add to project without REDcode says what it needs: ${(await ask(`${block('b4')}.innerText`)).replaceAll('\n', ' ')}`);
   if (process.env.EFT_GLB) {
     // A model of one's own, to look at: its picture, then turned.
     fs.copyFileSync(process.env.EFT_GLB, path.join(work, 'mine.glb'));
@@ -1583,6 +1618,38 @@ try {
   await pressIn(block('b1', '.line'));
   check(await until(() => win.run("/box|elsewhere/i.test(document.querySelector('.quick-input-widget:not([style*=\"display: none\"])')?.innerText ?? '') || !!document.querySelector('.quick-input-widget:not([style*=\"display: none\"]) input')")), 'a click on its name chooses another file');
   await key('Escape');
+  }
+  if (PART === 'props') {
+  // A model becomes a prop, which shows it, and goes into a project; one there that is not this block's is asked about.
+  const mod = path.join(work, 'Mod');
+  const its = path.join(mod, 'source', 'archive', 'mod', 'props', 'crate');
+  fs.mkdirSync(its, { recursive: true });
+  fs.writeFileSync(path.join(its, 'crate.mesh'), 'another');
+  fs.writeFileSync(path.join(mod, 'Mod.cpmodproj'), '<project/>');
+  fs.writeFileSync(path.join(work, 'crate.glb'), GLB);
+  fs.writeFileSync(path.join(work, 'street.factory.json'), JSON.stringify(propPipeline('street')));
+  await until(() => boxOf(pipeRow('street')));
+  await press(pipeRow('street'));
+  await openPage();
+  await until(async () => (await count('.block')) === 4);
+  check((await count('#wires .wrong')) === 0 && !/later version/.test(await ask(q('#paper') + '.innerText')), 'a model, a prop, a project and Add to project are wired');
+  await pressIn(inBar('Run All'));
+  const words = await goes('Cancel').catch(() => '');
+  check(/Mod already has a prop named crate\. Replace it\?/.test(words) && fs.readFileSync(path.join(its, 'crate.mesh'), 'utf8') === 'another', `a prop from elsewhere is asked about: ${words.replaceAll('\n', ' ').slice(0, 200)}`);
+  check(await until(async () => (await state('b4')) === 'failed') && /it was left as it is/.test(await ask(`${block('b4')}.innerText`)), 'and after a no it is left, and the block says so');
+  const drawn = (id) => ask(`${block(id, '.model img')}?.naturalWidth > 100`);
+  check(await until(() => drawn('b2')) && /1 m high, 1\.6 m wide, 1 m deep, in 1 part/.test(await ask(`${block('b2')}.innerText`)), `the prop shows its model and its size: ${(await ask(`${block('b2')}.innerText`)).replaceAll('\n', ' ')}`);
+  await shoot('prop.png');
+  await pressIn(block('b4', '.go'));
+  await goes('Replace It');
+  check(await until(async () => (await state('b4')) === 'done', 80) && await until(() => drawn('b4')) && fs.existsSync(path.join(its, 'crate.ent')) && fs.readFileSync(path.join(its, 'crate.mesh'), 'utf8') !== 'another', `after a yes it is built into the project: ${(await ask(`${block('b4')}.innerText`)).replaceAll('\n', ' ')}`);
+  await shoot('added.png');
+  await pressIn(block('b4', '.go'));
+  check(await until(() => fs.existsSync(path.join(work, 'street.factory', 'b4', 't2.json')), 80) && !(await dialog()), 'again, it replaces its own without a question');
+  check(await until(async () => (await state('b4')) === 'done') && !/of 2/.test(await ask(`${block('b4')}.innerText`)), 'and there is no going back to the one before, which is no longer in the project');
+  await pressIn(block('b4', '.gear'));
+  await wait(400);
+  await shoot('add-settings.png');
   }
   if (PART === 'embedded') {
   // An error inside an embedded pipeline: its message goes to the block in there.

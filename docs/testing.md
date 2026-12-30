@@ -582,6 +582,26 @@ A model from **Image to 3D** does the same: try it at the end of that test.
 | 2026-12-29 | Claude, by script (`node tools/smoke/smoke.mjs models`) and unit tests, with a box with a texture; and once with a model Tripo made for EDGEfab (20 MB, its picture in half a second) | 1 to 6 passed; also a file that is no model, the arrow keys, and Image to 3D's model with a stand-in for Tripo. Not run: 7, the owner's |
 | 2026-12-29 | EDGEweb's session, by script in EDGEkit, EDGEfactory 0.29.0 (cf844e6), with the owner's drum and crate from EDGEfab's Desk | **Passed by EDGEweb's run**, all 7 steps, 7 from pictures: the side held follows the mouse, down brings the top forward, and a drag across the whole picture is half a turn. Found: the file with the prop's own name shows white, since it has no colours in it; since 0.29.1 the block says so, and "Before" above names `original.glb`. And New Pipeline in a folder that cannot be written said nothing; since 0.29.1 it does |
 
+### Make a prop and Add to project (EDGEfactory 0.30.0)
+
+**Cost:** nothing.
+
+**Before:** close the test window and press F5 again. REDcode must be on in it, with the game's folder set. The game is not needed. For a model, take any GLB: EDGEfab keeps those it made in `%LOCALAPPDATA%\EDGEfab\desk`, under each prop's `source\raw`; choose an `original.glb`. For a project, take one that may change, or make a new one: a prop goes into it.
+
+| # | Do | Should see |
+|---|---|---|
+| 1 | Wire a **Model file** into **EDGEfab: Make a prop**, that into **Add to project**, and a **Project** into it too. Choose the GLB and the project's folder | The wires fit, and no block says "Comes in a later version" |
+| 2 | Open Make a prop's settings. Write a **Name**, and the thing's real height in **Height in metres**. Press its ▶ | "Preparing it for the game", for up to half a minute. Then the model in the block, and its size under it |
+| 3 | Press ▶ on **Add to project** | It says what it does, step by step. Then "Added in", with the project's name and the entity's path. A model from Tripo takes two to three minutes |
+| 4 | Look in the project's folder, under `source\archive`, the project's name, `props` | A folder with the prop's name, with a `.mesh`, an `.ent` and its materials |
+| 5 | Change the height in Make a prop, then press ▶ on **Add to project** | Both run, with no question. It says "Replaced in", and much sooner, as the materials are kept |
+| 6 | Copy the Add to project block (Ctrl+D), wire the same prop and project into the copy, and press its ▶ | It asks before it replaces the prop, since this block did not put it there. Press **Cancel**: the block is red and says that the prop was left as it is |
+| 7 | **Look:** in Make a prop, click the model and turn it. Does it stand upright, as it should in the game? | Yes or no |
+
+| Run | By | Result |
+|---|---|---|
+| 2026-12-30 | Claude, by script (`node tools/smoke/smoke.mjs props`) and unit tests, with a box with a texture and a stand-in for REDcode; and once outside the editor with the real REDbridge, into a scratch project: a small crate in 5 s, and a 24 MB model from Tripo in 27 s for the prop and 191 s for the project, and 4 s for the second time | 1 to 6 passed, with the question from a prop of somebody else's; also without REDcode, a folder that is no project, and a stop half way. Not run: in the editor with the real REDcode, and 7, the owner's |
+
 The owner's observations while testing and using it:
 
 | # | Date | Observation | Answer |

@@ -33,8 +33,8 @@ const testBuild = {
   logLevel: "warning",
 };
 
-/** Work on pictures, on a thread of its own (src/run/picture-thread.ts), and what runs a block's script (src/run/script.ts). */
-const beside = (outdir) => ({ ...extension, entryPoints: ["src/run/picture-worker.ts", "src/run/script-host.ts"], outfile: undefined, outdir, external: [] });
+/** Work on pictures and on models, on threads of their own (src/run/picture-thread.ts, prop.ts), and what runs a block's script (src/run/script.ts). */
+const beside = (outdir) => ({ ...extension, entryPoints: ["src/run/picture-worker.ts", "src/run/prop-worker.ts", "src/run/script-host.ts"], outfile: undefined, outdir, external: [] });
 
 /** EDGEfab's core in a file of its own, read when a block needs it (src/run/edgefab.ts). */
 const edgefab = (outdir) => ({ ...extension, entryPoints: ["src/run/edgefab-bundle.ts"], outfile: `${outdir}/edgefab.js`, external: [], metafile: true });

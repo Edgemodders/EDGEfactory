@@ -5,12 +5,16 @@
 import { blockKind } from "../core/blocks";
 import { Pipeline, findBlock, titleOf } from "../core/pipeline";
 import { settingKeys, settingValue } from "../core/settings";
-import { BlockState, Progress, Status, Value, World, evaluate, isInput, isJudge, isPick, isYesNo, judgedOfEach, makesTakes } from "../core/state";
+import { BlockState, Progress, Status, Take, Value, World, evaluate, isInput, isJudge, isPick, isYesNo, judgedOfEach, makesTakes } from "../core/state";
 import { Made, Room, Store } from "./store";
 
 export interface Work {
   /** The block's id. */
   block: string;
+  /** The pipeline's name. */
+  pipeline: string;
+  /** The block's results so far. */
+  earlier: readonly Take[];
   settings: Record<string, unknown>;
   inputs: Record<string, Value[]>;
   signal: AbortSignal;
@@ -515,7 +519,7 @@ export class Runner {
       };
       const makeRoom = async () => (room ??= await this.host.store.room(id)).folder;
       try {
-        await worker.run({ block: id, settings, inputs, signal: stop.signal, key: this.keys.get(service), left, hold: (what) => this.host.store.hold(id, s.key, what), say, room: makeRoom, keep });
+        await worker.run({ block: id, pipeline: p.name, earlier: this.host.store.takes(id).filter((t) => t.kind === b.kind), settings, inputs, signal: stop.signal, key: this.keys.get(service), left, hold: (what) => this.host.store.hold(id, s.key, what), say, room: makeRoom, keep });
       } finally {
         // Not after a stop: the tool may still be writing in it.
         if (room && !stop.signal.aborted) await this.host.store.drop(room).catch(() => undefined);

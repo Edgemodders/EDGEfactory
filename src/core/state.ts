@@ -16,6 +16,10 @@ export interface Value {
   look?: Look & { file: string };
   /** For a 3D model: a picture of it, to show. */
   picture?: string;
+  /** For what is made of a model: a GLB of it, to look at. */
+  view?: string;
+  /** The plan it was made on, or what it was made of (Take.plan). Whatever comes of it has it too. */
+  plan?: "paid" | "free";
 }
 
 /** One result of a block, kept in the results folder. */
@@ -223,7 +227,8 @@ export function evaluate(p: Pipeline, world: World): Map<string, BlockState> {
 
     const settings = settingsOf(b);
     const key = world.hash(JSON.stringify([b.kind, ...(kind.version ? [kind.version] : []), settings, sources.map(({ port, from }) => [port.id, from.map(({ w, s }) => [w.from.port, s.identity === "none" ? `none:${s.key}` : s.identity])])]));
-    const takes = world.takes(b.id).filter((t) => t.kind === b.kind);
+    const all = world.takes(b.id).filter((t) => t.kind === b.kind);
+    const takes = kind.latest ? all.slice(-1) : all;
     const picked = b.take ? takes.find((t) => t.id === b.take) : undefined;
     const take = picked ?? takes[takes.length - 1];
     return {
