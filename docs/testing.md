@@ -557,6 +557,7 @@ Every test of EDGEfactory, with its steps for running again and each run's resul
 | Run | By | Result |
 |---|---|---|
 | 2026-12-28 | Claude, by script (`node tools/smoke/smoke.mjs judge`, since 0.29.0 `models`) and unit tests, with a stand-in for Tripo | 1 to 6 passed, with a picture from a file and on the free plan, which the block says; also too few credits, a model that could not be fetched, a task Tripo gave up on, and going on after the editor was closed. Not run: a real call, and 7, the owner's |
+| 2026-12-30 | EDGEweb's session, by script in a test editor, EDGEfactory 0.29.2 (2417cec), with the owner's stored keys: the first real calls to Tripo from here, 60 credits, and about $0.15 of OpenAI. Two of the wires came from the pipeline's file | **Passed by EDGEweb's run**, all 7 steps, 7 from pictures: the same planks, metal corners and battens, and the word on the front only. Stop was pressed twice by a slip of the script, and going on cost nothing more. Not seen: the question about the Tripo plan, which was set already |
 
 ### Models in their blocks (EDGEfactory 0.29.0)
 
@@ -613,4 +614,4 @@ The owner's observations while testing and using it:
 | 26 | 2026-12-27 | A new pipeline made in Documents still does not show at once | Most likely its row was below those in sight. Since 0.25.1 the view goes to it and selects it: "New pipeline in a group", step 4 |
 | 27 | 2026-12-27 | A block for the game itself, with the game shown in it on the canvas, to see an effect's result there, and its picture to shrink and grow without changing the game's resolution | On the list in the build plan, as **Game**. REDcode's way keeps the real window over a tab and does not scale, so a live picture drawn in the block is proposed |
 | 28 | 2026-12-27 | Play in the game says "Waiting for its turn" and nothing happens | It waited for the choice in the Pick before it, which was asked again after a new motion. Since 0.26.1 a waiting block says what for: "Waiting for you to choose in Pick", or "Waiting for" the block that runs |
-| 29 | 2026-12-29 | Asked: may the canvas move aside when a block's settings would cover it? "Go with your recommendations" | Built in 0.29.2: it moves just enough, and goes back when they are closed, unless the canvas was moved meanwhile. By script (`models`): as expected |
+| 29 | 2026-12-29 | Asked: may the canvas move aside when a block's settings would cover it? "Go with your recommendations" | Built in 0.29.2: it moves just enough, and goes back when they are closed, unless the canvas was moved meanwhile. By script (`models`): as expected. Passed by EDGEweb's run too, 2026-12-30, on 0.29.2 (2417cec) |
