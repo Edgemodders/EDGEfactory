@@ -2,6 +2,7 @@
 import * as vscode from "vscode";
 import type { AddRequest } from "@edgemodders/edgefab-core";
 import { edgefabCore } from "./run/edgefab";
+import type { Packed } from "./run/pack";
 
 const REDCODE = "edgemodders.redcode-cyberpunk";
 /** REDcode's API is there before its REDbridge is: how long that may take. */
@@ -10,6 +11,11 @@ const STARTS_IN = 20_000;
 export interface REDcodeApi {
   apiVersion?: number;
   bridge?(): unknown;
+  /** The project open in it. */
+  project?(): { dir: string } | undefined;
+  /** `pack` takes any project, not only the one open: from 0.10.21. An older one packs the open one whatever it is asked. */
+  packsAnyProject?: boolean;
+  pack?(o: { project: string; add: string[]; into: string }): Promise<Packed>;
 }
 
 /** REDcode's API. Throws with why it cannot be had, for the block that asked. */
@@ -25,6 +31,15 @@ export async function redcode(): Promise<REDcodeApi> {
   if (api?.apiVersion === 1) return api;
   throw new Error(`REDcode ${ext.packageJSON.version} does not fit this EDGEfactory. Update both in the Extensions view`);
 }
+
+export const packs = {
+  async pack(o: { project: string; add: string[]; into: string }): Promise<Packed> {
+    const api = await redcode();
+    if (!api.packsAnyProject || !api.pack) throw new Error(`REDcode ${vscode.extensions.getExtension(REDCODE)?.packageJSON.version} packs only the project open in it. This needs REDcode 0.10.21 or newer`);
+    return api.pack(o);
+  },
+  open: async (): Promise<string | undefined> => (await redcode()).project?.()?.dir,
+};
 
 /** A way to call REDcode's REDbridge. */
 export async function redbridge(): Promise<AddRequest["call"]> {

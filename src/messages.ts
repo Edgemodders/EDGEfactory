@@ -34,6 +34,8 @@ export interface TakeView {
   text?: string;
   /** For what is made of a model, under it: its size, or where it went. */
   brief?: string;
+  /** It is a packed mod, whose folder can be opened. */
+  mod?: boolean;
   /** How it was made, a line each. */
   about: string[];
 }
@@ -117,6 +119,8 @@ export type ToExtension =
   | { type: "quick"; kinds: string[] }
   /** Opens a block's picture in a tab. */
   | { type: "picture"; id: string; take?: string; port?: string; inside?: string }
+  /** Shows the mod a block packed in the file manager. */
+  | { type: "openMod"; id: string }
   /** The file of the model a block shows, or that comes out of a pipeline block's port. */
   | { type: "model"; key: string; id: string; port?: string };
 

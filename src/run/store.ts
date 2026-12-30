@@ -11,6 +11,10 @@ import { PORT_TYPES } from "../core/types";
 export interface Made {
   /** Bytes, words, or a file already in the result's own folder (`room`). None: a block that only does something. */
   outputs: Record<string, { type: Value["type"]; bytes: Uint8Array; ending: string } | { type: "text"; text: string } | { type: Value["type"]; file: string; look?: Value["look"]; picture?: string; view?: string }>;
+  /** The projects it was made from, each with its stamp (Take.from). */
+  from?: Record<string, string>;
+  /** Takes the place of the block's earlier results, whose files go: it can be made again at no cost, and may be large. */
+  only?: boolean;
   service?: string;
   model?: string;
   usd?: number;
@@ -160,9 +164,9 @@ export class Store {
    * Keeps a result: its files first, then its JSON, so a take that is listed is whole. A block that gives nothing has
    * only its last one, until the pipeline is closed: what it did is not there to come back to.
    */
-  async save(made: Made, about: Omit<Take, "id" | "outputs" | "service" | "model" | "usd" | "credits" | "plan" | "note">, room?: Room): Promise<Take> {
-    const { service, model, usd, credits, plan, note } = made;
-    const more = { ...(service ? { service } : {}), ...(model ? { model } : {}), ...(usd !== undefined ? { usd } : {}), ...(credits !== undefined ? { credits } : {}), ...(plan ? { plan } : {}), ...(note ? { note } : {}) };
+  async save(made: Made, about: Omit<Take, "id" | "outputs" | "service" | "model" | "usd" | "credits" | "plan" | "note" | "from">, room?: Room): Promise<Take> {
+    const { service, model, usd, credits, plan, note, from, only } = made;
+    const more = { ...(service ? { service } : {}), ...(model ? { model } : {}), ...(usd !== undefined ? { usd } : {}), ...(credits !== undefined ? { credits } : {}), ...(plan ? { plan } : {}), ...(note ? { note } : {}), ...(from ? { from } : {}) };
     if (!Object.keys(made.outputs).length) {
       const did: Take = { id: "t1", ...about, outputs: {}, ...more };
       this.blocks.set(about.block, [did]);
@@ -193,7 +197,17 @@ export class Store {
     }
     await fs.promises.writeFile(path.join(dir, `${id}.json`), `${JSON.stringify({ id, ...about, outputs: written, ...more }, null, 2)}\n`, { flag: "wx" });
     const take: Take = { id, ...about, outputs: planned(outputs, plan), ...more };
-    this.blocks.set(about.block, [...this.takes(about.block), take].sort((a, b) => numberOf(a.id) - numberOf(b.id)));
+    const before = this.takes(about.block);
+    if (only) {
+      // By the names it gave them itself. One that is in use stays, and is not listed after a restart either: its JSON goes first.
+      for (const t of before) {
+        await fs.promises.rm(path.join(dir, `${t.id}.json`), { force: true });
+        await fs.promises.rm(path.join(dir, `${t.id}-files`), { recursive: true, force: true }).catch(() => undefined);
+      }
+      this.blocks.set(about.block, [take]);
+      return take;
+    }
+    this.blocks.set(about.block, [...before, take].sort((a, b) => numberOf(a.id) - numberOf(b.id)));
     return take;
   }
 }
@@ -233,5 +247,6 @@ function readTake(raw: any, dir: string): Take | undefined {
     ...(text(raw.service) ? { service: raw.service } : {}), ...(text(raw.model) ? { model: raw.model } : {}), ...(Number.isFinite(raw.usd) ? { usd: raw.usd } : {}),
     ...(Number.isFinite(raw.credits) ? { credits: raw.credits } : {}), ...(plan ? { plan } : {}),
     ...(text(raw.note) ? { note: raw.note } : {}),
+    ...(raw.from && typeof raw.from === "object" ? { from: raw.from } : {}),
   };
 }

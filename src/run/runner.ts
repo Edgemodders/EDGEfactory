@@ -16,6 +16,8 @@ export interface Work {
   /** The block's results so far. */
   earlier: readonly Take[];
   settings: Record<string, unknown>;
+  /** A file or folder a setting names, in full; none when it is not there. */
+  file(name: string): string | undefined;
   inputs: Record<string, Value[]>;
   signal: AbortSignal;
   /** The service's key, for a paid block. */
@@ -519,7 +521,7 @@ export class Runner {
       };
       const makeRoom = async () => (room ??= await this.host.store.room(id)).folder;
       try {
-        await worker.run({ block: id, pipeline: p.name, earlier: this.host.store.takes(id).filter((t) => t.kind === b.kind), settings, inputs, signal: stop.signal, key: this.keys.get(service), left, hold: (what) => this.host.store.hold(id, s.key, what), say, room: makeRoom, keep });
+        await worker.run({ block: id, pipeline: p.name, earlier: this.host.store.takes(id).filter((t) => t.kind === b.kind), settings, file: (name) => this.host.world.file(name)?.full, inputs, signal: stop.signal, key: this.keys.get(service), left, hold: (what) => this.host.store.hold(id, s.key, what), say, room: makeRoom, keep });
       } finally {
         // Not after a stop: the tool may still be writing in it.
         if (room && !stop.signal.aborted) await this.host.store.drop(room).catch(() => undefined);

@@ -20,6 +20,19 @@
       "label": "build edgefactory and edgefx",
       "dependsOn": ["build edgefactory", "build edgefx beside it"],
       "problemMatcher": []
+    },
+    {
+      "label": "build redcode beside it",
+      "type": "shell",
+      "command": "npm run build",
+      "options": { "cwd": "${workspaceFolder}/../REDcode/extensions/redcode" },
+      "problemMatcher": [],
+      "presentation": { "reveal": "silent" }
+    },
+    {
+      "label": "build edgefactory and redcode",
+      "dependsOn": ["build edgefactory", "build redcode beside it"],
+      "problemMatcher": []
     }
   ]
 }

@@ -1,7 +1,7 @@
 // What travels along a wire (docs/design.md, "What travels along a wire"). A port's type decides which
 // wires fit. No VS Code and no page in here: the core is shared with the MCP server (F5).
 
-export type PortType = "text" | "image" | "views" | "design" | "sheet" | "model" | "prop" | "material" | "effect" | "project" | "gameobject";
+export type PortType = "text" | "image" | "views" | "design" | "sheet" | "model" | "prop" | "material" | "effect" | "project" | "gameobject" | "mod";
 
 /** Each type's name in words, as the canvas says it. */
 export const TYPE_NAMES: Record<PortType, string> = {
@@ -16,6 +16,7 @@ export const TYPE_NAMES: Record<PortType, string> = {
   effect: "an effect",
   project: "a project",
   gameobject: "a game object",
+  mod: "a packed mod",
 };
 
 export const PORT_TYPES = Object.keys(TYPE_NAMES) as PortType[];

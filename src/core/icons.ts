@@ -15,6 +15,7 @@ export const ICONS: Record<string, Icon> = {
   "image-file": { lines: `${PAGE}M7.5 18.5l3.5-5 2.5 3 1.5-1.5 2.5 3.5z`, filled: "M8 8h2.5v2.5h-2.5z" },
   "model-file": { lines: `${PAGE}M12.2 10l4 2.2v4.4l-4 2.2-4-2.2v-4.4zM8.2 12.2l4 2.2 4-2.2M12.2 14.4v4.4` },
   "project": { lines: `${FOLDER}M6 12h8M6 15.5h5` },
+  "project-pack": { lines: `${FOLDER}M8 10.8h8v6.4h-8zM8 13h8M12 10.8v2.2` },
   "text-to-image": { lines: "M2.5 5v-2.5h8v2.5M6.5 2.5v8.5M4.8 11h3.4M13.5 6.5h8v15h-15v-7M9 19l4-5.5 3 3.5 1.7-2 2.3 4" },
   "edit-image": { lines: "M12 4h-9.5v17h17v-9M5 18.5l4-5.5 3 3.5 1.7-2 2.8 4M12.5 11.5l.8-3.3 6.2-6.2 2.5 2.5-6.2 6.2z" },
   "upscale": { lines: "M2.5 10.5v-8h19v19h-8M2.5 14.5h7v7h-7zM12 12l6-6M13 6h5v5" },

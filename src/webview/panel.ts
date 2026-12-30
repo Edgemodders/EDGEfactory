@@ -1,6 +1,6 @@
 // The settings panel: slides out from the right for one block, its fields drawn from the kind's schema.
 // A choice applies at once; typing applies when it pauses or the field is left, one undo step each.
-import { BlockKind, InputPort, RUNNER_NAMES, blockKind } from "../core/blocks";
+import { BlockKind, InputPort, RUNNER_NAMES, actionsOf, blockKind } from "../core/blocks";
 import { Block, End, Problem, sameEnd } from "../core/pipeline";
 import { SettingSchema, settingKeys, settingValue, valueProblem } from "../core/settings";
 import { button, el } from "./dom";
@@ -21,6 +21,8 @@ export interface PanelHost {
   order(to: End, from: End[]): void;
   set(id: string, key: string, value: unknown): void;
   browse(id: string, key: string): void;
+  /** Gives the block another of its actions. */
+  become(id: string, kind: string): void;
   closed(): void;
   /** Opens the block kind's page. */
   guide(kind: string): void;
@@ -103,6 +105,16 @@ export class Panel {
       parts.push(el("p", "about", kind.description), el("p", "runner", `${RUNNER_NAMES[kind.runner]}.`));
       if (kind.guide) parts.push(button("Guide", "Read this block's page", () => this.host.guide(kind.kind)));
       const entries = Object.entries(kind.settings.properties);
+      const actions = actionsOf(kind);
+      if (actions.length) {
+        const choice = el("select");
+        choice.id = "set-action";
+        choice.append(...actions.map((k) => new Option(k.action, k.kind, false, k.kind === kind.kind)));
+        choice.addEventListener("change", () => this.host.become(block.id, choice.value));
+        const label = el("label", "", "Action");
+        label.htmlFor = choice.id;
+        parts.push(el("div", "field", label, el("div", "row", choice)));
+      }
       for (const port of kind.inputs.filter((i) => i.list)) {
         const l = { element: el("div", "field sources"), port, as: "" };
         this.lists.push(l);

@@ -59,6 +59,7 @@ Each port has a type. The type decides which wires fit and what a block may show
 | `effect` | An effect for the game, made by EDGEfx | Its picture, playing in its colour and time; else its name |
 | `project` | A WolvenKit project folder | Its name and path |
 | `gameobject` | Something the game can spawn: a mesh or an entity path in a project, with its appearance | Its picture; the Shadow Box button |
+| `mod` | A packed mod: its folder as in the game's, its archive, and the projects in it | What is in it; a button to its folder |
 
 A block may take several inputs of one type (a list), and an `image` fits where `views` is wanted only through an Image to views block, so the mismatch is visible on the canvas.
 
@@ -100,6 +101,7 @@ Where a tool has both, a block uses its core package (works the same in VS Code 
 | EDGEfx | EDGEfx: Change effect | `effect` | `effect` | Extension: EDGEfx's `change` |
 | EDGEfx | EDGEfx: Play in the game | `effect` | | Extension: EDGEfx's `play` |
 | Game | Add to project | `prop`, `project` | `gameobject` | EDGE code: `fab_add` |
+| Game | Project: Pack | `mod`, `project`, `gameobject` (any number, optional) | `mod` | Extension: REDcode's `pack`. Project's other action (the owner, 2026-12-27) |
 | Game | Shadow Box | `gameobject` | | Extension or local: EDGEfab's one-file client `shadowBox.ts`, the box in the running game through REDnode |
 | Game | Game | an effect that plays (optional) | | On the list (the owner, 2026-12-27): a live picture of the running game in the block, at any size; docs/build-plan.md |
 | Flow | Pick | anything | the same | Local: stops the run until the creator picks a take, of one block or of several wired in. Several going on in parallel is not built yet |

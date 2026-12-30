@@ -113,6 +113,12 @@ const browse = (id: string, key: string) => {
 const panel = new Panel({
   set: (id, key, value) => change([{ op: "set", id, key, value }]),
   browse,
+  become: (id, kind) => {
+    const had = pipeline!.wires.length;
+    if (!change([{ op: "become", id, kind }])) return;
+    const off = had - pipeline!.wires.length;
+    if (off) say(`${off === 1 ? "A wire was" : `${off} wires were`} taken off: this action has other ports. Undo brings ${off === 1 ? "it" : "them"} back`);
+  },
   closed: () => {
     paper.focus();
     moveBack();
@@ -405,7 +411,7 @@ function fillBlock(element: HTMLElement, b: Block, wrong: string[], wired: Wire[
     const on = button(`Run On: ${names.length === 1 ? names[0] : `${names.length} blocks`}`, `Goes on from this result: runs ${names.join(", ")}. This block does not run again`, () => runBlocks(next), "run-on");
     made.append(on);
   }
-  const parts: HTMLElement[] = [bar, ports, ...(kind?.writes ? [editorOf(b, kind)] : []), made];
+  const parts: HTMLElement[] = [bar, ports, ...(kind?.writes ? [kind.settings.properties[kind.writes].format === "folder" ? folderOf(b, kind) : editorOf(b, kind)] : []), made];
   if (run?.status === "running") parts.push(el("div", "working"));
   if (failure) {
     const why = el("div", "why", failure);
@@ -419,6 +425,14 @@ function fillBlock(element: HTMLElement, b: Block, wrong: string[], wired: Wire[
     typing.before(...parts.slice(0, parts.indexOf(typing)));
     typing.after(...parts.slice(parts.indexOf(typing) + 1));
   } else element.replaceChildren(...parts);
+}
+
+/** The folder a block that runs is set to; a click in it chooses another (choose). */
+function folderOf(b: Block, kind: BlockKind): HTMLElement {
+  const value = String(settingValue(kind.settings, b.settings, kind.writes!) ?? "").trim();
+  const e = value ? el("div", "result words choose", value.split(/[\\/]/).filter(Boolean).pop() ?? value) : el("div", "result dim choose", "Click to choose a folder");
+  e.title = `${value || kind.settings.properties[kind.writes!].description}\nClick to choose ${value ? "another" : "a"} folder`;
+  return e;
 }
 
 /** The field in a block for its words. Typing goes into the file when it pauses or the field is left, as in the panel. */
@@ -527,7 +541,7 @@ function runResult(b: Block, kind: BlockKind): HTMLElement {
     } else if ("text" in has && has.text) {
       const words = el("div", "result words", has.text);
       words.title = has.text;
-      box.append(words);
+      box.append(words, ...("mod" in has && has.mod ? [button("Open Folder", "The mod's files, as they go into the game's folder", () => vscode.postMessage({ type: "openMod", id: b.id }), "open-mod")] : []));
     }
   }
   if (r.asks && r.takes.length) box.append(...saidOf(r), waysOf(r.asks, choose));
@@ -1413,7 +1427,8 @@ function dragBand(e: PointerEvent): void {
 /** A click that may be the first of a double-click, which opens the picture: the file is asked for a moment later. */
 let chooseTimer: ReturnType<typeof setTimeout> | undefined;
 function choose(id: string, target: Element): void {
-  const key = blockKind(findBlock(pipeline!, id)?.kind ?? "")?.shows;
+  const kind = blockKind(findBlock(pipeline!, id)?.kind ?? "");
+  const key = kind?.shows ?? kind?.writes;
   if (!key) return;
   clearTimeout(chooseTimer);
   chooseTimer = setTimeout(() => browse(id, key), target.closest(".picture") ? 350 : 0);

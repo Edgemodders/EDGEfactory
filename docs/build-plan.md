@@ -459,7 +459,7 @@ Later: **Try again until yes**. A No that sends the picture back to be drawn aga
 
 ## On the list: the owner's block ideas of 2026-12-27
 
-Asked for by the owner for the build list. The order was agreed with the owner the same day. The first two, Judge and Yes or No, are built (above); the rest is not started. What the owner said is marked; the rest is this session's proposal, to settle before each is built.
+Asked for by the owner for the build list. The order was agreed with the owner the same day. Judge and Yes or No are built (above), and so are Project's actions with Pack ("F4 step 2", below, with what differs from the proposal here); Game is not started. What the owner said is marked; the rest is this session's proposal, to settle before each is built.
 
 ### Actions: one block, several jobs
 
@@ -565,13 +565,25 @@ Built in this order, each step with its hand test. Project: Pack comes in here, 
 | A game object | `gameobject.json` in the results: its name, the project's folder, the game paths of the entity and the mesh, its size. What Pack and the Shadow Box go by |
 | To look at | `view` on a value: a GLB of what was made of a model. The block draws it, with the first sentence of its note under it |
 
+### F4 step 2: Project: Pack, as built (EDGEfactory 0.31.0)
+
+| Part | How |
+|---|---|
+| Where | `src/run/pack.ts` (the block), `src/run/trees.ts` (whether a project changed), `src/redcode.ts` (REDcode's `pack`) |
+| Actions | Each action is a block kind of its own, and kinds of one `family` show the **Action** choice in their settings. The proposal had one kind whose ports have `when`; this way the catalogue, the checks, the drawers and the runner needed nothing new. The change is the operation `become` in `src/core/ops.ts` |
+| Saved before | A Project block is what it was: the action **Give the folder** |
+| Several projects | A `mod` on a wire names its projects, and they are all packed again into one archive, by REDcode. Archives are not joined |
+| Out of date | A result keeps a stamp of each project (`from`): names, sizes and times of all under `source` but `raw`. Looked at again when the editor gets the focus and before a run |
+| A setting that stops the run | Not built: the block says which files were in two projects. To build when it is missed |
+| A free plan's model | Goes on with the mod, as with a prop, and the block says so |
+
 ## Later phases: what each builds on
 
 | Phase | Builds on | First steps |
 |---|---|---|
 | F2 Running | F1's core and catalogue | Built: "F2, as built" above |
 | F3 Images to a model | F2's runner and takes | Edit, Upscale, Image to views (try an image model asked for a sheet first), Image to 3D with Tripo (EDGEfab already calls it: read how, don't duplicate its terms handling), each take's licence record |
-| F4 Into the game | F3's model | Its plan is above; step 1 is built |
+| F4 Into the game | F3's model | Its plan is above; steps 1 and 2 are built |
 | F5 Agents | The core with no VS Code imports, and the server of 0.3.0 | `factory_read`, `factory_edit`, `factory_run` and `factory_pick` in `src/mcp-server.ts`. Looking at blocks, making them and Connect an Assistant are done |
 | F6 Tool blocks | The catalogue as data; what EDGEfx's, EDGEfab's and EDGEmat's blocks needed | The design's "Blocks from the other tools" (agreed 2026-12-26): the form of a tool's own block descriptions, EDGEfx's blocks moved to it, then `request` issues |
 

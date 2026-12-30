@@ -388,6 +388,11 @@ class CanvasSession implements Canvas {
         if (file) void vscode.commands.executeCommand("vscode.open", vscode.Uri.file(file), { preview: true });
         return;
       }
+      case "openMod": {
+        const folder = this.look.run.modOf(m.id, this.place());
+        if (folder) void vscode.env.openExternal(vscode.Uri.file(folder));
+        return;
+      }
       case "model":
         void this.look.run.model(m.id, m.port, this.place()).then((bytes) => this.post({ type: "model", key: m.key, bytes }), (err: Error) => this.post({ type: "model", key: m.key, error: err.message }));
         return;

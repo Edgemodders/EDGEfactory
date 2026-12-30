@@ -12,8 +12,8 @@ Every test of EDGEfactory, with its steps for running again and each run's resul
 |---|---|
 | `npm run typecheck` | The extension's types |
 | `npm run build` | The bundle |
-| `npm test` | Unit tests in `test/` (123 at 0.29.2): the pipeline file, every check, the block catalogue, the changes, the canvas's sums; the runner (order, side by side, failures, Pick, Stop, the spend check, out of date), the results folder, Upscale, OpenAI's and Tripo's calls against a stand-in on this PC; the groups, a person's own blocks and their scripts, and the MCP server as an assistant's client talks to it |
-| `npm run package`, then `npm run smoke` | Six parts of about a minute or less each (canvas, blocks, pipes, embedded, judge, models), on this PC only: the packaged extension in a VS Code of its own with the REDnode HUD theme, laying out the owner's example with the mouse and the keyboard, then saving, closing and opening it again, and running a second pipeline against a stand-in for the image service; then groups, a block's properties, and a block made and changed over MCP (`tools/smoke/smoke.mjs`). Its blocks folder is its own, never this user's. Pictures in `.vscode-test/smoke/` |
+| `npm test` | Unit tests in `test/` (136 at 0.31.0): the pipeline file, every check, the block catalogue, the changes, the canvas's sums; the runner (order, side by side, failures, Pick, Stop, the spend check, out of date), the results folder, Upscale, OpenAI's and Tripo's calls against a stand-in on this PC; the groups, a person's own blocks and their scripts, and the MCP server as an assistant's client talks to it |
+| `npm run package`, then `npm run smoke` | Seven parts of about a minute or less each (canvas, blocks, pipes, embedded, judge, models, props), on this PC only: the packaged extension in a VS Code of its own with the REDnode HUD theme, laying out the owner's example with the mouse and the keyboard, then saving, closing and opening it again, and running a second pipeline against a stand-in for the image service; then groups, a block's properties, and a block made and changed over MCP (`tools/smoke/smoke.mjs`). Its blocks folder is its own, never this user's. Pictures in `.vscode-test/smoke/` |
 
 ## Hand tests
 
@@ -601,6 +601,26 @@ A model from **Image to 3D** does the same: try it at the end of that test.
 | Run | By | Result |
 |---|---|---|
 | 2026-12-30 | Claude, by script (`node tools/smoke/smoke.mjs props`) and unit tests, with a box with a texture and a stand-in for REDcode; and once outside the editor with the real REDbridge, into a scratch project: a small crate in 5 s, and a 24 MB model from Tripo in 27 s for the prop and 191 s for the project, and 4 s for the second time | 1 to 6 passed, with the question from a prop of somebody else's; also without REDcode, a folder that is no project, and a stop half way. Not run: in the editor with the real REDcode, and 7, the owner's |
+
+### Project: Pack (EDGEfactory 0.31.0)
+
+**Cost:** nothing.
+
+**Before:** REDcode's part is not released, so take REDcode from its folder: close the test window, choose **Run EDGEfactory with REDcode** at the top of the editor's **Run and Debug** view, and press F5. When the game has REDnode, this REDcode also updates its own small REDnode package in the game (0.5.0 to 0.5.1), as an update of REDcode does. Have two WolvenKit projects at hand, one of them small and yours to change. They are only read by the blocks.
+
+| # | Do | Should see |
+|---|---|---|
+| 1 | Add a **Project** and choose the small project's folder. Open its settings and set **Action** to **Pack** | It is called **Project: Pack**, has **Add** and **Mod**, and keeps the folder |
+| 2 | Press its ▶ | "Packing", then the mod's name and how many files are in it. No question about cost |
+| 3 | Press **Open Folder** in the block | The mod's folder opens, with `archive\pc\mod` and the project's archive in it |
+| 4 | Drag **Project: Pack** from the drawer's **Game** group and choose the other project. Wire the first one's **Mod** into its **Add**, and press **Run All** | Only the second one runs. It says one mod, from both projects by name |
+| 5 | Put a copy of any file in the small project's `source\archive`, come back to the window, and press **Run All** | Both blocks were out of date, and both pack again, with one file more. Take the copy out again after |
+| 6 | Set the first block's **Action** to **Give the folder**, then press Ctrl+Z | It is a Project again, and a note says that a wire was taken off. Ctrl+Z brings back the action and the wire |
+| 7 | **Look:** does the second block tell you all you want to know about the mod? | Yes or no |
+
+| Run | By | Result |
+|---|---|---|
+| 2026-12-30 | Claude, by script (`node tools/smoke/smoke.mjs props`) and unit tests, with a stand-in for REDcode; and once outside the editor with REDcode's own packing code from its main and the real REDbridge: two scratch projects, 33 files and 37 MB in 2.7 s, with a tweak beside the archive and a file that both had | 1, 2, 4, 5 and 6 passed. Not run: in the editor with the real REDcode, 3's press (the button is there), and 7, the owner's |
 
 The owner's observations while testing and using it:
 

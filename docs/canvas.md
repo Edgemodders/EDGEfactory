@@ -129,6 +129,23 @@ Add to project writes in the prop's own folders and nowhere else in the project.
 
 A prop from a Tripo model takes about 110 MB in the results. When the model was made on Tripo's free plan, both blocks and the prop's own record say that it cannot go in a released mod.
 
+## Project: Pack
+
+**Project: Pack** packs a WolvenKit project into a mod, and other projects into the same mod when you wire them in. The projects are only read: the mod is in the pipeline's results.
+
+It is the block **Project** with another **Action** in its settings. Take it from the drawer's **Game** group, or change the action of a Project block: it keeps its folder, and its inputs and outputs follow the action. A wire that no longer fits is taken off, and one Undo brings back the action and the wire.
+
+| | |
+|---|---|
+| **Project folder** | A folder with a `.cpmodproj` file. The mod has this project's name. Empty: the last one wired in, or with none, the project open in REDcode |
+| **Add** | Other projects, in any number: a **Project**, the game object of **Add to project**, or another block's **Mod**, which brings all the projects in it |
+| What goes in | What REDcode packs: the game's files in one archive, and beside it the ArchiveXL files, tweaks and scripts |
+| The same file in two projects | The later one's is used, and the block says which. The order is the wires'; drag them in the block's settings to change it. The block's own folder comes last, so its files win over all |
+| **Open Folder** | Opens the mod's folder, laid out as in the game's: `archive\pc\mod` and so on. Nothing is installed |
+| When it packs again | When a file in one of its projects changed. A project that did not change is not packed again |
+| What it keeps | The last mod only, as a mod can be large |
+| What it needs | REDcode 0.10.21 or newer in the same editor, with the game's folder set. That version is not released yet |
+
 ## Models in their blocks
 
 **Model file**, **Image to 3D**, **Make a prop** and **Add to project** show their model as a picture: Tripo's own, or one drawn from the file. Click the picture, and the model itself is there.

@@ -47,6 +47,8 @@ export interface Take {
   plan?: "paid" | "free";
   /** What the tool that made it said of it. */
   note?: string;
+  /** The projects it was made from, by folder, each with its stamp then (run/trees.ts). */
+  from?: Record<string, string>;
 }
 
 export interface World {
@@ -55,6 +57,8 @@ export interface World {
   file(path: string): { full: string; stamp: string } | undefined;
   /** A short hash. */
   hash(text: string): string;
+  /** A project's stamp now, which changes when what is packed of it does; none while that is not known. */
+  project?(folder: string): string | undefined;
 }
 
 export interface BlockState {
@@ -231,11 +235,12 @@ export function evaluate(p: Pipeline, world: World): Map<string, BlockState> {
     const takes = kind.latest ? all.slice(-1) : all;
     const picked = b.take ? takes.find((t) => t.id === b.take) : undefined;
     const take = picked ?? takes[takes.length - 1];
+    const changed = Object.entries(take?.from ?? {}).some(([folder, stamp]) => (world.project?.(folder) ?? stamp) !== stamp);
     return {
       key, takes, take, missing, cause, inputsFresh, feeds: feedsOf(sources),
       outputs: take?.outputs ?? {},
       identity: take ? `${b.id}/${take.id}` : "none",
-      fresh: !!take && inputsFresh && (picked ? b.takeKey : take.key) === key,
+      fresh: !!take && inputsFresh && !changed && (picked ? b.takeKey : take.key) === key,
     };
   };
 

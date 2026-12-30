@@ -1,7 +1,7 @@
 // Every change to a pipeline, as data. The page sends these and the extension applies them to the file;
 // F5's factory_edit takes the same ones, so a person and an assistant change a pipeline the same way.
 // A batch is made whole or not at all: applyOps never changes the pipeline it is given.
-import { blockKind } from "./blocks";
+import { actionsOf, blockKind } from "./blocks";
 import { Moved, Shared, bare, changeAt, embedded, knowEmbedded, renamedEnd, renamedIn, repeated, sharedOf } from "./embedded";
 import { pickInside } from "./pipes";
 import { settingOf, valueProblem } from "./settings";
@@ -20,6 +20,8 @@ export type Op =
   | { op: "take"; id: string; take?: string; key?: string; inside?: string }
   /** No value: back to the kind's default. */
   | { op: "set"; id: string; key: string; value?: unknown }
+  /** Gives a block another of its actions (BlockKind.family). Its wires to ports that the other has not are taken off. */
+  | { op: "become"; id: string; kind: string }
   /** Puts blocks inside an embedded pipeline, whose block takes their place: they keep their ids, and so their results. */
   | { op: "embed"; id: string; name: string; ids: string[] };
 
@@ -113,6 +115,18 @@ function applyOp(p: Pipeline, op: Op): Pipeline {
       }
       const next = block.pipeline ? embedded({ ...block, settings }) : { ...block, settings };
       return { ...p, blocks: p.blocks.map((b) => (b === block ? next : b)) };
+    }
+    case "become": {
+      const block = need(p, op.id);
+      const [was, will] = [blockKind(block.kind), blockKind(op.kind)];
+      if (!was || !will || !actionsOf(was).some((k) => k.kind === op.kind)) throw new Error(`${titleOf(block)} cannot be made "${op.kind}"`);
+      // What the two have in common stays as it is set.
+      const next: Block = { id: block.id, kind: op.kind, x: block.x, y: block.y, settings: Object.fromEntries(Object.entries(block.settings).filter(([key]) => settingOf(will.settings, key))) };
+      const mine = (w: Wire) => w.from.block === op.id || w.to.block === op.id;
+      let made: Pipeline = { ...p, blocks: p.blocks.map((b) => (b === block ? next : b)), wires: [] };
+      // In their order, as an input that takes several keeps its.
+      for (const w of p.wires) if (!mine(w) || !wireProblem(made, w.from, w.to)) made = { ...made, wires: [...made.wires, w] };
+      return made;
     }
     case "embed": {
       const moved = op.ids.map((id) => need(p, id));

@@ -204,7 +204,15 @@ const client = { async call(method, a) {
   return { ok: true, mesh: {} };
 } };
 let asked = 0;
-exports.activate = () => ({ apiVersion: 1, bridge: () => (++asked > 3 ? client : undefined) });`);
+const files = (d) => fs.existsSync(d) ? fs.readdirSync(d, { recursive: true }).map(String).filter((f) => fs.statSync(path.join(d, f)).isFile()) : [];
+const pack = async ({ project, add, into }) => {
+  const name = path.basename(project).toLowerCase();
+  const all = [...add, project].flatMap((p) => files(path.join(p, 'source', 'archive')));
+  const archive = path.join(into, 'archive', 'pc', 'mod', name + '.archive');
+  write(archive, all.join('\\n'));
+  return { packedDir: into, archive, archiveFiles: all.length, shared: [], warnings: [] };
+};
+exports.activate = () => ({ apiVersion: 1, packsAnyProject: true, pack, project: () => undefined, bridge: () => (++asked > 3 ? client : undefined) });`);
 
 const PORT = { canvas: 9341, blocks: 9343, pipes: 9345, embedded: 9347, judge: 9349, models: 9351, props: 9353 }[PART]; // one each: two parts may run side by side
 const code = spawn(CODE, [work, '--new-window', ...dirs, `--remote-debugging-port=${PORT}`, '--skip-welcome', '--skip-release-notes', '--disable-workspace-trust',
@@ -1650,6 +1658,38 @@ try {
   await pressIn(block('b4', '.gear'));
   await wait(400);
   await shoot('add-settings.png');
+  await key('Escape');
+  // Project's other action: its ports follow, a wire that no longer fits goes with a word, and Undo brings it back.
+  await pressIn(block('b3', '.gear'));
+  await until(() => ask(`!!${q('#set-action')}`));
+  const becomes = (kind) => ask(`(() => { const s = ${q('#set-action')}; s.value = '${kind}'; s.dispatchEvent(new Event('change')); return 1; })()`);
+  await becomes('project-pack');
+  check(await until(async () => (await ask(`${block('b3', '.title')}.innerText`)) === 'Project: Pack' && (await count('#wires [data-wire]')) >= 0 && !!(await ask(`!!${port('b3', 'out', 'mod')}`)) && /A wire was taken off/.test(await ask(`${q('#note')}.innerText`))), `Project made to pack has other ports, and says that a wire went: ${await ask(`${q('#note')}.innerText`)}`);
+  check(/Click to choose|Mod/.test(await ask(`${block('b3', '.choose')}.innerText`)) && (await ask(`${q('#set-action')}.value`)) === 'project-pack', 'it keeps its folder');
+  await shoot('pack-action.png');
+  await key('Escape');
+  await key('z', 2);
+  check(await until(async () => (await ask(`${block('b3', '.title')}.innerText`)) === 'Project' && (await state('b4')) === 'done'), 'Undo brings back the action and the wire');
+  // Two projects in one mod, one of them with the prop just added.
+  fs.mkdirSync(path.join(work, 'Base', 'source', 'archive'), { recursive: true });
+  fs.writeFileSync(path.join(work, 'Base', 'source', 'archive', 'sign.mesh'), 'x');
+  const packed = propPipeline('packed');
+  packed.blocks.push({ id: 'b5', kind: 'project-pack', x: 960, y: 0, settings: { folder: 'Base' } });
+  packed.wires.push({ from: ends('b4.gameobject'), to: ends('b5.in') });
+  packed.blocks.find((b) => b.id === 'b4').settings.name = 'crate two';
+  fs.writeFileSync(path.join(work, 'packed.factory.json'), JSON.stringify(packed));
+  await until(() => boxOf(pipeRow('packed')));
+  await press(pipeRow('packed'));
+  await openPage();
+  await until(async () => (await count('.block')) === 5);
+  await pressIn(inBar('Run All'));
+  check(await until(async () => (await state('b5')) === 'done', 80) && /base: an archive with \d+ files, from Mod and Base/.test(await ask(`${block('b5')}.innerText`)), `the prop's project and another are one mod: ${(await ask(`${block('b5')}.innerText`)).replaceAll('\n', ' ')}`);
+  const inMod = fs.readFileSync(path.join(work, 'packed.factory', 'b5', 't1-files', 'mod', 'archive', 'pc', 'mod', 'base.archive'), 'utf8');
+  check(/crate_two\.ent/.test(inMod) && /sign\.mesh/.test(inMod) && !!(await ask(`!!${block('b5', '.open-mod')}`)), 'with the files of both, and a button to its folder');
+  await shoot('packed.png');
+  fs.writeFileSync(path.join(work, 'Base', 'source', 'archive', 'lamp.mesh'), 'y');
+  await pressIn(inBar('Run All'));
+  check(await until(() => fs.existsSync(path.join(work, 'packed.factory', 'b5', 't2.json')), 80) && await until(() => !fs.existsSync(path.join(work, 'packed.factory', 'b5', 't1-files'))) && !fs.existsSync(path.join(work, 'packed.factory', 'b4', 't2.json')), 'a file more in one project packs again, and nothing else runs; the mod before goes');
   }
   if (PART === 'embedded') {
   // An error inside an embedded pipeline: its message goes to the block in there.

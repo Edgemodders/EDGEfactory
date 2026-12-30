@@ -60,6 +60,9 @@ export interface BlockKind {
   own?: boolean;
   /** Changes when what an own block does changes, so results made before are out of date. */
   version?: string;
+  /** One block with several jobs: the kinds of a family are its actions, and one can be made another (ops.ts, "become"). Each has its own ports. */
+  family?: string;
+  action?: string;
   /** It has a page, its author's guide. */
   guide?: boolean;
   /** A pipeline block: every pipeline it uses, at any depth, by full path (pipes.ts). */
@@ -116,6 +119,9 @@ const effectColour: SettingSchema = {
 };
 const times = (title: string, description: string): SettingSchema => ({ type: "number", title, description: `${description} 1 leaves it as it is.`, minimum: 0.1, maximum: 10, default: 1 });
 
+/** The jobs of a block that has several, itself among them; none for any other. */
+export const actionsOf = ({ family }: BlockKind): BlockKind[] => (family ? BLOCK_KINDS.filter((k) => k.family === family) : []);
+
 /** EDGEfactory's own kinds, as they ship. */
 export const BLOCK_KINDS: BlockKind[] = [
   {
@@ -140,8 +146,8 @@ export const BLOCK_KINDS: BlockKind[] = [
     settings: settings({ file: { type: "string", title: "File", format: "file", extensions: ["glb"], default: "" } }),
   },
   {
-    kind: "project", title: "Project", group: "Inputs", runner: "local", works: true, shows: "folder", inline: true,
-    description: "The WolvenKit project a game object is built into.",
+    kind: "project", title: "Project", group: "Inputs", runner: "local", works: true, shows: "folder", inline: true, family: "project", action: "Give the folder",
+    description: "The WolvenKit project a game object is built into, or that is packed.",
     inputs: [],
     outputs: [{ id: "project", title: "Project", type: "project" }],
     settings: settings({ folder: { type: "string", title: "Project folder", format: "folder", default: "" } }),
@@ -320,6 +326,15 @@ export const BLOCK_KINDS: BlockKind[] = [
       collision: {
         type: "string", title: "Collision", description: "Physical and Box both stop V.", enum: ["physical", "box", "none"], enumTitles: ["Physical", "Box", "None"], default: "physical",
       },
+    }),
+  },
+  {
+    kind: "project-pack", title: "Project: Pack", group: "Game", runner: "extension", works: true, latest: true, writes: "folder", family: "project", action: "Pack",
+    description: "Packs a WolvenKit project into a mod. Others wired in go into the same mod. The projects are only read. It needs REDcode.",
+    inputs: [{ id: "in", title: "Add", accepts: ["mod", "project", "gameobject"], list: true, optional: true }],
+    outputs: [{ id: "mod", title: "Mod", type: "mod" }],
+    settings: settings({
+      folder: { type: "string", title: "Project folder", description: "The mod has its name, and its files win over the same files of the others. Empty: the last one wired in, or with none, the project open in REDcode.", format: "folder", default: "" },
     }),
   },
   {

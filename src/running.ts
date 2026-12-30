@@ -16,7 +16,7 @@ import { Progress, Take, Value, World, isJudge, isPick, isWay, isYesNo, makesTak
 import { isPicture } from "./core/types";
 import { waitsFor } from "./core/waits";
 import { edgefx } from "./edgefx";
-import { redbridge } from "./redcode";
+import { packs, redbridge } from "./redcode";
 import { SERVICES, serviceKey } from "./keys";
 import { BlockView, ModelView, TakeView } from "./messages";
 import { effectWorkers } from "./run/effects";
@@ -28,15 +28,20 @@ import { pictureOf } from "./run/pictures";
 import { Estimate, Runner, Seen, Trouble, Worker } from "./run/runner";
 import { Store, resultsFolder } from "./run/store";
 import { edgefabCore } from "./run/edgefab";
+import { Mod, packProjects } from "./run/pack";
 import { addToProject, makeProp } from "./run/prop";
 import { imageTo3D, tripoCreditsLeft } from "./run/tripo";
+import { Trees } from "./run/trees";
 import { yesNo } from "./run/yesno";
 
 /** A stand-in for the services, for the tests: on this PC only, and no real key goes to it. */
 const STAND_IN = /^http:\/\/127\.0\.0\.1:\d+$/.exec(process.env.EDGEFACTORY_IMAGES ?? "")?.[0];
 const PICTURES = textToImage(STAND_IN);
+/** The open pipelines, whose packed projects may change. */
+const packing = new Set<() => void>();
+const trees = new Trees(() => packing.forEach((changed) => changed()));
 const VERSION: string = vscode.extensions.getExtension("edgemodders.edgefactory")?.packageJSON.version ?? "";
-const WORKERS: Record<string, Worker> = { upscale, "text-to-image": PICTURES, "edit-image": editImage(STAND_IN), "image-to-views": imageToViews(STAND_IN), "edgefx-design": effectDesign(STAND_IN), "edgefx-animate": animateEffect(STAND_IN), "edgefx-effect-picture": effectPicture(STAND_IN), judge: judge(STAND_IN), "yes-or-no": yesNo(STAND_IN), "image-to-3d": imageTo3D(() => edgefabCore().readSettings().tripoPlan, STAND_IN), ...effectWorkers(edgefx), "edgefab-make-prop": makeProp(VERSION), "add-to-project": addToProject({ bridge: redbridge, replace: askReplace }) };
+const WORKERS: Record<string, Worker> = { upscale, "text-to-image": PICTURES, "edit-image": editImage(STAND_IN), "image-to-views": imageToViews(STAND_IN), "edgefx-design": effectDesign(STAND_IN), "edgefx-animate": animateEffect(STAND_IN), "edgefx-effect-picture": effectPicture(STAND_IN), judge: judge(STAND_IN), "yes-or-no": yesNo(STAND_IN), "image-to-3d": imageTo3D(() => edgefabCore().readSettings().tripoPlan, STAND_IN), ...effectWorkers(edgefx), "edgefab-make-prop": makeProp(VERSION), "add-to-project": addToProject({ bridge: redbridge, replace: askReplace }), "project-pack": packProjects({ ...packs, stamp: (folder) => trees.look(folder) }) };
 const PLAY = "edgefx-play";
 /** What plays in the game: the block, in its run, that had it played last. EDGEfx plays one at a time. */
 let playing: { run: Run; block: string } | undefined;
@@ -80,7 +85,10 @@ export interface Wanted {
 export class Runs {
   private readonly open = new Map<string, Run>();
 
-  constructor(private readonly context: vscode.ExtensionContext, private readonly blocks: Catalogue, private readonly inside: (kind: string) => Pipeline | undefined) {}
+  constructor(private readonly context: vscode.ExtensionContext, private readonly blocks: Catalogue, private readonly inside: (kind: string) => Pipeline | undefined) {
+    // A project is changed in another program, or by one of the tools here.
+    context.subscriptions.push(vscode.window.onDidChangeWindowState((e) => void (e.focused && trees.refresh())));
+  }
 
   of(document: vscode.TextDocument): Run {
     const key = document.uri.toString();
@@ -118,7 +126,9 @@ export class Run {
           return undefined;
         }
       },
+      project: (at) => trees.stamp(at),
     };
+    packing.add(this.packed);
     this.runner = new Runner({
       pipeline: () => this.flat().pipeline,
       world: this.world,
@@ -133,6 +143,9 @@ export class Run {
       atOnce: () => vscode.workspace.getConfiguration("edgefactory").get("atOnce", 2),
     });
   }
+
+  /** What is packed changed, or is known now. */
+  private readonly packed = () => this.changed();
 
   private async key(service: string): Promise<string | undefined> {
     return STAND_IN ? "stand-in" : serviceKey(this.context, service);
@@ -295,6 +308,7 @@ export class Run {
    * to do.
    */
   async start(ids?: readonly string[], at = TOP, onward = false): Promise<boolean> {
+    await trees.refresh();
     if (!ids && !at.path.length) return this.runner.start("all");
     const flat = this.flat();
     const seen = this.runner.see();
@@ -325,7 +339,9 @@ export class Run {
     if (this.canvases.size) setImmediate(() => this.live());
     for (const c of this.canvases) c.showState();
     for (const w of this.watchers) w.changed();
-    if (!this.canvases.size && !this.runner.busy) this.over();
+    if (this.canvases.size || this.runner.busy) return;
+    packing.delete(this.packed);
+    this.over();
   }
 
   /** The result that goes on from a block: one of its own, or for a Pick or a Judge, one of the block's before it; for a Yes or No, the person's answer. */
@@ -363,6 +379,12 @@ export class Run {
     const take = which.take ? s && takeOf(s, which.take) : s?.take;
     // What a Yes or No is asked about is shown before it is answered.
     return (shownOf(take?.outputs ?? s?.outputs) ?? shownOf(s?.takes[0]?.outputs))?.file;
+  }
+
+  /** The folder of the mod a block packed, as it goes into the game's. */
+  modOf(id: string, at = TOP): string | undefined {
+    const file = this.runner.see().get(this.flat().at([...at.path, id]) ?? "")?.take?.outputs.mod?.file;
+    return file && path.join(path.dirname(file), (JSON.parse(fs.readFileSync(file, "utf8")) as Mod).folder);
   }
 
   /** The file of the model a block shows, or of one that comes out of a pipeline block. */
@@ -469,9 +491,9 @@ export class Run {
       const image = shownOf(t.outputs);
       const model = modelView(t.outputs);
       const first = Object.values(t.outputs)[0];
-      const text = image ? undefined : first?.text ?? [...(first?.file ? [path.basename(first.file)] : []), ...(t.note ? [t.note] : [])].join("\n");
+      const text = image ? undefined : first?.text ?? [...(first?.file && first.type !== "mod" && first.type !== "gameobject" ? [path.basename(first.file)] : []), ...(t.note ? [t.note] : [])].join("\n");
       const url = image && (this.store.holds(image.file) ? address(image.file) : this.preview(image.file));
-      return { id: takeName(s, t), ...(image && url ? { url, type: image.type, ...(image.look ? { look: image.look } : {}) } : {}), ...(model ? { model } : {}), ...(text ? { text: text.slice(0, 2000) } : {}), ...(first?.view && t.note ? { brief: /^.*?\.(?= |$)/.exec(t.note)?.[0] ?? t.note } : {}), about: aboutTake(t) };
+      return { id: takeName(s, t), ...(image && url ? { url, type: image.type, ...(image.look ? { look: image.look } : {}) } : {}), ...(model ? { model } : {}), ...(text ? { text: text.slice(0, 2000) } : {}), ...(first?.view && t.note ? { brief: /^.*?\.(?= |$)/.exec(t.note)?.[0] ?? t.note } : {}), ...(first?.type === "mod" ? { mod: true } : {}), about: aboutTake(t) };
     });
     const own = s.takes.length || s.picksFrom ? undefined : shownOf(s.outputs);
     const url = own && this.preview(own.file);

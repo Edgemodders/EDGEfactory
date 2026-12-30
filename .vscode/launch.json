@@ -17,6 +17,15 @@
       "args": ["--extensionDevelopmentPath=${workspaceFolder}", "--extensionDevelopmentPath=${workspaceFolder}/../EDGEfx"],
       "outFiles": ["${workspaceFolder}/dist/**/*.js", "${workspaceFolder}/../EDGEfx/dist/**/*.js"],
       "preLaunchTask": "build edgefactory and edgefx"
+    },
+    {
+      // REDcode from the folder beside this one, in place of the installed one: for Project: Pack.
+      "name": "Run EDGEfactory with REDcode",
+      "type": "extensionHost",
+      "request": "launch",
+      "args": ["--extensionDevelopmentPath=${workspaceFolder}", "--extensionDevelopmentPath=${workspaceFolder}/../REDcode/extensions/redcode"],
+      "outFiles": ["${workspaceFolder}/dist/**/*.js", "${workspaceFolder}/../REDcode/extensions/redcode/dist/**/*.js"],
+      "preLaunchTask": "build edgefactory and redcode"
     }
   ]
 }
