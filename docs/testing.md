@@ -636,7 +636,7 @@ A model from **Image to 3D** does the same: try it at the end of that test.
 |---|---|---|
 | 1 | Drag **Shadow Box** from the drawer's **Game** group and wire **Add to project** into it. Press its ▶ | "Asking the game". In the game, a request from EDGEfactory: press F10 and allow it |
 | 2 | Look at the game | The prop stands in the black room. The block says that it is in the Shadow Box |
-| 3 | **Look:** drag to turn it. Is it the thing from the block, upright, with its colours? | Yes or no |
+| 3 | **Look:** drag to turn it. Is it the thing from the block, upright, with its colours? | Yes or no. If it is nearly white, move **Lamp** on the panel in the game well to the left first |
 | 4 | Press Esc in the game. In **Make a prop** change the height to twice as much, and press ▶ on **Shadow Box** | It is made, added and shown again, twice as high, with no request in the game |
 | 5 | Write a **Title** in the block's settings and press ▶ | Only the Shadow Box runs. The title is on the panel in the game |
 | 6 | Close the game and press ▶ on **Shadow Box** | The block is red and says to start the game with REDnode and load a save |
@@ -645,6 +645,7 @@ A model from **Image to 3D** does the same: try it at the end of that test.
 |---|---|---|
 | 2026-12-30 | Claude, by script (`node tools/smoke/smoke.mjs props`) and unit tests, with a stand-in for the game; and once outside the editor with the real REDbridge and that stand-in: a prop from a Tripo model, 32 files and 37 MB, in 1.7 s | 1, 5 and 6 passed, as far as they are in the editor; also a no from the player, a box that closes again, an object that is gone and a stop. Not run: anything in the game, which is the owner's |
 | 2026-12-30 | EDGEweb's session, by script, EDGEfactory 0.33.0 with the real REDcode (main 385fd3f) and REDbridge 0.25.0, made-up projects and a made-up lamp | **6 passed by EDGEweb's run**, with no game to be found. 1 to 5 are left for the owner |
+| 2026-12-31 | EDGEweb's session in the running game (2.51, REDnode 0.107.2, Shadow Box 0.1.12), on the owner's yes: the made-up lamp's archive as the block packs it, put in through EDGEdeck and shown by EDGEweb, not from the block | The look asked in 3 passed for this lamp: upright, the foot brown and the shade yellow, as in its model. The file loads and the object is right in the game. Not run: the block itself in the game, so 1 to 5 stay the owner's. Seen: at the box's own lamp (4000) both parts were nearly white, and their colours could be judged at 60 |
 
 ### New material (EDGEfactory 0.33.0)
 
