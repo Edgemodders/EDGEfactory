@@ -596,7 +596,7 @@ Built in this order, each step with its hand test. Project: Pack comes in here, 
 | Two blocks | Material picture (words to a picture, `src/run/images.ts`, EDGEmat's words copied into `src/core/texture.ts`) and New material (a picture onto a game object, `src/run/material.ts`). Until then the design had one block that gave a `material`, which no block took |
 | A game object in, a game object out (the owner, 2026-12-30) | So the Shadow Box shows it at once, and it needs nothing newer than EDGEmat's core 0.3.4, which EDGEfab's published core has inside |
 | Where it runs | On the thread of `src/run/prop-worker.ts`, one at a time with Add to project |
-| The model's own bumps | EDGEmat keeps them only under a part that wears the model's own material, so each part is put back on that first, every time. EDGEmat's core asks the game's archives for them, and a prop's are in the project: the thread asks `texture.fileToPng` then |
+| The model's own bumps | EDGEmat keeps them only under a part that wears the model's own material, so each part is put back on that first, every time. EDGEmat's core asks the game's archives for them, and a prop's are in the project: the thread asks `texture.fileToPng` then. Both are asked for in Edgemodders/EDGEmat#37 |
 | Whose a material is | Its record in `source\raw` says when it was made; the result keeps the same time. Another time there: somebody made it anew, and it asks |
 | A part it no longer covers | Gets back what the block before it put there, or the model's own, but only when it still wears this block's |
 | What stays of the one before | Nothing in the same folder. After another name, the old material stays in the project, as something else may wear it |
