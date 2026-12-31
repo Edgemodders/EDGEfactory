@@ -137,11 +137,11 @@ The hand test passes, `npm test` and the Check workflow pass, docs/testing.md ha
 | Pick | Waits, and asks again when the block before it changes. Among several blocks since 0.22.0. **Allow several** is taken out of its settings until several can go on side by side |
 | Spending | Asked once for a whole run, before its first call. A block that would cost more by the time it starts does not start. `edgefactory.spendWithoutAsking` (US dollars, 0 by default) lets small runs go on; it and `edgefactory.atOnce` (2) are the person's settings, never a folder's |
 | Closing the canvas | What runs ends and is kept. What waits does not start |
-| Google Gemini (0.12.0) | `src/run/gemini.ts`, the Interactions API; `src/run/images.ts` asks the service the block names; `src/run/service.ts` has what the two share. A setting may belong to one provider (`when` in `src/core/settings.ts`): for another it is not shown, sent or part of the result's key, so OpenAI's results from before stay up to date. From Google's docs and not yet seen in a real call: a PNG when asked for one, the token counts, the refusals' codes |
+| Google Gemini (0.12.0) | `src/run/gemini.ts`, the Interactions API; `src/run/images.ts` asks the service the block names; `src/run/service.ts` has what the two share. A setting may belong to one provider (`when` in `src/core/settings.ts`): for another it is not shown, sent or part of the result's key, so OpenAI's results from before stay up to date. From Google's docs: a PNG when asked for one, the token counts, the refusals' codes. The first real calls passed on 2026-12-26; a refusal has not been seen in one |
 | Not yet | Upscale through a service, a budget for a pipeline, licence records (F3) |
 | Tests | `EDGEFACTORY_IMAGES=http://127.0.0.1:<port>` puts a stand-in in OpenAI's place. Only that address is taken, and no real key is sent to it |
 
-Not checked against OpenAI's docs, taken from EDGEfab's working code: the multipart name `image[]` and the names of the token counts. The hand test's reference step is the first real call with a picture.
+Not checked against OpenAI's docs, taken from EDGEfab's working code: the multipart name `image[]` and the names of the token counts. The hand test's reference step, the first real call with a picture, passed on 2026-12-24.
 
 ## Blocks and groups, as built (EDGEfactory 0.3.0)
 
@@ -271,7 +271,7 @@ The plan is below, "EDGEfx's blocks: the plan". EDGEfx gives other extensions no
 | Playing | Two CSS animations of eight steps, one along the row and one down the rows (`framed` in `src/webview/canvas.ts`). Two seconds for all 64. EDGEfx's session confirmed the order and the time: a sheet from words plays once over each particle's life, 2 seconds by default |
 | Effect, Change effect, Play in the game | In the catalogue with their ports and settings, taken from EDGEfx's `fx_create`, `fx_change` and `fx_play`. They run since 0.21.0, below |
 | Names | `nameIn` in `src/core/groups.ts`: a tool's own group lists its blocks without the tool's name, in the drawer and the Blocks view. In any other group, in the search on the paper and in a block's title it stays |
-| Not seen in a real call yet | An effect picture from EDGEfactory, with either service: the hand test makes the first. EDGEfx has made them with OpenAI. How well Google draws one is not known |
+| The first real calls | 2026-12-27, the owner's hand test: passed. Which service drew is not on record, so how well Google draws one is still not known |
 
 ## EDGEfx's blocks, the rest, as built (EDGEfactory 0.21.0)
 
@@ -354,7 +354,7 @@ Later: **Try again until yes**. A No that sends the picture back to be drawn aga
 | Part | How |
 |---|---|
 | Effect design | EDGEfx's words for a still, `designPrompt` in `src/core/sheet.ts`; made ready with one frame a side. A wire type of its own, `design`: a picture, clear where it is dark. Edit image and Upscale keep it one, and it goes into Effect as it is |
-| Animate effect | The design sent along on black, with words of our own, `animatePrompt`: keep the design, move so, and build up and fade out unless the motion says otherwise. **Not tried in a real call yet**: the hand test makes the first |
+| Animate effect | The design sent along on black, with words of our own, `animatePrompt`: keep the design, move so, and build up and fade out unless the motion says otherwise. The first real calls, 2026-12-27: the same design in both, moving as written |
 | The motion in the block | `writes` in `src/core/blocks.ts`: a setting typed in the block above its result, with the editor of a Text block |
 | Pick among several | Its input takes any number of wires (`evaluate` in `src/core/state.ts`). A choice is `block/take`, as it was in the file already. It asks again when anything it chooses among changes. One that cannot run says why and does not hold up the rest. A file wired in stands beside the results |
 | Words straight into an effect | Not a second way into Effect: **Effect picture** is that step, and it stays. So every picture that costs money is a block one can see |
@@ -400,7 +400,7 @@ Later: **Try again until yes**. A No that sends the picture back to be drawn aga
 | The plan | EDGEfab's own setting (`tripoPlan`), asked for once and kept with each result as it was when the model was begun |
 | The picture | Tripo's own of the model, kept beside it (`picture` of a value). F3c shows the model itself |
 | How far it is | `say` in a block's work: words on its line while it runs |
-| Not seen in a real call yet | All of it: the tests use a stand-in for Tripo, and the hand test makes the first call from here. EDGEfab has made the same calls since 2026-11-09 |
+| The first real calls | 2026-12-30, by EDGEweb's run: passed, 60 credits. A session's own tests use a stand-in for Tripo |
 
 ### F3c Seeing it, as built (EDGEfactory 0.29.0)
 
@@ -423,7 +423,7 @@ Later: **Try again until yes**. A No that sends the picture back to be drawn aga
 | How large a change is | As the picture given (`sizeLike`), between 1024 and 2048 on a side. Google takes a shape by name, so it gets the nearest of its 14 |
 | Its price before the picture is there | The runner tells a block what comes in, as far as it is known. While it is still to be made, the price is that of the largest, said as "up to", so what is agreed is never less than what is paid for the picture |
 | OpenAI's price at 2048 by 2048 | Not in its docs. EDGEfab's 5 pictures of that size took 3,568 tokens each at high quality, so $0.107. The other qualities are taken to grow alike: unverified |
-| Not seen in a real call yet | Edit image and Image to views, with either service: the hand test makes the first |
+| The first real calls | 2026-12-27, the owner's hand test: the views $0.116, and the change $0.120 with OpenAI and $0.067 with Google |
 
 ## EDGEfx's blocks: the plan (agreed with the owner 2026-12-25)
 
