@@ -210,6 +210,7 @@ window.addEventListener("message", (e: MessageEvent<ToPage>) => {
   else if (m.type === "refused") say(m.text);
   else if (m.type === "model") models.got(m.key, m.bytes, m.error);
   else if (m.type === "reveal") reveal(m.id);
+  else if (m.type === "changed") bringIn(m.ids);
   else if (m.type === "add") {
     flush();
     addBlock(m.kind);
@@ -915,6 +916,14 @@ function reveal(id: string): void {
   const a = clearArea();
   const box = boxOf(b);
   setView({ zoom: view.zoom, x: a.x + a.w / 2 - (b.x + box.w / 2) * view.zoom, y: a.y + a.h / 2 - (b.y + box.h / 2) * view.zoom });
+}
+
+/** Shows the whole pipeline when a block that an assistant added is out of sight. */
+function bringIn(ids: string[]): void {
+  if (drag) return;
+  const a = clearArea();
+  const out = (b: Box) => view.x + b.x * view.zoom < a.x || view.y + b.y * view.zoom < a.y || view.x + (b.x + b.w) * view.zoom > a.x + a.w || view.y + (b.y + b.h) * view.zoom > a.y + a.h;
+  if (pipeline?.blocks.some((b) => ids.includes(b.id) && out(boxOf(b)))) fit();
 }
 
 const inPaper = (e: { clientX: number; clientY: number }): Point => {

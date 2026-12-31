@@ -1,12 +1,14 @@
 // EDGEfactory's extension: the canvas (a custom editor on *.factory.json), the side bar's Pipelines,
 // Blocks and Properties, and their commands. What a pipeline is lives in src/core, with no VS Code in it.
 import * as vscode from "vscode";
+import { Assistant } from "./assistant";
 import { openPage } from "./browser";
 import { Catalogue } from "./catalogue";
 import { BlockKind } from "./core/blocks";
 import { CANVAS_VIEW_TYPE, CanvasProvider } from "./editor";
 import { clearKey } from "./keys";
 import { HOME, VIEW_PAGES, pageForTab, urlOf } from "./docsPages";
+import { openDoor } from "./door";
 import { askTripoPlan } from "./running";
 import { connectAssistant, installServer, registerWithEditor } from "./mcp";
 import { PropertiesView, showProperties } from "./properties";
@@ -29,6 +31,15 @@ export function activate(context: vscode.ExtensionContext): void {
   const chosen = blocks.onDidChangeSelection((e) => properties.choose(e.selection.find((r): r is BlockKind => typeof r !== "string")));
   // Not from an F5 window: the assistant's server stays the installed EDGEfactory's until a row of Connect an Assistant is picked.
   if (context.extensionMode !== vscode.ExtensionMode.Development) installServer(context.extensionPath, log);
+  // For an assistant's requests, which come from its MCP server (door.ts).
+  const assistant = new Assistant(canvas, pipelines, pipes);
+  let over = false;
+  let close: (() => void) | undefined;
+  openDoor(assistant.answers).then((shut) => (over ? shut() : (close = shut)), (err: Error) => log(`MCP: assistants cannot reach the pipelines of this window: ${err.message}`));
+  const door = new vscode.Disposable(() => {
+    over = true;
+    close?.();
+  });
   const command = (id: string, run: (...args: any[]) => unknown) => vscode.commands.registerCommand(id, run);
   /** The file a command is for: the row it was pressed on, or the tab in front. */
   const target = (uri?: vscode.Uri) => {
@@ -42,6 +53,8 @@ export function activate(context: vscode.ExtensionContext): void {
   context.subscriptions.push(
     catalogue,
     out,
+    assistant,
+    door,
     ...registerWithEditor(context.extension.packageJSON.version, log),
     pipelines,
     // A canvas behind another tab keeps its page: made again on each return, it would be seen to fill.

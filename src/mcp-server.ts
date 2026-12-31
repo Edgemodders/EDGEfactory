@@ -1,5 +1,6 @@
-// EDGEfactory's MCP server: an assistant looks at the blocks, and makes and changes the person's own. It works
-// on the blocks folder (src/blocks/files.ts); an open EDGEfactory sees the change at once. It runs no block: a
+// EDGEfactory's MCP server: an assistant looks at the blocks, makes and changes the person's own, and reads and
+// changes pipelines. Blocks it works on in their folder (src/blocks/files.ts); an open EDGEfactory sees the change at
+// once. Pipelines it asks the open EDGEfactory for (src/door.ts), which changes them on the canvas. It runs no block: a
 // script it writes runs only from a pipeline, after the person has allowed that exact script in EDGEfactory.
 // It needs no key and opens no port: stdin and stdout are the MCP channel, and logs go to stderr.
 // Built by esbuild.mjs into dist/mcp/edgefactory-mcp.cjs, one file. The shape follows EDGEfx's server.
@@ -16,18 +17,28 @@ import { BLOCK_KINDS, BlockKind, RUNNER_NAMES, findKinds } from "./core/blocks";
 import { addGroup, groupOf, groupsOf, place } from "./core/groups";
 import { OWN_OUTPUTS } from "./core/own";
 import { PORT_TYPES, PortType } from "./core/types";
+import { askWindow } from "./door";
 
 declare const __VERSION__: string;
 
 const files = new BlockFiles();
 const server = new McpServer({ name: "edgefactory", version: __VERSION__ }, {
-  instructions: "EDGEfactory is a canvas of blocks in VS Code that turns a concept into a game asset for Cyberpunk 2077 (PC). These tools look at its blocks and make new ones. Look with factory_blocks first: a block that does the job may be there.",
+  instructions: "EDGEfactory is a canvas of blocks in VS Code that turns a concept into a game asset for Cyberpunk 2077 (PC). These tools look at its blocks, make new ones, and lay out pipelines of blocks on the person's canvas. To build a pipeline: factory_blocks for the kinds and their ports, then one factory_edit with every block and wire. Look with factory_blocks before making a block: one that does the job may be there. The person sees each change at once and can undo it; running the pipeline is theirs.",
 });
 
 const answer = (act: () => unknown): CallToolResult => {
   try {
     files.load();
     return { content: [{ type: "text", text: JSON.stringify(act(), null, 1) }] };
+  } catch (err) {
+    return { isError: true, content: [{ type: "text", text: (err as Error).message }] };
+  }
+};
+
+/** The answer of the open EDGEfactory. */
+const window = async (call: string, args: { pipeline?: string }): Promise<CallToolResult> => {
+  try {
+    return { content: [{ type: "text", text: JSON.stringify(await askWindow(call, args)) }] };
   } catch (err) {
     return { isError: true, content: [{ type: "text", text: (err as Error).message }] };
   }
@@ -73,14 +84,19 @@ const brief = (k: BlockKind) => ({
 
 server.registerTool("factory_blocks", {
   title: "Look at EDGEfactory's blocks",
-  description: "Lists the blocks in EDGEfactory's block list, by words or all of them, with the groups. With `kind`, gives one block whole: its settings, its page, and for one of the person's own blocks its prompt or script, as factory_block_update takes them.",
+  description: "Lists the blocks in EDGEfactory's block list, by words or all of them, with the groups. With `kind`, gives one block whole: its settings, its page, and for one of the person's own blocks its prompt or script, as factory_block_update takes them. A list of kinds gives several.",
   inputSchema: {
     words: z.string().optional().describe("Words to find in a block's name, group or description"),
-    kind: z.string().optional().describe("One block's kind, such as text-to-image or own-name-ideas"),
+    kind: z.union([z.string(), z.array(z.string()).max(30)]).optional().describe("One block's kind, such as text-to-image or own-name-ideas, or a list of them"),
   },
   annotations: { readOnlyHint: true, openWorldHint: false },
 }, ({ words, kind }) => answer(() => {
   if (!kind) return { groups: groupsOf(files.layout, files.kinds).map((g) => ({ name: g.name, blocks: g.kinds.length, ...(g.hidden ? { hidden: true } : {}) })), blocks: findKinds(words ?? "").map(brief), ...(files.problems.length ? { notRead: files.problems } : {}) };
+  return typeof kind === "string" ? whole(kind) : kind.map(whole);
+}));
+
+/** One block whole. */
+function whole(kind: string): object {
   const k = files.kinds.find((x) => x.kind === kind);
   if (!k?.own) {
     if (!k && !kind.startsWith("own-")) throw new Error(`There is no block "${kind}". factory_blocks with no kind lists them.`);
@@ -88,7 +104,7 @@ server.registerTool("factory_blocks", {
   }
   const { block, code, page } = files.own(kind);
   return { kind, group: k ? groupOf(files.layout, k) : undefined, ...block, ...(block.prompt === undefined ? { code } : {}), page };
-}));
+}
 
 const id = z.string().describe("Small letters, digits and dashes");
 const parts = {
@@ -146,5 +162,47 @@ server.registerTool("factory_block_update", {
   if (group?.trim()) put(kind, group);
   return told(kind);
 }));
+
+const pipelineName = z.string().describe("A pipeline's name, or its file's full path when two have the same name");
+const wire = z.string().describe('From an output to an input: "b1.text -> b2.prompt"');
+
+server.registerTool("factory_read", {
+  title: "Look at pipelines",
+  description: [
+    "With nothing named, lists the person's pipelines, the open ones first. With `pipeline`, gives it whole: each block with its id, kind, place, the settings that are not the kind's own, the needed inputs that have no wire (notWired), what is wrong with it (problems), and the wires.",
+    "For an open pipeline each block also has its state (idle: not run yet; waiting; running; pick: waits for the person's choice; done; stale: out of date; failed; skipped), what it lacks (missing), and its newest results in words, with the one that goes on (goesOn). `holds` is a pipeline inside a block.",
+    "Needs EDGEfactory open in VS Code.",
+  ].join("\n"),
+  inputSchema: { pipeline: pipelineName.optional() },
+  annotations: { readOnlyHint: true, openWorldHint: false },
+}, (args) => window("read", args));
+
+server.registerTool("factory_edit", {
+  title: "Build or change a pipeline",
+  description: [
+    "Changes a pipeline on the person's canvas, or makes a new one: all of it in one batch, made whole or not at all. The canvas opens and shows it, and the person takes the whole batch back with one Ctrl+Z. It runs nothing and costs nothing.",
+    "The parts are done in this order, whichever are given: remove, disconnect, add, set, connect, order, move. Give every block and wire of a job in one call. Leave out x and y: new blocks are laid out by their wires.",
+    "Look up kinds, ports and settings with factory_blocks first, and read a pipeline before changing it: the person may have changed it. The answer is the pipeline as it is now; notWired, missing and problems say what is still to do. What only the person has, such as a file or a project folder they did not name, leave for them and say so.",
+    "Needs EDGEfactory open in VS Code.",
+  ].join("\n"),
+  inputSchema: {
+    pipeline: pipelineName.optional().describe("The pipeline to change: its name, or its file's full path when two have the same name. Leave out with `new`"),
+    new: z.object({ name: z.string(), folder: z.string().optional().describe("A folder that is there, by its full path. Default: the Desk, EDGEfactory's own place for work outside a project") }).optional().describe("Makes a pipeline first, and puts the blocks in it"),
+    inside: z.array(z.string()).optional().describe("To change a pipeline inside a block (`holds` in factory_read): the ids of the blocks on the way to it"),
+    remove: z.array(z.string()).optional().describe("Ids of blocks to take out, with their wires. Their results stay on disk"),
+    disconnect: z.array(wire).optional().describe("Wires to take off"),
+    add: z.array(z.object({
+      as: z.string().optional().describe("A name for it in the rest of this call, such as `words`; the answer says its id"),
+      kind: z.string().describe("From factory_blocks, or a pipeline's kind from factory_read, to use that pipeline as a block"),
+      settings: z.record(z.string(), z.unknown()).optional().describe("Only those that differ from the kind's own. A file or folder is a full path"),
+      x: z.number().optional(), y: z.number().optional(),
+    })).max(200).optional().describe("Blocks to add"),
+    set: z.array(z.object({ block: z.string(), settings: z.record(z.string(), z.unknown()).describe("Only these change; null puts one back to the kind's own") })).optional().describe("Settings to change"),
+    connect: z.array(wire).optional().describe("Wires to add. An input that takes one wire lets go of the one it has"),
+    order: z.array(z.object({ into: z.string().describe("The input, such as b3.references"), from: z.array(z.string()).describe("Every output wired into it, in the new order") })).optional().describe("The order of the wires into an input that takes several, such as Image 1 and Image 2"),
+    move: z.array(z.object({ block: z.string(), x: z.number(), y: z.number() })).optional().describe("New places on the paper, in pixels; a block is 240 wide"),
+  },
+  annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
+}, (args) => window("edit", args));
 
 void server.connect(new StdioServerTransport()).then(() => process.stderr.write(`[edgefactory-mcp] ${__VERSION__}, blocks in ${files.folder}\n`));

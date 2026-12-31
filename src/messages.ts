@@ -131,6 +131,8 @@ export type ToPage =
   | { type: "state"; progress?: Progress; blocks: Record<string, BlockView>; from?: string }
   /** Goes to a block, such as one with an error. */
   | { type: "reveal"; id: string }
+  /** An assistant changed the pipeline: blocks it added are brought into view. */
+  | { type: "changed"; ids: string[] }
   /** Every block kind there is, and the groups to list them in. With no groups of pipelines, they are still being looked for. */
   | { type: "catalogue"; kinds: readonly BlockKind[]; groups: Groups; pipes: { kinds: readonly BlockKind[]; groups?: Groups; /** Those that cannot be on this canvas: itself, and any that holds it. */ barred?: string[] } }
   | { type: "drawer"; drawer: Drawer }

@@ -605,9 +605,9 @@ Built in this order, each step with its hand test. Project: Pack comes in here, 
 | The object in the block | `src/run/glb.ts`: the model to look at, with the picture on those parts. An impression: the game's own light and shine are in the Shadow Box |
 | Tried with the real REDbridge | A prop of six parts from a Tripo model: all six in 64 to 75 s, one in 34 s, each with its own bumps |
 
-## F5 Agents: the plan (written 2026-12-31, not agreed yet)
+## F5 Agents: the plan (agreed with the owner on 2026-12-31)
 
-The owner asked for this plan on 2026-12-31. Nothing in it is built. The questions at its end are the owner's.
+The owner asked for this plan and agreed it the same day, with the three answers proposed at its end. Step 1 is built: "F5 step 1, as built" below.
 
 **Goal:** the creator tells an assistant (Claude Code, Codex and the others of Connect an Assistant) what they want, and it lays out the pipeline on the canvas, runs it, looks at the results and picks. The creator watches it happen and can change or undo any of it.
 
@@ -653,13 +653,26 @@ The assistant starts EDGEfactory's MCP server as a program of its own, outside V
 
 Not in it: an assistant of EDGEfactory's own inside VS Code. The creator uses the one they have.
 
-### Questions for the owner
+### The owner's answers
 
-| # | Question | Proposed |
+| # | Question | Agreed |
 |---|---|---|
 | 1 | May an assistant's run write into a project or the game at all? | Yes, after a question in the editor each time. This goes for the Shadow Box too, which until now writes its one file only when the creator runs it: the yes to that question is then the creator running it |
 | 2 | Is it right that editing and running need EDGEfactory open in VS Code? | Yes: one way to do things, and the creator sees it happen |
 | 3 | May an assistant change a pipeline with no question, as the design says? | Yes: it shows on the canvas and Ctrl+Z takes it back. Auto-save keeps it, as it does a change by hand |
+
+### F5 step 1: reading and editing, as built (EDGEfactory 0.34.0)
+
+| Part | Where | What |
+|---|---|---|
+| The way in | `src/door.ts` | Both ends of the named pipe, with no VS Code imports. One request a connection, a line of JSON each way. Each window's file is `%LOCALAPPDATA%\EDGEfactory\windows\<process>-<random>.json`; one left by a process that is gone is removed when the next window opens |
+| Which window | `askWindow` in it | Every window says which pipelines it has open and when it was last in front |
+| A request as changes | `src/core/assist.ts` | `plan` makes the page's own `Op`s of it, tried on a copy, so it is made whole or not at all. `described` is a pipeline as an assistant reads it. A wire is `"b1.text -> b2.prompt"` |
+| Places | `layOut` in it | A column for each step of the wires, a row as straight as it can be. For blocks put between two, those from the second on move to the right |
+| In the window | `src/assistant.ts`, `changeFor` and `told` in `src/editor.ts` | The change goes through the same way as one from the page, so undo, auto-save and an open tab's drawing are the same. The canvas fits its view when a new block would be out of sight |
+| The tools | `src/mcp-server.ts` | `factory_read`, `factory_edit`; `factory_blocks` takes a list of kinds, to look up a pipeline's worth in one call |
+
+What differs from the plan: `factory_read` tells a block's results in words. The pictures come with step 2, where picking needs them. **Live** in Play in the game cannot be turned on by an assistant: it plays each new effect with no question, so it would go round the owner's first answer.
 
 ## Later phases: what each builds on
 
@@ -668,7 +681,7 @@ Not in it: an assistant of EDGEfactory's own inside VS Code. The creator uses th
 | F2 Running | F1's core and catalogue | Built: "F2, as built" above |
 | F3 Images to a model | F2's runner and takes | Edit, Upscale, Image to views (try an image model asked for a sheet first), Image to 3D with Tripo (EDGEfab already calls it: read how, don't duplicate its terms handling), each take's licence record |
 | F4 Into the game | F3's model | Its plan is above; steps 1 to 4 are built, but for Game materials |
-| F5 Agents | The core with no VS Code imports, and the server of 0.3.0 | Its plan is above, not agreed yet. Looking at blocks, making them and Connect an Assistant are done |
+| F5 Agents | The core with no VS Code imports, and the server of 0.3.0 | Its plan is above, agreed 2026-12-31. Step 1 is built; next `factory_run` and `factory_pick` |
 | F6 Tool blocks | The catalogue as data; what EDGEfx's, EDGEfab's and EDGEmat's blocks needed | The design's "Blocks from the other tools" (agreed 2026-12-26): the form of a tool's own block descriptions, EDGEfx's blocks moved to it, then `request` issues |
 
 ## Notes from the design talk (2026-12-23)

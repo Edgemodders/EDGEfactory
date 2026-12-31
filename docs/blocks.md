@@ -35,20 +35,7 @@ EDGEfactory's own blocks can have another name, description and page too, on thi
 
 ## Blocks of your own
 
-An assistant makes a block from your description, over MCP. **Connect an Assistant (MCP)...** in the Blocks view's **...** menu has a **Connect** row for each assistant found on this PC, with whether it is connected already; a row to copy each one's command or entry; and a JSON entry for any other client. The server runs on this PC when the assistant starts it, and talks to that assistant only: it opens no port and has no keys.
-
-| Assistant | How **Connect** adds EDGEfactory |
-|---|---|
-| Claude Code, Codex | With the assistant's own command. It is also found in the folder its installer puts it in |
-| Claude Desktop, Gemini CLI, Cursor, Windsurf, OpenCode | With an entry in the app's own settings file. The row says which file. Everything else in it stays, and a copy of the file as it was is kept beside it. A file with comments in it, or one that cannot be written, is left as it is, and you can copy the entry instead |
-
-Nothing is changed before you pick a row. Start the assistant again afterwards.
-
-| Tool | What it does |
-|---|---|
-| `factory_blocks` | Lists the blocks and groups, or gives one block whole |
-| `factory_block_create` | Makes a block, in a group you name or in **My Blocks** |
-| `factory_block_update` | Changes one of your own blocks. The version before is kept, the newest 20. EDGEfactory's own blocks cannot be changed |
+An assistant makes a block from your description, and changes it later: connect one with **Connect an Assistant (MCP)...** in the Blocks view's **...** menu ([Working with an assistant](assistants.html)). The version before each change is kept, the newest 20.
 
 A block of your own does one of two things:
 

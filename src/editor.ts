@@ -7,6 +7,7 @@ import { openPage } from "./browser";
 import * as crypto from "node:crypto";
 import * as path from "node:path";
 import { Catalogue } from "./catalogue";
+import { Planned, Request, described, plan } from "./core/assist";
 import { PIPELINE_PREFIX, blockKind } from "./core/blocks";
 import { Moved, embedded, knowEmbedded, outsideOf, pipelineAt } from "./core/embedded";
 import { fileOfKind, sameFile } from "./core/pipes";
@@ -14,7 +15,7 @@ import { readQuick } from "./core/quick";
 import { deskNameProblem, putOnDesk } from "./desk";
 import { Pipes } from "./pipes";
 import { Op, applyOpsAt, heldBetween, readClip, replaceOps, sharedPorts } from "./core/ops";
-import { FILE_ENDING, Pipeline, findBlock, highestId, nextId, parsePipeline, serializePipeline, titleOf } from "./core/pipeline";
+import { FILE_ENDING, Pipeline, findBlock, highestId, newPipeline, nextId, parsePipeline, serializePipeline, titleOf } from "./core/pipeline";
 import { settingOf } from "./core/settings";
 import { Groups, ToExtension, ToPage } from "./messages";
 import { resultsFolder } from "./run/store";
@@ -23,6 +24,8 @@ import { Canvas, Place, Run, Runs, Wanted } from "./running";
 export const CANVAS_VIEW_TYPE = "edgefactory.canvas";
 const DRAWER_KEY = "edgefactory.drawer";
 const QUICK_KEY = "edgefactory.quick";
+/** How many of a block's results an assistant is told of, the newest. */
+const RESULTS_TOLD = 6;
 
 export class CanvasProvider implements vscode.CustomTextEditorProvider {
   private readonly sessions = new Set<CanvasSession>();
@@ -82,6 +85,26 @@ export class CanvasProvider implements vscode.CustomTextEditorProvider {
   private canvasOf(file: vscode.Uri): CanvasSession | undefined {
     const its = [...this.sessions].filter((s) => sameFile(s.document.uri.fsPath, file.fsPath));
     return its.find((s) => s.panel.active) ?? its[0];
+  }
+
+  /** The files of the pipelines open on a canvas, the one last in front first. */
+  open(): string[] {
+    const all = [...this.sessions].sort((a, b) => Number(b === this.last) - Number(a === this.last));
+    return [...new Set(all.map((s) => s.document.uri).filter((u) => u.scheme === "file").map((u) => u.fsPath))];
+  }
+
+  /** A pipeline's canvas, for an assistant; none when it is not open. */
+  canvas(file: string): CanvasSession | undefined {
+    return this.canvasOf(vscode.Uri.file(file));
+  }
+
+  /** The same, opened when it is not, without taking the keyboard from where the person is. */
+  async show(file: string): Promise<CanvasSession> {
+    const uri = vscode.Uri.file(file);
+    await vscode.commands.executeCommand("vscode.openWith", uri, CANVAS_VIEW_TYPE, { preserveFocus: true, preview: false });
+    const canvas = this.canvasOf(uri);
+    if (!canvas) throw new Error("VS Code did not open the pipeline's canvas");
+    return canvas;
   }
 
   /** Make Pipeline, from the canvas's right-click menu. */
@@ -439,6 +462,39 @@ class CanvasSession implements Canvas {
     if (tries <= 1) throw new Error("VS Code did not take the change to the file");
     await new Promise((r) => setTimeout(r, 100));
     return this.edit(ops, scope, moved, tries - 1);
+  }
+
+  /** Makes what an assistant asks for, as one change that one undo takes back, and shows it. */
+  async changeFor(request: Request): Promise<Planned> {
+    let made: Planned = { ops: [], added: [] };
+    const scope = request.inside ?? [];
+    if (!pipelineAt(this.pipeline() ?? newPipeline(""), scope)) throw new Error(this.pipeline() ? `There is no embedded pipeline at ${scope.join(" > ")}` : "The pipeline's file cannot be read. The person can put it right with Open as Text");
+    await this.write(() => {
+      made = plan(this.pipeline()!, request, this.run.store.highestBlock(), (file) => this.relative(path.normalize(file)));
+      return { ops: made.ops };
+    }, scope);
+    if (!made.ops.length) return made;
+    void this.drawn.then(() => this.queue(() => {
+      if (scope.join() !== this.scope.join()) this.enter(scope);
+      this.post({ type: "changed", ids: made.added.map((a) => a.id) });
+    }));
+    return made;
+  }
+
+  /** The pipeline, and how each block stands, for an assistant. */
+  told(): Record<string, unknown> {
+    const { pipeline, error } = this.read();
+    if (!pipeline) throw new Error(`The pipeline cannot be read: ${error}`);
+    const { blocks } = this.run.views((file) => file);
+    return described(pipeline, (b) => {
+      const v = blocks[b.id];
+      if (!v) return {};
+      const results = v.takes.slice(-RESULTS_TOLD).map((t) => ({ id: t.id, ...(t.text ? { text: t.text.slice(0, 600) } : {}), ...(t.about.length ? { made: t.about } : {}) }));
+      return {
+        state: v.status, ...(v.missing ? { missing: v.missing } : {}), ...(v.failure ? { error: v.failure } : {}), ...(v.waits ? { waits: v.waits } : {}), ...(v.verdict ? { verdict: v.verdict } : {}),
+        ...(results.length ? { results, ...(v.takes.length > results.length ? { resultsInAll: v.takes.length } : {}), goesOn: v.take } : {}),
+      };
+    });
   }
 
   /** Opens a pipeline block's pipeline, showing what the block made in the run shown here. An embedded one opens in this tab. */

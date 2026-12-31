@@ -6,11 +6,12 @@
 // second part, `blocks`, makes a group, drags a block into it, hides one, writes a block's page, and has an
 // assistant make a block over MCP, which is then allowed and run. The third, `pipes`, drops a pipeline onto another as a
 // block, changes it, and puts pipelines in a group. The fifth, `judge`, has a model choose between pictures;
-// the last, `models`, makes a 3D model with a stand-in for Tripo and turns models in their blocks. Never the installed VS Code, and never this
+// `models` makes a 3D model with a stand-in for Tripo and turns models in their blocks, `props` puts one in a
+// project, and in `assist` an assistant builds a pipeline over MCP. Never the installed VS Code, and never this
 // user's own blocks. From EDGEfx's tools/smoke/smoke.mjs.
 //
 //   npm run package && npm run smoke              every part
-//   node tools/smoke/smoke.mjs blocks             one of them (canvas, blocks, pipes, embedded, judge, models), each about a minute or less
+//   node tools/smoke/smoke.mjs blocks             one of them (canvas, blocks, pipes, quick, embedded, judge, models, props, assist), each about a minute or less
 //
 // Environment: EFT_CODE (a Code.exe that is not the one in use; default the newest build in .vscode-test/
 // here or in the EDGEdeck repo beside this one). Everything it writes is in .vscode-test/smoke
@@ -33,7 +34,7 @@ const vsix = path.join(repo, `${pkg.name}-${pkg.version}.vsix`);
 if (!fs.existsSync(vsix)) throw new Error(`${path.basename(vsix)} is missing: run npm run package first.`);
 
 const PART = process.argv[2];
-if (!['canvas', 'blocks', 'pipes', 'embedded', 'judge', 'models', 'props'].includes(PART)) throw new Error('Which part: canvas, blocks, pipes, embedded, judge, models or props? npm run smoke runs them all.');
+if (!['canvas', 'blocks', 'pipes', 'quick', 'embedded', 'judge', 'models', 'props', 'assist'].includes(PART)) throw new Error('Which part: canvas, blocks, pipes, quick, embedded, judge, models, props or assist? npm run smoke runs them all.');
 const T = path.join(repo, '.vscode-test', 'smoke', PART);
 // Only a folder an earlier run made is cleared: it has this mark in it.
 const MARK = path.join(T, 'made-by-edgefactory-smoke');
@@ -218,7 +219,7 @@ const pack = async ({ project, add, into }) => {
 };
 exports.activate = () => ({ apiVersion: 1, packsAnyProject: true, pack, project: () => undefined, bridge: () => (++asked > 3 ? client : undefined) });`);
 
-const PORT = { canvas: 9341, blocks: 9343, pipes: 9345, embedded: 9347, judge: 9349, models: 9351, props: 9353 }[PART]; // one each: two parts may run side by side
+const PORT = { canvas: 9341, blocks: 9343, pipes: 9345, embedded: 9347, judge: 9349, models: 9351, props: 9353, assist: 9355, quick: 9357 }[PART]; // one each: two parts may run side by side
 const code = spawn(CODE, [work, '--new-window', ...dirs, `--remote-debugging-port=${PORT}`, '--skip-welcome', '--skip-release-notes', '--disable-workspace-trust',
   '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows'], { env, stdio: 'ignore' });
 
@@ -367,6 +368,14 @@ try {
   check(await until(async () => (await blockRows()) === 'Inputs, Images, 3D, EDGEfab, EDGEmat, EDGEfx, Game, Flow'), `Collapse All leaves the groups: ${await blockRows()}`);
   await press(`${pane}.querySelector('.action-label[aria-label^="Expand All"]')`);
   check(await until(async () => /^Inputs, Text, .*Image to 3D/.test(await blockRows())), 'Expand All opens every group');
+  /** Asks the MCP server the extension put in its place, as an assistant's client does. */
+  const serverAt = path.join(env.LOCALAPPDATA, 'EDGEfactory', 'server', 'edgefactory-mcp.cjs');
+  const tell = (name, args) => new Promise((ok, no) => {
+    const child = spawn(process.execPath, [serverAt], { env, stdio: ['pipe', 'pipe', 'ignore'] });
+    let text = '';
+    child.stdout.on('data', (d) => { for (const l of (text += d).split('\n').slice(0, -1)) { const m = JSON.parse(l); if (m.id === 2) { child.kill(); (m.result?.isError ? no : ok)(m.result?.isError ? new Error(m.result.content[0].text) : JSON.parse(m.result.content[0].text)); } } });
+    for (const m of [{ id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'smoke', version: '1' } } }, { method: 'notifications/initialized' }, { id: 2, method: 'tools/call', params: { name, arguments: args } }]) child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', ...m })}\n`);
+  });
   if (PART === 'canvas') {
   check(await press("[...document.querySelectorAll('.sidebar .monaco-button')].find((b) => /New Pipeline/.test(b.innerText))"), 'New Pipeline...');
   await until(() => win.run("!!document.activeElement?.closest('.quick-input-widget')"));
@@ -781,13 +790,6 @@ try {
   await until(() => win.run("!document.querySelector('.tab')"));
 
   // An assistant makes a block, over MCP, with the server the extension put in its place.
-  const serverAt = path.join(env.LOCALAPPDATA, 'EDGEfactory', 'server', 'edgefactory-mcp.cjs');
-  const tell = (name, args) => new Promise((ok, no) => {
-    const child = spawn(process.execPath, [serverAt], { env, stdio: ['pipe', 'pipe', 'ignore'] });
-    let text = '';
-    child.stdout.on('data', (d) => { for (const l of (text += d).split('\n').slice(0, -1)) { const m = JSON.parse(l); if (m.id === 2) { child.kill(); (m.result?.isError ? no : ok)(m.result?.isError ? new Error(m.result.content[0].text) : JSON.parse(m.result.content[0].text)); } } });
-    for (const m of [{ id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'smoke', version: '1' } } }, { method: 'notifications/initialized' }, { id: 2, method: 'tools/call', params: { name, arguments: args } }]) child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', ...m })}\n`);
-  });
   const script = (word) => `export default async ({ inputs }) => ({ names: "${word} " + inputs.about.text });`;
   const { kind } = await tell('factory_block_create', { title: 'Name ideas', description: 'Names for a prop, from a few words about it.', group: 'Words', inputs: [{ id: 'about', title: 'About', accepts: ['text'] }], outputs: [{ id: 'names', title: 'Names', type: 'text' }], code: script('The First'), page: '# Name ideas\n\nGives a name.' });
   check(await until(async () => /Words, Name ideas/.test(await blockRows())), 'a block an assistant makes over MCP shows in the list by itself, in its new group');
@@ -906,14 +908,39 @@ try {
   }
   const pipesPane = "[...document.querySelectorAll('.sidebar .pane')].find((p) => /^pipelines$/i.test(p.querySelector('.pane-header .title')?.innerText ?? ''))";
   const pipeRow = (name) => `[...${pipesPane}.querySelectorAll('.monaco-list-row')].find((e) => e.querySelector('.label-name')?.innerText === '${name}')`;
-  if (PART === 'pipes') {
-  // A pipeline as a block: the Pipelines drawer, its ports, and the file it is written as.
+  // What the parts pipes and quick both start from: two pipelines, and a group in the Pipelines view with one of them.
   const innerFile = path.join(work, 'inner.factory.json');
   const innerOf = (extra = []) => JSON.stringify({ format: 1, name: 'inner', blocks: [['b1', 'text', 0, 0, { text: 'a crate' }], ['b2', 'text-to-image', 320, 0, {}], ['b3', 'upscale', 640, 0, {}], ...extra].map(([id, kind, x, y, settings]) => ({ id, kind, x, y, settings })), wires: [['b1.text', 'b2.prompt'], ['b2.image', 'b3.image']].map(([a, b]) => ({ from: ends(a), to: ends(b) })) });
-  fs.writeFileSync(innerFile, innerOf());
   const outerFile = path.join(work, 'outer.factory.json');
-  fs.writeFileSync(outerFile, JSON.stringify({ format: 1, name: 'outer', blocks: [], wires: [] }));
+  const twoFiles = () => { fs.writeFileSync(innerFile, innerOf()); fs.writeFileSync(outerFile, JSON.stringify({ format: 1, name: 'outer', blocks: [], wires: [] })); };
   const hover = async (find) => { const p = await until(() => boxOf(find)); if (p) await mouse('mouseMoved', p.x, p.y); await wait(300); };
+  const inMenu = (words) => `[document, ...[...document.querySelectorAll('.shadow-root-host')].map((h) => h.shadowRoot)].flatMap((r) => [...(r?.querySelectorAll('.monaco-menu .action-label') ?? [])]).find((e) => e.innerText.trim() === '${words}')`;
+  const fromMenu = async (at, words) => { await mouse('mouseMoved', at.x, at.y); for (const t of ['mousePressed', 'mouseReleased']) await mouse(t, at.x, at.y, { button: 'right' }); await until(() => boxOf(inMenu(words))); await wait(400); return press(inMenu(words)); }; // a menu takes no press while it opens
+  const tab = (name) => press(`[...document.querySelectorAll('.tab')].find((t) => t.innerText.startsWith('${name}'))`);
+  const pipeRows = () => win.run(`[...${pipesPane}.querySelectorAll('.monaco-list-row .label-name')].map((e) => e.innerText).join(', ')`);
+  const kits = async () => {
+    await hover(`${pipesPane}.querySelector('.pane-header')`);
+    await press(`${pipesPane}.querySelector('.pane-header .action-label[aria-label*="New Group"]')`);
+    await until(() => win.run("!!document.activeElement?.closest('.quick-input-widget')"));
+    await win.send('Input.insertText', { text: 'Kits' });
+    await wait(300);
+    await key('Enter');
+    check(await until(async () => /^Kits, /.test(await pipeRows())), `New Group... on the Pipelines view makes a group: ${await pipeRows()}`);
+    const inKits = () => win.run(`${pipeRow('inner')}?.getAttribute('aria-level') === '2' && ${pipeRow('outer')}?.getAttribute('aria-level') === '1'`);
+    check(!(await inKits()), 'before the drag, every pipeline is in no group');
+    const [pFrom, pTo] = [await boxOf(pipeRow('inner')), await boxOf(pipeRow('Kits'))];
+    await win.send('Input.setInterceptDrags', { enabled: true });
+    dragged = undefined;
+    await drag(pFrom, { x: pFrom.x + 5, y: pFrom.y - 15 });
+    const pData = await until(() => dragged);
+    for (const type of ['dragEnter', 'dragOver', 'dragOver', 'drop']) { await win.send('Input.dispatchDragEvent', { type, ...pTo, data: pData }); await wait(150); }
+    await drop(pTo);
+    await win.send('Input.setInterceptDrags', { enabled: false });
+    check(await until(async () => /^Kits, inner, /.test(await pipeRows()) && (await inKits())), `a pipeline is dragged into it: ${await pipeRows()}`);
+  };
+  if (PART === 'pipes') {
+  twoFiles();
+  // A pipeline as a block: the Pipelines drawer, its ports, and the file it is written as.
   // The first canvas of a window, from the press on: how long it is empty.
   await until(() => boxOf(pipeRow('inner')));
   await win.run(`(() => { window.lines = 0; const p = ${pipesPane}; const go = () => { if (p.querySelector('.monaco-progress-container.active')) window.lines++; requestAnimationFrame(go); }; go(); return 1; })()`);
@@ -992,25 +1019,7 @@ try {
   check(await until(() => win.run("/^inner/.test(document.querySelector('.tab.active')?.innerText ?? '')")), 'a double-click on it opens the pipeline');
   await key('w', 2);
   // Groups of pipelines in the Pipelines view, and in the drawer.
-  await hover(`${pipesPane}.querySelector('.pane-header')`);
-  await press(`${pipesPane}.querySelector('.pane-header .action-label[aria-label*="New Group"]')`);
-  await until(() => win.run("!!document.activeElement?.closest('.quick-input-widget')"));
-  await win.send('Input.insertText', { text: 'Kits' });
-  await wait(300);
-  await key('Enter');
-  const pipeRows = () => win.run(`[...${pipesPane}.querySelectorAll('.monaco-list-row .label-name')].map((e) => e.innerText).join(', ')`);
-  check(await until(async () => /^Kits, /.test(await pipeRows())), `New Group... on the Pipelines view makes a group: ${await pipeRows()}`);
-  const inKits = () => win.run(`${pipeRow('inner')}?.getAttribute('aria-level') === '2' && ${pipeRow('outer')}?.getAttribute('aria-level') === '1'`);
-  check(!(await inKits()), 'before the drag, every pipeline is in no group');
-  const [pFrom, pTo] = [await boxOf(pipeRow('inner')), await boxOf(pipeRow('Kits'))];
-  await win.send('Input.setInterceptDrags', { enabled: true });
-  dragged = undefined;
-  await drag(pFrom, { x: pFrom.x + 5, y: pFrom.y - 15 });
-  const pData = await until(() => dragged);
-  for (const type of ['dragEnter', 'dragOver', 'dragOver', 'drop']) { await win.send('Input.dispatchDragEvent', { type, ...pTo, data: pData }); await wait(150); }
-  await drop(pTo);
-  await win.send('Input.setInterceptDrags', { enabled: false });
-  check(await until(async () => /^Kits, inner, /.test(await pipeRows()) && (await inKits())), `a pipeline is dragged into it: ${await pipeRows()}`);
+  await kits();
   // The canvas is in front again.
   await openPage();
   const drawerGroups = () => ask("[...d.querySelectorAll('#palette .group')].map((g) => g.textContent).join(', ')");
@@ -1099,8 +1108,6 @@ try {
   await key('w', 2);
   await openPage();
   await until(async () => (await count('.block')) === 2);
-  const inMenu = (words) => `[document, ...[...document.querySelectorAll('.shadow-root-host')].map((h) => h.shadowRoot)].flatMap((r) => [...(r?.querySelectorAll('.monaco-menu .action-label') ?? [])]).find((e) => e.innerText.trim() === '${words}')`;
-  const fromMenu = async (at, words) => { await mouse('mouseMoved', at.x, at.y); for (const t of ['mousePressed', 'mouseReleased']) await mouse(t, at.x, at.y, { button: 'right' }); await until(() => boxOf(inMenu(words))); await wait(400); return press(inMenu(words)); }; // a menu takes no press while it opens
   const titles = () => ask("[...d.querySelectorAll('.block .title')].map((e) => e.innerText).sort().join(', ')");
   await fromMenu(await at(block(fileId, '.title')), 'Copy');
   await wait(300);
@@ -1213,7 +1220,6 @@ try {
     log('note', `${what}: ${frames.length} pictures of the window, red in each: ${seen.join(' ')}`);
     return seen.every((n) => n < 5);
   };
-  const tab = (name) => press(`[...document.querySelectorAll('.tab')].find((t) => t.innerText.startsWith('${name}'))`);
   await ask('d.defaultView.stays = 1');
   await press(pipeRow('inner'));
   await until(() => win.run("/^inner/.test(document.querySelector('.tab.active')?.innerText ?? '')"));
@@ -1225,9 +1231,13 @@ try {
   await wait(500);
   check(await film('open', () => press(pipeRow('outer'))), 'nor does opening one');
 
+  }
+  if (PART === 'quick') {
+  twoFiles();
+  fs.mkdirSync(path.join(env.LOCALAPPDATA, 'EDGEfactory', 'desk'), { recursive: true }); // a file dialog takes no folder that is not there
+  await until(() => boxOf(pipeRow('outer')));
+  await kits();
   // The other image service: its own settings show in place of OpenAI's, and it is the one asked.
-  await key('w', 2);
-  await until(() => win.run("!document.querySelector('.tab')"));
   fs.writeFileSync(path.join(work, 'google.factory.json'), JSON.stringify({ format: 1, name: 'google', blocks: [{ id: 'b1', kind: 'text', x: 0, y: 0, settings: { text: 'a crate' } }, { id: 'b2', kind: 'text-to-image', x: 320, y: 0, settings: {} }], wires: [{ from: ends('b1.text'), to: ends('b2.prompt') }] }));
   await until(() => boxOf(pipeRow('google')));
   await press(pipeRow('google'));
@@ -1736,6 +1746,57 @@ try {
   check(shown?.editor === 'EDGEfactory' && /crate_three\.ent$/.test(shown.args[0][0].entity) && path.basename(shown.args[1].files[0]) === 'edgefactory_preview.archive' && /crate_three\.mesh/.test(box.packed) && /stone\.mi/.test(box.packed) && !/crate_two/.test(box.packed) && !fs.existsSync(shown.args[1].files[0]), 'its own files and its material\'s only, in the one archive, which is not left behind');
   await shoot('shadow-box.png');
   game.close();
+  }
+  // An assistant builds a pipeline and changes it, over MCP, on the canvas.
+  if (PART === 'assist') {
+  const mine = path.join(work, 'mine.factory.json');
+  fs.writeFileSync(mine, JSON.stringify({ format: 1, name: 'mine', blocks: [{ id: 'b1', kind: 'text', x: 0, y: 0, settings: { text: 'a crate' } }], wires: [] }));
+  const listed = await until(async () => { const r = await tell('factory_read', {}); return r.pipelines.some((p) => p.name === 'mine') && r; });
+  check(listed && !listed.pipelines.some((p) => p.open), `an assistant sees the pipelines: ${JSON.stringify(listed?.pipelines)}`);
+  const closed = await tell('factory_read', { pipeline: 'mine' });
+  check(closed.open === false && closed.blocks[0].settings.text === 'a crate', 'and reads one that is not open');
+  const mod = path.join(work, 'Mod');
+  fs.mkdirSync(mod);
+  const made = await tell('factory_edit', {
+    new: { name: 'drum' },
+    add: [{ as: 'words', kind: 'text', settings: { text: 'a rusty oil drum' } }, { as: 'picture', kind: 'text-to-image' }, { as: 'views', kind: 'image-to-views' }, { as: 'model', kind: 'image-to-3d' }, { as: 'prop', kind: 'edgefab-make-prop' }, { as: 'mod', kind: 'project', settings: { folder: mod } }, { as: 'into', kind: 'add-to-project' }],
+    connect: ['words.text -> picture.prompt', 'picture.image -> views.image', 'views.views -> model.image', 'model.model -> prop.model', 'prop.prop -> into.prop', 'mod.project -> into.project'],
+  });
+  const onDesk = path.join(env.LOCALAPPDATA, 'EDGEfactory', 'desk', 'drum.factory.json');
+  check(made.added.length === 7 && made.file.toLowerCase() === onDesk.toLowerCase() && made.blocks.every((b) => !b.problems && !b.notWired), `an assistant makes a pipeline from a description, on the Desk: ${made.file}`);
+  check(await openPage() && await until(async () => (await count('.block')) === 7) && (await count('.block.wrong')) === 0, 'its canvas opens with the seven blocks, none wrong');
+  const area = "(() => { const a = d.getElementById('paper').getBoundingClientRect(); const left = d.getElementById('palette').getBoundingClientRect().right; return [...d.querySelectorAll('.block')].every((b) => { const r = b.getBoundingClientRect(); return r.left >= left - 1 && r.right <= a.right + 1 && r.top >= a.top - 1 && r.bottom <= a.bottom + 1; }); })()";
+  check(await until(() => ask(area)), 'every block is in view');
+  const lie = () => ask("(() => { const all = [...d.querySelectorAll('.block')].map((b) => b.getBoundingClientRect()); return all.some((a, i) => all.some((b, j) => i < j && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom)); })()");
+  check(!(await lie()), 'and none lies on another');
+  await shoot('built.png');
+  await click(...Object.values(await at(q('#paper'), 0.6, 0.97)));
+  await key('z', 2);
+  check(await until(async () => (await count('.block')) === 0), 'one Ctrl+Z takes the whole batch away');
+  await key('y', 2);
+  check(await until(async () => (await count('.block')) === 7), 'and Ctrl+Y brings it back');
+  check(await until(() => JSON.parse(fs.readFileSync(onDesk, 'utf8')).blocks.length === 7), 'it is saved');
+
+  // The person runs the first two; the assistant reads how they stand, and goes on from there.
+  const id = Object.fromEntries(made.added.map((a) => [a.as, a.id]));
+  await pressIn(`[...${block(id.picture)}.querySelectorAll('header button')].find((b) => /^Run this block/.test(b.title))`);
+  await goes('Make It');
+  await until(async () => (await state(id.picture)) === 'done');
+  const read = await tell('factory_read', { pipeline: 'drum' });
+  const its = (r, name) => r.blocks.find((b) => b.id === id[name]);
+  check(read.open && its(read, 'picture').state === 'done' && its(read, 'picture').results.length === 1 && its(read, 'views').state === 'idle', `it reads how each block stands: ${JSON.stringify(its(read, 'picture')).slice(0, 400)}`);
+  const more = await tell('factory_edit', { pipeline: 'drum', set: [{ block: id.words, settings: { text: 'a blue oil drum' } }], add: [{ as: 'up', kind: 'upscale' }], connect: [`${id.picture}.image -> up.image`, `up.image -> ${id.views}.image`] });
+  check(its(more, 'picture').state === 'stale' && more.wires.includes(`${more.added[0].id}.image -> ${id.views}.image`) && !more.wires.includes(`${id.picture}.image -> ${id.views}.image`), 'it changes words and puts a block between two: the picture is out of date');
+  check(await until(async () => (await count('.block')) === 8 && /a blue oil drum/.test(await ask(`${block(id.words)}.querySelector('textarea')?.value ?? ${block(id.words)}.innerText`))) && !(await lie()), 'the canvas shows it');
+  await shoot('changed.png');
+  const no = await tell('factory_edit', { pipeline: 'drum', remove: [id.words], connect: [`${id.mod}.project -> ${id.picture}.prompt`] }).catch((e) => e.message);
+  check(/Nothing was changed/.test(no) && (await count('.block')) === 8, `a batch with a wire that does not fit changes nothing: ${no}`);
+  check(service.calls.length === 1, 'and nothing it did called a service');
+  await tell('factory_edit', { pipeline: 'mine', add: [{ kind: listed.pipelines[0].kind.replace(/mine/, 'drum') }] }).then(() => check(false, 'a pipeline that is not there is refused'), (e) => check(/not a pipeline that can be a block/.test(e.message), 'a pipeline that is not there is refused'));
+  const nested = await tell('factory_edit', { pipeline: 'mine', add: [{ kind: `pipeline:${onDesk}` }] });
+  check(nested.blocks[1].title === 'drum' && !nested.blocks[1].problems, `a pipeline goes into another as a block, by the kind it was listed with: ${JSON.stringify(nested.blocks[1]).slice(0, 900)}`);
+  const doors = path.join(env.LOCALAPPDATA, 'EDGEfactory', 'windows');
+  check(fs.readdirSync(doors).length === 1, 'the window has one door');
   }
   if (PART === 'embedded') {
   // An error inside an embedded pipeline: its message goes to the block in there.

@@ -61,7 +61,7 @@ How to keep it (the Edgemodders convention):
 - Blocks and buttons have the EDGE look: cut corners, and a yellow title bar on the block selected.
 - Groups in the block list: one for each EDGE tool, and your own with **New Group...**. Drag blocks into them from any group, and show or hide groups with **Show Groups...**.
 - The gear on a block's row opens its properties: name, category, description, and a page in markdown with a preview, a guide to the block.
-- **Connect an Assistant (MCP)...**: an assistant can make new blocks from your description and change them later. A block's script asks for your yes before it first runs, and again when it changes.
+- **Connect an Assistant (MCP)...**: an assistant can lay out a pipeline on your canvas from your description, change it, and tell you what is still missing in it. One Ctrl+Z takes back all it did in one go. It needs EDGEfactory open, and running stays yours. It can also make new blocks and change them later. A block's script asks for your yes before it first runs, and again when it changes.
 - EDGEfactory's icon in the activity bar is a factory with a tall stack, in the EDGE tools' corner braces.
 - **Open the Docs** opens in a tab of the editor's own browser. Each view has a book of its own, the last on its title bar, that opens its own page, and so do the canvas tab and a block's properties tab.
 - A **Properties** view in the side bar shows the block chosen in the Blocks view: its name, category and description, with **Edit the Page...** for its page.
