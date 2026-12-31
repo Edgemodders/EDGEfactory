@@ -586,8 +586,6 @@ A model from **Image to 3D** does the same: try it at the end of that test.
 
 **Cost:** nothing.
 
-**Who:** EDGEweb's run, by script (asked for 2026-12-30), with made-up projects and a made-up model.
-
 **Before:** close the test window and press F5 again. REDcode must be on in it, with the game's folder set. The game is not needed. For a model, take any GLB: EDGEfab keeps those it made in `%LOCALAPPDATA%\EDGEfab\desk`, under each prop's `source\raw`; choose an `original.glb`. For a project, take one that may change, or make a new one: a prop goes into it.
 
 | # | Do | Should see |
@@ -603,12 +601,11 @@ A model from **Image to 3D** does the same: try it at the end of that test.
 | Run | By | Result |
 |---|---|---|
 | 2026-12-30 | Claude, by script (`node tools/smoke/smoke.mjs props`) and unit tests, with a box with a texture and a stand-in for REDcode; and once outside the editor with the real REDbridge, into a scratch project: a small crate in 5 s, and a 24 MB model from Tripo in 27 s for the prop and 191 s for the project, and 4 s for the second time | 1 to 6 passed, with the question from a prop of somebody else's; also without REDcode, a folder that is no project, and a stop half way. Not run: in the editor with the real REDcode, and 7, the owner's |
+| 2026-12-30 | EDGEweb's session, by script, EDGEfactory 0.33.0 with the real REDcode (main 385fd3f) and REDbridge 0.25.0, made-up projects and a made-up lamp | **All 7 passed by EDGEweb's run.** 7 from pictures: upright, the shade on top |
 
 ### Project: Pack (EDGEfactory 0.31.0)
 
 **Cost:** nothing.
-
-**Who:** EDGEweb's run, by script (asked for 2026-12-30), with made-up projects and a made-up model.
 
 **Before:** REDcode's part is not released, so take REDcode from its folder: close the test window, choose **Run EDGEfactory with REDcode** at the top of the editor's **Run and Debug** view, and press F5. When the game has REDnode, this REDcode also updates its own small REDnode package in the game (0.5.0 to 0.5.1), as an update of REDcode does. Have two WolvenKit projects at hand, one of them small and yours to change. They are only read by the blocks.
 
@@ -625,6 +622,7 @@ A model from **Image to 3D** does the same: try it at the end of that test.
 | Run | By | Result |
 |---|---|---|
 | 2026-12-30 | Claude, by script (`node tools/smoke/smoke.mjs props`) and unit tests, with a stand-in for REDcode; and once outside the editor with REDcode's own packing code from its main and the real REDbridge: two scratch projects, 33 files and 37 MB in 2.7 s, with a tweak beside the archive and a file that both had | 1, 2, 4, 5 and 6 passed. Not run: in the editor with the real REDcode, 3's press (the button is there), and 7, the owner's |
+| 2026-12-30 | EDGEweb's session, by script, EDGEfactory 0.33.0 with the real REDcode (main 385fd3f) and REDbridge 0.25.0, made-up projects and a made-up lamp | **All 7 passed by EDGEweb's run.** "Packing" was too quick to be seen with 6 files. The mark on coming back to the window in 5 was not caught; seen the same day by this repo's smoke test: the block whose project changed is out of date, and no other |
 
 ### Shadow Box (EDGEfactory 0.32.0)
 
@@ -646,6 +644,7 @@ A model from **Image to 3D** does the same: try it at the end of that test.
 | Run | By | Result |
 |---|---|---|
 | 2026-12-30 | Claude, by script (`node tools/smoke/smoke.mjs props`) and unit tests, with a stand-in for the game; and once outside the editor with the real REDbridge and that stand-in: a prop from a Tripo model, 32 files and 37 MB, in 1.7 s | 1, 5 and 6 passed, as far as they are in the editor; also a no from the player, a box that closes again, an object that is gone and a stop. Not run: anything in the game, which is the owner's |
+| 2026-12-30 | EDGEweb's session, by script, EDGEfactory 0.33.0 with the real REDcode (main 385fd3f) and REDbridge 0.25.0, made-up projects and a made-up lamp | **6 passed by EDGEweb's run**, with no game to be found. 1 to 5 are left for the owner |
 
 ### New material (EDGEfactory 0.33.0)
 
@@ -667,6 +666,7 @@ A model from **Image to 3D** does the same: try it at the end of that test.
 | Run | By | Result |
 |---|---|---|
 | 2026-12-30 | Claude, by script (`node tools/smoke/smoke.mjs props`) and unit tests, with stand-ins for the service, REDcode and the game; and outside the editor with the real REDbridge: a prop of six parts from a Tripo model, all six in 64 to 75 s and one in 34 s | 1, 2, 4 and 5 passed, as far as they are in the editor; also two materials one after the other, a part given back, a material from elsewhere and its files in the Shadow Box's archive. Not run: a real picture from a service, and anything in the game |
+| 2026-12-30 | EDGEweb's session, by script, EDGEfactory 0.33.0 with the real REDcode (main 385fd3f) and REDbridge 0.25.0, made-up projects and a made-up lamp | **2, 4 and 5 passed by EDGEweb's run**, with a stone picture from a file: both parts in 8 s, one in 4 s. 1, 3 and 6 are left for the owner |
 
 The owner's observations while testing and using it:
 

@@ -272,7 +272,7 @@ try {
     for (let i = 1; i <= 6; i++) await mouse('mouseMoved', a.x + ((b.x - a.x) * i) / 6, a.y + ((b.y - a.y) * i) / 6, { ...more, buttons: 1 });
   };
   const drop = async (b, more = {}) => { await mouse('mouseReleased', b.x, b.y, more); await wait(150); };
-  const CODES = { Enter: 13, Escape: 27, Delete: 46, ArrowRight: 39, ArrowDown: 40, z: 90, y: 89, s: 83, d: 68, a: 65, w: 87, c: 67, x: 88, v: 86 };
+  const CODES = { Enter: 13, Escape: 27, Delete: 46, ArrowRight: 39, ArrowDown: 40, z: 90, y: 89, s: 83, d: 68, a: 65, n: 78, w: 87, c: 67, x: 88, v: 86 };
   const key = async (name, mods = 0, to = win) => {
     for (const type of ['rawKeyDown', 'keyUp']) await to.send('Input.dispatchKeyEvent', { type, key: name, code: name.length === 1 ? `Key${name.toUpperCase()}` : name, windowsVirtualKeyCode: CODES[name], modifiers: mods });
     await wait(120);
@@ -1692,6 +1692,16 @@ try {
   check(/crate_two\.ent/.test(inMod) && /sign\.mesh/.test(inMod) && !!(await ask(`!!${block('b5', '.open-mod')}`)), 'with the files of both, and a button to its folder');
   await shoot('packed.png');
   fs.writeFileSync(path.join(work, 'Base', 'source', 'archive', 'lamp.mesh'), 'y');
+  // Back in the window from another one: what changed on the disk meanwhile shows before anything is run.
+  check((await state('b5')) === 'done', 'a file more in one project is not looked for while the window has the focus');
+  const pages = async () => (await targets()).filter((t) => t.type === 'page' && /workbench/.test(t.url));
+  const here = (await pages()).map((t) => t.id);
+  await key('n', 10);
+  const other = await until(async () => (await pages()).find((t) => !here.includes(t.id)));
+  await until(async () => !(await win.run('document.hasFocus()')));
+  if (other) await fetch(`http://127.0.0.1:${PORT}/json/close/${other.id}`);
+  check(!!other && await until(async () => (await state('b5')) === 'stale') && (await state('b4')) === 'done', `back from another window, the block whose project changed is out of date, and no other: ${await state('b5')}, ${await state('b4')}`);
+  await shoot('out-of-date.png');
   await pressIn(inBar('Run All'));
   check(await until(() => fs.existsSync(path.join(work, 'packed.factory', 'b5', 't2.json')), 80) && await until(() => !fs.existsSync(path.join(work, 'packed.factory', 'b5', 't1-files'))) && !fs.existsSync(path.join(work, 'packed.factory', 'b4', 't2.json')), 'a file more in one project packs again, and nothing else runs; the mod before goes');
   // A new material on the object, then the Shadow Box: first with no game, then with a stand-in for the game's address.
