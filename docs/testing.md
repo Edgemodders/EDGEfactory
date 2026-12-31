@@ -586,6 +586,8 @@ A model from **Image to 3D** does the same: try it at the end of that test.
 
 **Cost:** nothing.
 
+**Who:** EDGEweb's run, by script (asked for 2026-12-30), with made-up projects and a made-up model.
+
 **Before:** close the test window and press F5 again. REDcode must be on in it, with the game's folder set. The game is not needed. For a model, take any GLB: EDGEfab keeps those it made in `%LOCALAPPDATA%\EDGEfab\desk`, under each prop's `source\raw`; choose an `original.glb`. For a project, take one that may change, or make a new one: a prop goes into it.
 
 | # | Do | Should see |
@@ -605,6 +607,8 @@ A model from **Image to 3D** does the same: try it at the end of that test.
 ### Project: Pack (EDGEfactory 0.31.0)
 
 **Cost:** nothing.
+
+**Who:** EDGEweb's run, by script (asked for 2026-12-30), with made-up projects and a made-up model.
 
 **Before:** REDcode's part is not released, so take REDcode from its folder: close the test window, choose **Run EDGEfactory with REDcode** at the top of the editor's **Run and Debug** view, and press F5. When the game has REDnode, this REDcode also updates its own small REDnode package in the game (0.5.0 to 0.5.1), as an update of REDcode does. Have two WolvenKit projects at hand, one of them small and yours to change. They are only read by the blocks.
 
@@ -626,7 +630,9 @@ A model from **Image to 3D** does the same: try it at the end of that test.
 
 **Cost:** nothing.
 
-**Before:** close the test window and press F5 again (**Run EDGEfactory** is enough). Start the game with REDnode and load a save, somewhere quiet. The Shadow Box (0.1.11) is in your game already. Take the pipeline from **Make a prop and Add to project**, with its prop in a project. Each run of the block writes one file into the game, `edgefactory_preview.archive` in `archive\pc\mod`.
+**Who:** steps 1 to 5 the owner, as the block writes into the game only when the owner runs it; step 6 EDGEweb's run, with no game.
+
+**Before:** close the test window and press F5 again (**Run EDGEfactory** is enough). Start the game with REDnode and load a save, somewhere quiet. The Shadow Box (0.1.11) is in your game already. Lay out a pipeline: **Model file** into **EDGEfab: Make a prop**, that into **Add to project**, and a **Project** into it too. Choose any model (EDGEfab keeps those it made in `%LOCALAPPDATA%\EDGEfab\desk`, each an `original.glb` under its prop's `source\raw`) and a WolvenKit project that may change. REDcode must be on. Each run of the block writes one file into the game, `edgefactory_preview.archive` in `archive\pc\mod`.
 
 | # | Do | Should see |
 |---|---|---|
@@ -644,6 +650,8 @@ A model from **Image to 3D** does the same: try it at the end of that test.
 ### New material (EDGEfactory 0.33.0)
 
 **Cost:** about 5 cents for one picture from OpenAI, in step 1. The rest is free.
+
+**Who:** steps 1, 3 and 6 the owner (the spending, and the Shadow Box in the game), with step 2 on the way to 3; steps 2, 4 and 5 EDGEweb's run too, with a picture from a file and no game.
 
 **Before:** close the test window and press F5 again (**Run EDGEfactory** is enough). Take the pipeline from **Shadow Box**, with its prop in a project. For steps 3 and 6 the game runs with REDnode and a save loaded.
 
