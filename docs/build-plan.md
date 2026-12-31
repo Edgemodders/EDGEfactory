@@ -163,6 +163,7 @@ Asked for by the owner on 2026-12-24, from step 2 of F2's hand test.
 |---|---|
 | Where an error lands | On the block that caused it: an empty Text, not the blocks after it (`cause` in `src/core/state.ts`). One message for each block, or one for all past three |
 | When it goes | By its ✕, by **Clear Errors**, when it runs again, or by itself once what the block is given or lacks changes. Errors are not kept in the file, and go when the canvas is closed |
+| The message about it | Stays until the person closes it: VS Code keeps an error with a button, and an extension cannot close it. Left so, with its **Show Block** (the owner, 2026-12-31) |
 | Resume | The runner keeps what a run left undone. **Resume** runs that, or only the part from one block on; a done block does not run again. **Stop** for the whole run forgets it |
 | A done block run again that fails | Its older result stays and goes on to the blocks after it; clearing the error makes it done again |
 | The working lines | They move with Windows' animation effects off too, as VS Code's own loading line does (0.8.1, from the owner's test) |
@@ -604,6 +605,62 @@ Built in this order, each step with its hand test. Project: Pack comes in here, 
 | The object in the block | `src/run/glb.ts`: the model to look at, with the picture on those parts. An impression: the game's own light and shine are in the Shadow Box |
 | Tried with the real REDbridge | A prop of six parts from a Tripo model: all six in 64 to 75 s, one in 34 s, each with its own bumps |
 
+## F5 Agents: the plan (written 2026-12-31, not agreed yet)
+
+The owner asked for this plan on 2026-12-31. Nothing in it is built. The questions at its end are the owner's.
+
+**Goal:** the creator tells an assistant (Claude Code, Codex and the others of Connect an Assistant) what they want, and it lays out the pipeline on the canvas, runs it, looks at the results and picks. The creator watches it happen and can change or undo any of it.
+
+**What is there already:** `factory_blocks`, `factory_block_create`, `factory_block_update`, and Connect an Assistant.
+
+### How an assistant reaches a pipeline
+
+The assistant starts EDGEfactory's MCP server as a program of its own, outside VS Code. The keys, the questions before a paid call, REDcode and the undo list are all inside VS Code. So the server passes each request to the open EDGEfactory, which does it as if the creator had.
+
+| Part | How |
+|---|---|
+| The way in | A Windows named pipe that the extension opens in each window. No network port. Its name and a token made new for each window are in a file under `%LOCALAPPDATA%\EDGEfactory`, in the creator's own user folder; a request without the token is refused. The pattern is REDnode's `editor.json` |
+| Several windows | The window that has the pipeline open answers, else the one used last |
+| EDGEfactory is not open | The tool says so, and to open VS Code. The three tools of today go on working without it |
+| Undo | A change by an assistant is one change of the document, as one by hand: one Ctrl+Z takes back a whole batch |
+
+### The tools
+
+| Tool | What it does |
+|---|---|
+| `factory_read` | With nothing named: the pipelines, the open ones first. With a pipeline: its blocks, settings, wires, what is wrong with each, each block's state and results. With a block: its result to look at, the picture itself in a smaller size, or a model's picture |
+| `factory_edit` | Adds, removes, moves and wires blocks and changes settings, in one batch that is made whole or not at all, with the same `Op`s the page sends. With `new` and a name it makes a pipeline first, on the Desk unless a folder is given. A block with no place is laid out by itself, left to right in the order of the wires. It answers with what is still missing |
+| `factory_run` | Runs blocks, with **Run On** and **Run from Here** as choices, or all that is not done; or stops. It answers when the run ends or after a minute, with how far it is |
+| `factory_pick` | Chooses a result in a Pick, or which of a block's results goes on |
+
+### What stays the creator's
+
+| What | How |
+|---|---|
+| Spending | The question EDGEfactory asks now, in VS Code, with the price. The assistant cannot answer it, and is told whether it was a yes. An assistant's own "allow" for the tool is not a yes to spend |
+| A script in a block | Allowed in the editor before it first runs, as today, whoever starts the run |
+| Replacing something in a project | The question of today |
+| Changes outside the pipeline's folder: Add to project, New material, Project: Pack, Shadow Box, EDGEfx: Play in the game | A question in the editor when an assistant starts the run, naming what would be written and where. When the creator presses ▶ nothing changes. See question 1 |
+| A Yes or No that is not sure | The creator answers it, as now: the block was made for that |
+| Keys | Never in an answer to an assistant |
+
+### In this order
+
+| # | Step | The hand test |
+|---|---|---|
+| 1 | The way in, `factory_read` and `factory_edit` | "Make me a pipeline that turns a description into a prop in my project": the blocks come up on the canvas wired and in order, one Ctrl+Z takes them away. This is what the design says F5 ends with |
+| 2 | `factory_run` and `factory_pick`, with pictures an assistant can look at | "Run it, and pick the one that looks most worn": the price is asked in VS Code, the assistant says which it picked and why, and the rest runs on |
+
+Not in it: an assistant of EDGEfactory's own inside VS Code. The creator uses the one they have.
+
+### Questions for the owner
+
+| # | Question | Proposed |
+|---|---|---|
+| 1 | May an assistant's run write into a project or the game at all? | Yes, after a question in the editor each time. This goes for the Shadow Box too, which until now writes its one file only when the creator runs it: the yes to that question is then the creator running it |
+| 2 | Is it right that editing and running need EDGEfactory open in VS Code? | Yes: one way to do things, and the creator sees it happen |
+| 3 | May an assistant change a pipeline with no question, as the design says? | Yes: it shows on the canvas and Ctrl+Z takes it back. Auto-save keeps it, as it does a change by hand |
+
 ## Later phases: what each builds on
 
 | Phase | Builds on | First steps |
@@ -611,7 +668,7 @@ Built in this order, each step with its hand test. Project: Pack comes in here, 
 | F2 Running | F1's core and catalogue | Built: "F2, as built" above |
 | F3 Images to a model | F2's runner and takes | Edit, Upscale, Image to views (try an image model asked for a sheet first), Image to 3D with Tripo (EDGEfab already calls it: read how, don't duplicate its terms handling), each take's licence record |
 | F4 Into the game | F3's model | Its plan is above; steps 1 to 4 are built, but for Game materials |
-| F5 Agents | The core with no VS Code imports, and the server of 0.3.0 | `factory_read`, `factory_edit`, `factory_run` and `factory_pick` in `src/mcp-server.ts`. Looking at blocks, making them and Connect an Assistant are done |
+| F5 Agents | The core with no VS Code imports, and the server of 0.3.0 | Its plan is above, not agreed yet. Looking at blocks, making them and Connect an Assistant are done |
 | F6 Tool blocks | The catalogue as data; what EDGEfx's, EDGEfab's and EDGEmat's blocks needed | The design's "Blocks from the other tools" (agreed 2026-12-26): the form of a tool's own block descriptions, EDGEfx's blocks moved to it, then `request` issues |
 
 ## Notes from the design talk (2026-12-23)
