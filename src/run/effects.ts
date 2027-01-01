@@ -73,6 +73,7 @@ export function effectWorkers(reach: () => Promise<EffectsApi>): Record<"edgefx-
       },
     },
     "edgefx-play": {
+      writes: () => ({ says: "plays the effect in the running game" }),
       async run({ settings, inputs, signal, keep }) {
         const said = await ask(signal, async (fx) => {
           const where = await fx.play(inputs.effect[0].file!, { where: settings.where === "look" ? "look" : "ahead" });

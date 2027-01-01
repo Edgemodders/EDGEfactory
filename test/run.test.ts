@@ -43,7 +43,8 @@ function bench(ops: Op[], workers: Record<string, Partial<Worker>> = {}, inside:
   const ran: string[] = [];
   const asked: number[] = [];
   const told: string[] = [];
-  const box = { yes: true, key: "k" as string | undefined, atOnce: 2, allow: true };
+  const box = { yes: true, key: "k" as string | undefined, atOnce: 2, allow: true, write: true };
+  const wrote: string[][] = [];
   const stand = (kind: string): Worker => ({
     async run(w) {
       ran.push(kind);
@@ -62,6 +63,7 @@ function bench(ops: Op[], workers: Record<string, Partial<Worker>> = {}, inside:
       asked.push(c.reduce((n, x) => n + x.estimate.usd, 0));
       return box.yes;
     },
+    write: async (what) => (wrote.push(what.map((w) => `${w.title}: ${w.says}`)), box.write),
     key: async () => box.key,
     newest: async (id) => {
       const { scope, id: block, inside: inner } = flatten(p, inside).spots.get(id)!;
@@ -76,7 +78,7 @@ function bench(ops: Op[], workers: Record<string, Partial<Worker>> = {}, inside:
     p = applyOpsAt(p, scope, o);
     runner.pipelineChanged();
   };
-  return { dir, store, runner, ran, asked, told, box, change, edit, status, world, get p() { return p; } };
+  return { dir, store, runner, ran, asked, told, wrote, box, change, edit, status, world, get p() { return p; } };
 }
 
 const chain = [add("b1", "text", { text: "a crate" }), add("b2", "text-to-image"), add("b3", "upscale"), wire("b1", "text", "b2", "prompt"), wire("b2", "image", "b3", "image")];
@@ -731,4 +733,66 @@ test("blocks put inside an embedded pipeline keep their results, and choices mad
 test("a pipeline's files are named in full when it runs in one in another folder", () => {
   const p = applyOps(newPipeline("x"), [add("b1", "image-file", { file: "a.png" }), add("b2", "image-file"), add("b3", "text", { text: "a.png" })]);
   assert.deepEqual(withFullPaths(p, { full: (f) => `/there/${f}`, relative: (f) => f }).blocks.map((b) => b.settings), [{ file: "/there/a.png" }, {}, { text: "a.png" }]);
+});
+
+test("an assistant's run asks before it writes into a project or the game, once, with all it would write", async () => {
+  const writes: Worker["writes"] = ({ factor }, coming) => ({ says: `puts ${factor} of ${coming.image?.[0] ? "it" : "one to come"}`, where: "the game" });
+  const no: string[] = [];
+  const by = { no: (why: string) => void no.push(why) };
+  const t = bench(chain, { upscale: { writes } });
+  t.box.write = false;
+  await t.runner.start("all", true, by);
+  assert.deepEqual([t.wrote, t.ran, t.asked], [[["Upscale: puts 2 of one to come"]], [], []], "nothing runs on a no, and nothing is spent");
+  assert.match(no.join(), /^The person said no to what it would write/);
+  t.box.write = true;
+  t.box.yes = false;
+  await t.runner.start("all", true, by);
+  assert.match(no[1], /did not agree to what it costs/);
+  t.box.yes = true;
+  await t.runner.start("all", true, by);
+  await until(() => t.status("b3") === "done");
+  assert.equal(no.length, 2);
+  await t.runner.start(["b3"]);
+  await until(() => t.store.takes("b3").length === 2);
+  assert.equal(t.wrote.length, 3, "the person's own run is not asked about");
+  await t.runner.start(["b3"], true, by);
+  await until(() => t.store.takes("b3").length === 3);
+  assert.deepEqual(t.wrote[3], ["Upscale: puts 2 of it"], "each run of the assistant's is");
+});
+
+test("what an assistant's run may write is what the person said yes to: changed meanwhile, it is not written", async () => {
+  const writes: Worker["writes"] = ({ factor }) => ({ says: `puts ${factor}` });
+  let go = () => {};
+  const t = bench(chain, { upscale: { writes }, "text-to-image": { run: async (w) => { await new Promise<void>((r) => (go = r)); await w.keep({ outputs: { image: { type: "image", bytes: png(), ending: "png" } } }); } } });
+  await t.runner.start("all", true, { no: () => {} });
+  const before = t.runner.waitsToWrite();
+  assert.deepEqual([...before.keys()], ["b3"]);
+  const moved = applyOps(t.p, [{ op: "set", id: "b3", key: "factor", value: 4 }]);
+  assert.notEqual(t.runner.waitsToWrite(moved).get("b3"), before.get("b3"));
+  assert.equal(t.runner.waitsToWrite(applyOps(t.p, [{ op: "move", moves: [{ id: "b3", x: 5, y: 5 }] }])).get("b3"), before.get("b3"));
+  t.change({ op: "set", id: "b3", key: "factor", value: 4 });
+  await until(() => t.status("b2") === "running");
+  go();
+  await until(() => t.status("b3") === "failed");
+  assert.match(t.told.join(), /changed after you agreed to what it writes/);
+  assert.deepEqual(t.ran, []);
+});
+
+test("an assistant's choice in a run of the person's lets nothing be written before they say so", async () => {
+  const writes: Worker["writes"] = () => ({ says: "puts it there" });
+  const t = bench([add("b1", "text", { text: "a crate" }), add("b2", "text-to-image"), add("b3", "pick"), add("b4", "upscale"), wire("b1", "text", "b2", "prompt"), wire("b2", "image", "b3", "in"), wire("b3", "out", "b4", "image")], { upscale: { writes } });
+  await t.runner.start("all");
+  await until(() => t.status("b3") === "pick" && t.status("b2") === "done");
+  const no: string[] = [];
+  const by = { no: (why: string) => void no.push(why) };
+  t.box.write = false;
+  assert.equal(await t.runner.letOn("b3", by), false);
+  assert.equal(no.length, 1);
+  t.box.write = true;
+  assert.equal(await t.runner.letOn("b3", by), true);
+  assert.equal(await t.runner.letOn("b3", by), true);
+  assert.equal(t.wrote.length, 2, "once it is a yes, it is not asked again for this run");
+  t.change({ op: "take", id: "b3", take: "b2/t1", key: t.runner.see().get("b3")!.key });
+  await until(() => t.status("b4") === "done");
+  assert.deepEqual(t.ran, ["text-to-image", "upscale"]);
 });

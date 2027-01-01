@@ -12,8 +12,8 @@ Every test of EDGEfactory, with its steps for running again and each run's resul
 |---|---|
 | `npm run typecheck` | The extension's types |
 | `npm run build` | The bundle |
-| `npm test` | Unit tests in `test/` (150 at 0.34.1): the pipeline file, every check, the block catalogue, the changes, the canvas's sums; the runner (order, side by side, failures, Pick, Stop, the spend check, out of date), the results folder, Upscale, OpenAI's and Tripo's calls against a stand-in on this PC; the groups, a person's own blocks and their scripts, and the MCP server as an assistant's client talks to it; an assistant's request as changes, its layout, and the way in to a window |
-| `npm run package`, then `npm run smoke` | Nine parts of about a minute or less each (canvas, blocks, pipes, quick, embedded, judge, models, props, assist), on this PC only: the packaged extension in a VS Code of its own with the REDnode HUD theme, laying out the owner's example with the mouse and the keyboard, then saving, closing and opening it again, and running a second pipeline against a stand-in for the image service; then groups, a block's properties, and a block made and changed over MCP (`tools/smoke/smoke.mjs`). Its blocks folder is its own, never this user's. Pictures in `.vscode-test/smoke/` |
+| `npm test` | Unit tests in `test/` (154 at 0.35.0): the pipeline file, every check, the block catalogue, the changes, the canvas's sums; the runner (order, side by side, failures, Pick, Stop, the spend check, out of date), the results folder, Upscale, OpenAI's and Tripo's calls against a stand-in on this PC; the groups, a person's own blocks and their scripts, and the MCP server as an assistant's client talks to it; an assistant's request as changes, its layout, what its runs ask before they write, and the way in to a window |
+| `npm run package`, then `npm run smoke` | Ten parts of about a minute or less each (canvas, blocks, pipes, quick, embedded, judge, models, props, assist, runs), on this PC only: the packaged extension in a VS Code of its own with the REDnode HUD theme, laying out the owner's example with the mouse and the keyboard, then saving, closing and opening it again, and running a second pipeline against a stand-in for the image service; then groups, a block's properties, and a block made and changed over MCP (`tools/smoke/smoke.mjs`). Its blocks folder is its own, never this user's. Pictures in `.vscode-test/smoke/` |
 
 ## Hand tests
 
@@ -690,6 +690,25 @@ A model from **Image to 3D** does the same: try it at the end of that test.
 | Run | By | Result |
 |---|---|---|
 | 2026-12-31 | Claude, by script (`node tools/smoke/smoke.mjs assist`) and unit tests, with the script in the assistant's place | 2, 4, 5 and 6 passed; also a request that cannot be done whole, which changes nothing, a pipeline put in another as a block, and by unit tests 7 and a wrong token. Not run: a real assistant, which writes its own requests, and 1, as that changes your settings |
+
+### An assistant runs a pipeline and picks (EDGEfactory 0.35.0)
+
+**Cost:** about $0.13 of your OpenAI credit, for three pictures in step 3.
+
+**Before:** close the test window and press F5 again (**Run EDGEfactory**). The game is not needed.
+
+| # | Do | Should see |
+|---|---|---|
+| 1 | In the Blocks view's **...** menu press **Connect an Assistant (MCP)...**, then **Connect Claude Code**, though it says **connected** already. Then start a new Claude Code session | A message says EDGEfactory is connected. This gives Claude Code the new tools |
+| 2 | Ask it: "Make me an EDGEfactory pipeline called worn: a description of an old crate, three pictures of it, a Pick, and an Upscale of the one picked. Then run it, and pick the one that looks most worn." Allow the EDGEfactory tools if it asks | The canvas **worn** opens. Then VS Code asks about 3 calls to OpenAI, with the price and "An assistant started this run". Do not answer yet: within half a minute Claude Code says that VS Code waits for you |
+| 3 | Press **Make 3 Pictures**. If Claude Code stopped, tell it "I said yes" | The pictures come in the block and in the Pick. Claude Code picks one, says which and why, and Upscale runs on with it, with no more questions |
+| 4 | **Look:** is the one it picked the most worn of the three? | Yes or no |
+| 5 | Ask: "Make three more." When VS Code asks the price, press **Cancel** | Nothing runs. Claude Code says that you said no, and does not ask again by itself |
+| 6 | Ask: "Add an EDGEfx effect made from the picture in worn, and play it in the game." | VS Code asks "Let an assistant's run write into your project or the game?", and names **EDGEfx: Play in the game**. Press **Cancel**: nothing runs, and Claude Code says so |
+
+| Run | By | Result |
+|---|---|---|
+| 2027-01-01 | Claude, by script (`node tools/smoke/smoke.mjs runs`) and unit tests, with the script in the assistant's place and stand-ins for OpenAI and EDGEfx | 2, 3, 5 and 6 passed with the stand-in's pictures; also the yes to writing, a pick in a run started by hand, which asks first, and a picture of a 3D model. Not run: a real assistant, which looks and chooses for itself, and any real call |
 
 The owner's observations while testing and using it:
 

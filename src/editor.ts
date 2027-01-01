@@ -17,7 +17,7 @@ import { Pipes } from "./pipes";
 import { Op, applyOpsAt, heldBetween, readClip, replaceOps, sharedPorts } from "./core/ops";
 import { FILE_ENDING, Pipeline, findBlock, highestId, newPipeline, nextId, parsePipeline, serializePipeline, titleOf } from "./core/pipeline";
 import { settingOf } from "./core/settings";
-import { Groups, ToExtension, ToPage } from "./messages";
+import { BlockView, Groups, ToExtension, ToPage } from "./messages";
 import { resultsFolder } from "./run/store";
 import { Canvas, Place, Run, Runs, Wanted } from "./running";
 
@@ -26,6 +26,8 @@ const DRAWER_KEY = "edgefactory.drawer";
 const QUICK_KEY = "edgefactory.quick";
 /** How many of a block's results an assistant is told of, the newest. */
 const RESULTS_TOLD = 6;
+/** How long the page has to draw a model. */
+const STILL_MS = 20_000;
 
 export class CanvasProvider implements vscode.CustomTextEditorProvider {
   private readonly sessions = new Set<CanvasSession>();
@@ -133,7 +135,7 @@ interface Look extends Place {
   run: Run;
 }
 
-class CanvasSession implements Canvas {
+export class CanvasSession implements Canvas {
   private ack = 0;
   /** The page has asked for its pipeline and has it. */
   private shown = false;
@@ -143,7 +145,7 @@ class CanvasSession implements Canvas {
   /** Changes are made one after another: each needs the document the one before it left. */
   private tail: Promise<void> = Promise.resolve();
 
-  constructor(private readonly context: vscode.ExtensionContext, readonly document: vscode.TextDocument, readonly panel: vscode.WebviewPanel, private readonly run: Run, private readonly blocks: Catalogue, private readonly pipes: Pipes, private readonly canvasOf: (file: vscode.Uri) => CanvasSession | undefined, private readonly quickChanged: () => void) {
+  constructor(private readonly context: vscode.ExtensionContext, readonly document: vscode.TextDocument, readonly panel: vscode.WebviewPanel, readonly run: Run, private readonly blocks: Catalogue, private readonly pipes: Pipes, private readonly canvasOf: (file: vscode.Uri) => CanvasSession | undefined, private readonly quickChanged: () => void) {
     this.look = { run, path: [], names: [] };
     run.attach(this);
   }
@@ -419,6 +421,9 @@ class CanvasSession implements Canvas {
       case "model":
         void this.look.run.model(m.id, m.port, this.place()).then((bytes) => this.post({ type: "model", key: m.key, bytes }), (err: Error) => this.post({ type: "model", key: m.key, error: err.message }));
         return;
+      case "still":
+        this.stills.get(m.key)?.(m);
+        return;
       case "browse":
         void this.browse(m.id, m.key);
         return;
@@ -470,7 +475,11 @@ class CanvasSession implements Canvas {
     const scope = request.inside ?? [];
     if (!pipelineAt(this.pipeline() ?? newPipeline(""), scope)) throw new Error(this.pipeline() ? `There is no embedded pipeline at ${scope.join(" > ")}` : "The pipeline's file cannot be read. The person can put it right with Open as Text");
     await this.write(() => {
-      made = plan(this.pipeline()!, request, this.run.store.highestBlock(), (file) => this.relative(path.normalize(file)));
+      const whole = this.pipeline()!;
+      made = plan(whole, request, this.run.store.highestBlock(), (file) => this.relative(path.normalize(file)));
+      // The person said yes, or pressed run, for what it would write as it was.
+      const writes = made.ops.length ? this.run.wouldWrite(applyOpsAt(whole, scope, made.ops)) : undefined;
+      if (writes) throw new Error(`${writes} waits in a run to write into a project or the game, and this would change what it writes. Let the run end or stop it (factory_run with do: "stop") first. Nothing was changed`);
       return { ops: made.ops };
     }, scope);
     if (!made.ops.length) return made;
@@ -486,15 +495,31 @@ class CanvasSession implements Canvas {
     const { pipeline, error } = this.read();
     if (!pipeline) throw new Error(`The pipeline cannot be read: ${error}`);
     const { blocks } = this.run.views((file) => file);
-    return described(pipeline, (b) => {
-      const v = blocks[b.id];
-      if (!v) return {};
-      const results = v.takes.slice(-RESULTS_TOLD).map((t) => ({ id: t.id, ...(t.text ? { text: t.text.slice(0, 600) } : {}), ...(t.about.length ? { made: t.about } : {}) }));
-      return {
-        state: v.status, ...(v.missing ? { missing: v.missing } : {}), ...(v.failure ? { error: v.failure } : {}), ...(v.waits ? { waits: v.waits } : {}), ...(v.verdict ? { verdict: v.verdict } : {}),
-        ...(results.length ? { results, ...(v.takes.length > results.length ? { resultsInAll: v.takes.length } : {}), goesOn: v.take } : {}),
-      };
-    });
+    return described(pipeline, (b) => stood(blocks[b.id]));
+  }
+
+  /** A pipeline in this file, and its place in the run, by the ids of the blocks on the way to it. */
+  placeOf(scope: readonly string[]): { pipeline: Pipeline; place: Place } {
+    const { pipeline: whole, error } = this.read();
+    if (!whole) throw new Error(`The pipeline cannot be read: ${error}`);
+    const pipeline = pipelineAt(whole, scope);
+    if (!pipeline) throw new Error(`There is no embedded pipeline at ${scope.join(" > ")}`);
+    return { pipeline, place: { path: scope, names: scope.map((id, i) => titleOf(findBlock(pipelineAt(whole, scope.slice(0, i))!, id)!)) } };
+  }
+
+  private readonly stills = new Map<string, (m: { url?: string; error?: string }) => void>();
+
+  /** A picture of a model as its block shows it, as a PNG in base64; the page draws it. */
+  async still(key: string): Promise<string> {
+    await this.drawn;
+    const { url, error } = await new Promise<{ url?: string; error?: string }>((done) => {
+      const late = setTimeout(() => done({ error: "The canvas did not draw it in time" }), STILL_MS);
+      this.stills.set(key, (m) => (clearTimeout(late), done(m)));
+      this.post({ type: "still", key });
+    }).finally(() => this.stills.delete(key));
+    const data = /^data:image\/png;base64,(.+)$/.exec(url ?? "")?.[1];
+    if (!data) throw new Error(error ?? "There is no picture of it");
+    return data;
   }
 
   /** Opens a pipeline block's pipeline, showing what the block made in the run shown here. An embedded one opens in this tab. */
@@ -597,6 +622,22 @@ class CanvasSession implements Canvas {
     if (path.isAbsolute(rel) || rel.split(path.sep)[0] === "..") return file;
     return rel.split(path.sep).join("/") || ".";
   }
+}
+
+/** How a block stands, for an assistant. */
+export function stood(v: BlockView | undefined): Record<string, unknown> {
+  if (!v) return {};
+  const told = (takes: BlockView["takes"], goesOn: string | undefined) => {
+    const results = takes.slice(-RESULTS_TOLD).map((t) => ({ id: t.id, ...(t.text ? { text: t.text.slice(0, 600) } : {}), ...(t.about.length ? { made: t.about } : {}) }));
+    return results.length ? { results, ...(takes.length > results.length ? { resultsInAll: takes.length } : {}), goesOn } : {};
+  };
+  const gives = (v.results ?? []).flatMap((r) => (r.text ? [{ port: r.port, text: r.text.slice(0, 600) }] : []));
+  return {
+    state: v.status, ...(v.missing ? { missing: v.missing } : {}), ...(v.failure ? { error: v.failure } : {}), ...(v.waits ? { waits: v.waits } : {}), ...(v.verdict ? { verdict: v.verdict } : {}),
+    ...told(v.takes, v.take),
+    ...(gives.length ? { gives } : {}),
+    ...(v.picks?.length ? { chooses: v.picks.map((p) => ({ block: p.inner, title: p.title, waits: p.waits, ...(p.verdict ? { verdict: p.verdict } : {}), ...told(p.takes, p.take) })) } : {}),
+  };
 }
 
 function pageHtml(webview: vscode.Webview, root: vscode.Uri): string {

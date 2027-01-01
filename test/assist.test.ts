@@ -8,6 +8,11 @@ import { described, layOut, plan } from "../src/core/assist";
 import { applyOps, applyOpsAt } from "../src/core/ops";
 import { Pipeline, checkPipeline, newPipeline } from "../src/core/pipeline";
 import { knowEmbedded } from "../src/core/embedded";
+import { shadowBox } from "../src/run/box";
+import { effectWorkers } from "../src/run/effects";
+import { newMaterial } from "../src/run/material";
+import { packProjects } from "../src/run/pack";
+import { addToProject } from "../src/run/prop";
 import { NOT_OPEN, askWindow, isNamed, openDoor } from "../src/door";
 
 const EXAMPLE = {
@@ -127,4 +132,20 @@ test("a request goes to the window that has the pipeline open, else the one last
   fs.rmdirSync(folder);
   const p = { name: "crate", file: path.join("C:", "a", "crate.factory.json") };
   assert.deepEqual(["crate", " CRATE ", "c:/a/crate.factory.json".replace(/\//g, path.sep), "crates"].map((s) => isNamed(p, s)), [true, true, true, false]);
+});
+
+test("each block that writes into a project or the game says what, and where as far as it is known", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "edgefactory-"));
+  const object = path.join(dir, "gameobject.json");
+  fs.writeFileSync(object, JSON.stringify({ name: "crate", project: "C:\\Mods\\Street" }));
+  const none = {} as never;
+  const add = addToProject(none).writes!;
+  assert.deepEqual(add({ name: "crate" }, { project: [{ type: "project", file: "C:\\Mods\\Street" }] }), { says: "puts the prop crate in the project Street (C:\\Mods\\Street)", where: "C:\\Mods\\Street" });
+  assert.deepEqual(add({ name: "" }, {}), { says: "puts the prop in the project that comes in" });
+  const material = newMaterial(none).writes!;
+  assert.deepEqual(material({}, { gameobject: [{ type: "gameobject", file: object }] }), { says: "makes a material and puts it on crate, in the project Street (C:\\Mods\\Street)", where: "C:\\Mods\\Street" });
+  assert.match(material({}, { gameobject: [undefined] }).says, /on the object that comes in/);
+  assert.match(packProjects(none).writes!({ folder: "C:\\Mods\\Street" }, {}).says, /^packs the project Street into a mod, in this pipeline's results$/);
+  assert.match(shadowBox(none).writes!({}, {}).says, /^puts edgefactory_preview\.archive in the game's archive\\pc\\mod folder/);
+  assert.match(effectWorkers(none)["edgefx-play"].writes!({}, {}).says, /in the running game$/);
 });

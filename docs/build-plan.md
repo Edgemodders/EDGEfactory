@@ -607,7 +607,7 @@ Built in this order, each step with its hand test. Project: Pack comes in here, 
 
 ## F5 Agents: the plan (agreed with the owner on 2026-12-31)
 
-The owner asked for this plan and agreed it the same day, with the three answers proposed at its end. Step 1 is built: "F5 step 1, as built" below.
+The owner asked for this plan and agreed it the same day, with the three answers proposed at its end. Both steps are built: "F5 step 1, as built" and "F5 step 2, as built" below.
 
 **Goal:** the creator tells an assistant (Claude Code, Codex and the others of Connect an Assistant) what they want, and it lays out the pipeline on the canvas, runs it, looks at the results and picks. The creator watches it happen and can change or undo any of it.
 
@@ -674,6 +674,21 @@ Not in it: an assistant of EDGEfactory's own inside VS Code. The creator uses th
 
 What differs from the plan: `factory_read` tells a block's results in words. The pictures come with step 2, where picking needs them. **Live** in Play in the game cannot be turned on by an assistant: it plays each new effect with no question, so it would go round the owner's first answer.
 
+### F5 step 2: running and picking, as built (EDGEfactory 0.35.0)
+
+| Part | Where | What |
+|---|---|---|
+| Whose run it is | `Asker` in `src/run/runner.ts` | `start` with one is an assistant's run: it is asked before it writes, always asked what it costs, and told why nothing was run |
+| What a block writes | `writes` of a `Worker` | Add to project, New material, Project: Pack, Shadow Box and Play in the game say it in words, with the folder where that is known. **A new block that writes into a project or the game must have it** |
+| The question | `askToWrite` in `src/running.ts` | One for the whole run, before the price. A runner whose host has no such question refuses |
+| What the yes was for | `Mark` in the runner | The block's settings, its wires and the folder. Changed by the time it starts, the block stops with an error. Until then `factory_edit` cannot change it (`wouldWrite`), in a run of the person's too |
+| A pick in the person's own run | `letOn` in the runner | What waits after it to write is asked about first: the person pressed ▶, but the assistant chooses what goes in |
+| Following a run | `follow` in `src/assistant.ts` | It answers after 45 s at most, since Codex gives a tool 60, and after 15 s when a question is still open, so that the assistant can tell the person |
+| Looking | `looks` in `src/running.ts`, `look` in `src/assistant.ts` | JPEGs of 768 pixels at most, six at a time; one by itself 1536. A model is drawn by the canvas's page (`still` in `src/webview/models.ts`), only the one its block shows |
+| The tools | `src/mcp-server.ts` | `factory_run` with `do`: run, from-here, run-on, wait or stop. `factory_pick`. `factory_read` with `block` |
+
+What differs from the plan: a minute is 45 s. `edgefactory.spendWithoutAsking` is for the person's own runs, since an assistant may start one after another. A Judge's choice is the person's to overrule: its block would say "You chose". Project: Pack writes only into the pipeline's results, and is asked about all the same, as agreed.
+
 ## Later phases: what each builds on
 
 | Phase | Builds on | First steps |
@@ -681,7 +696,7 @@ What differs from the plan: `factory_read` tells a block's results in words. The
 | F2 Running | F1's core and catalogue | Built: "F2, as built" above |
 | F3 Images to a model | F2's runner and takes | Edit, Upscale, Image to views (try an image model asked for a sheet first), Image to 3D with Tripo (EDGEfab already calls it: read how, don't duplicate its terms handling), each take's licence record |
 | F4 Into the game | F3's model | Its plan is above; steps 1 to 4 are built, but for Game materials |
-| F5 Agents | The core with no VS Code imports, and the server of 0.3.0 | Its plan is above, agreed 2026-12-31. Step 1 is built; next `factory_run` and `factory_pick` |
+| F5 Agents | The core with no VS Code imports, and the server of 0.3.0 | Its plan is above, agreed 2026-12-31. Both steps are built |
 | F6 Tool blocks | The catalogue as data; what EDGEfx's, EDGEfab's and EDGEmat's blocks needed | The design's "Blocks from the other tools" (agreed 2026-12-26): the form of a tool's own block descriptions, EDGEfx's blocks moved to it, then `request` issues |
 
 ## Notes from the design talk (2026-12-23)

@@ -13,21 +13,24 @@ import { Estimate } from "./runner";
 const LARGEST = { width: LONGEST, height: LONGEST };
 
 /** The file to look at for a result; nothing for words. */
-const lookAt = (v: Value): string | undefined => v.look?.file ?? (isPicture(v.type) ? v.file : undefined);
+export const lookAt = (v: Value): string | undefined => v.look?.file ?? (isPicture(v.type) ? v.file : undefined);
 
 /** What a picture is, where that does not show by itself. */
-function about(v: Value): string {
+export function about(v: Value): string {
   const grid = v.look ? [v.look.columns, v.look.rows] : isForEffects(v.type) ? [SIDES[v.type], SIDES[v.type]] : [1, 1];
   if (grid[0] * grid[1] > 1) return ` (one animation of a particle effect: ${grid[0] * grid[1]} frames, ${grid[0]} by ${grid[1]}, read left to right, then top to bottom. Judge the motion, not the grid)`;
   if (v.look || v.type === "design") return " (a texture for a particle effect, on black. Its colour is added later)";
   return v.type === "views" ? ` (one thing from four sides: ${VIEW_NAMES.join(", ")})` : "";
 }
 
+/** A file made small enough to look at, as a JPEG. */
+export const small = (file: string, v: Value, longest: number, signal?: AbortSignal): Promise<Uint8Array> => onPicture({ does: "look", file, longest, on: v.look || isForEffects(v.type) ? "black" : "white" }, signal);
+
 /** The results as they are sent, numbered in order. */
 export async function shown(all: readonly Value[], signal: AbortSignal): Promise<Part[]> {
   const parts = await Promise.all(all.map(async (v, i): Promise<Part[]> => {
     const file = lookAt(v);
-    if (file) return [{ text: `Image ${i + 1}${about(v)}:` }, { jpeg: await onPicture({ does: "look", file, longest: LONGEST, on: v.look || isForEffects(v.type) ? "black" : "white" }, signal) }];
+    if (file) return [{ text: `Image ${i + 1}${about(v)}:` }, { jpeg: await small(file, v, LONGEST, signal) }];
     if (v.text === undefined) throw new Error(`Number ${i + 1} has no picture to look at: it is an effect copied from one of the game's`);
     return [{ text: `Text ${i + 1}:\n${v.text}` }];
   }));

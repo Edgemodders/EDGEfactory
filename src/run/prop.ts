@@ -95,6 +95,11 @@ export function inTurn(work: () => Promise<void>): Promise<void> {
 export function addToProject(host: ProjectHost): Worker {
   return {
     refuses: named,
+    writes: ({ name }, coming) => {
+      const into = coming.project?.[0]?.file;
+      const called = String(name ?? "").trim();
+      return { says: `puts ${called ? `the prop ${called}` : "the prop"} in ${inProject(into)}`, ...(into ? { where: into } : {}) };
+    },
     async run({ settings, inputs, earlier, signal, say, room, keep }) {
       const { projectFolders, readItem, slug } = edgefabCore();
       const [prop, folder] = [inputs.prop[0], inputs.project[0].file!];
@@ -136,6 +141,9 @@ export function addToProject(host: ProjectHost): Worker {
     },
   };
 }
+
+/** A project in words, with where it is. */
+export const inProject = (folder: string | undefined): string => (folder ? `the project ${path.basename(folder)} (${folder})` : "the project that comes in");
 
 export function readJson<T>(file: string | undefined): T | undefined {
   try {

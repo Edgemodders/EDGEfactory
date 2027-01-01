@@ -45,6 +45,8 @@ const several = (n: number, what: string) => `${n} ${what}${n === 1 ? "" : "s"}`
 export const filesIn = (folder: string): string[] => (fs.readdirSync(folder, { recursive: true }) as string[]).filter((f) => fs.statSync(path.join(folder, f)).isFile());
 
 export const packProjects = (host: PackHost): Worker => ({
+  // No project is written to, but what is in one goes into a mod to give away.
+  writes: ({ folder }) => ({ says: `packs ${String(folder ?? "").trim() ? `the project ${path.basename(String(folder))}` : "the projects that come in"} into a mod, in this pipeline's results` }),
   async run({ settings, inputs, file, signal, say, room, keep }) {
     const wired = inputs.in ?? [];
     const named = String(settings.folder ?? "").trim();

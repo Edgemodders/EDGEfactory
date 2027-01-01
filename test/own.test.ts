@@ -177,7 +177,7 @@ test("an assistant makes a block, reads it back and changes it, over MCP", async
   try {
     await c.ask("initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "test", version: "1" } });
     c.send({ method: "notifications/initialized" });
-    assert.deepEqual((await c.ask("tools/list", {})).tools.map((t: any) => t.name), ["factory_blocks", "factory_block_create", "factory_block_update", "factory_read", "factory_edit"]);
+    assert.deepEqual((await c.ask("tools/list", {})).tools.map((t: any) => t.name), ["factory_blocks", "factory_block_create", "factory_block_update", "factory_read", "factory_edit", "factory_run", "factory_pick"]);
     const made = await c.call("factory_block_create", { ...NAMES, code: CODE, page: "# Names", group: "Words" });
     assert.deepEqual([made.kind, made.group], ["own-name-ideas", "Words"]);
     assert.match(made.note, /allow/);

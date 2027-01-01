@@ -1,7 +1,8 @@
-// EDGEfactory's MCP server: an assistant looks at the blocks, makes and changes the person's own, and reads and
-// changes pipelines. Blocks it works on in their folder (src/blocks/files.ts); an open EDGEfactory sees the change at
-// once. Pipelines it asks the open EDGEfactory for (src/door.ts), which changes them on the canvas. It runs no block: a
-// script it writes runs only from a pipeline, after the person has allowed that exact script in EDGEfactory.
+// EDGEfactory's MCP server: an assistant looks at the blocks, makes and changes the person's own, and reads, changes
+// and runs pipelines. Blocks it works on in their folder (src/blocks/files.ts); an open EDGEfactory sees the change at
+// once. Pipelines it asks the open EDGEfactory for (src/door.ts), which changes and runs them on the canvas, and asks
+// the person there before money is spent, before a script first runs, and before anything goes into a project or the
+// game. No tool here can answer such a question.
 // It needs no key and opens no port: stdin and stdout are the MCP channel, and logs go to stderr.
 // Built by esbuild.mjs into dist/mcp/edgefactory-mcp.cjs, one file. The shape follows EDGEfx's server.
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
@@ -23,7 +24,7 @@ declare const __VERSION__: string;
 
 const files = new BlockFiles();
 const server = new McpServer({ name: "edgefactory", version: __VERSION__ }, {
-  instructions: "EDGEfactory is a canvas of blocks in VS Code that turns a concept into a game asset for Cyberpunk 2077 (PC). These tools look at its blocks, make new ones, and lay out pipelines of blocks on the person's canvas. To build a pipeline: factory_blocks for the kinds and their ports, then one factory_edit with every block and wire. Look with factory_blocks before making a block: one that does the job may be there. The person sees each change at once and can undo it; running the pipeline is theirs.",
+  instructions: "EDGEfactory is a canvas of blocks in VS Code that turns a concept into a game asset for Cyberpunk 2077 (PC). These tools look at its blocks, make new ones, and lay out pipelines of blocks on the person's canvas. To build a pipeline: factory_blocks for the kinds and their ports, then one factory_edit with every block and wire. Look with factory_blocks before making a block: one that does the job may be there. The person sees each change at once and can undo it. To run one: factory_run, factory_read with a block to look at its results, factory_pick to choose. What a run costs and what it writes into a project or the game EDGEfactory asks the person, in VS Code: you cannot answer for them, so tell them when it waits. Run what the person asked for, and no more of what costs money.",
 });
 
 const answer = (act: () => unknown): CallToolResult => {
@@ -38,7 +39,8 @@ const answer = (act: () => unknown): CallToolResult => {
 /** The answer of the open EDGEfactory. */
 const window = async (call: string, args: { pipeline?: string }): Promise<CallToolResult> => {
   try {
-    return { content: [{ type: "text", text: JSON.stringify(await askWindow(call, args)) }] };
+    const { pictures = [], ...told } = (await askWindow(call, args)) as { pictures?: { label: string; mime: string; data: string }[] };
+    return { content: [{ type: "text", text: JSON.stringify(told) }, ...pictures.flatMap((p) => [{ type: "text" as const, text: `${p.label}:` }, { type: "image" as const, data: p.data, mimeType: p.mime }])] };
   } catch (err) {
     return { isError: true, content: [{ type: "text", text: (err as Error).message }] };
   }
@@ -164,23 +166,30 @@ server.registerTool("factory_block_update", {
 }));
 
 const pipelineName = z.string().describe("A pipeline's name, or its file's full path when two have the same name");
+const inside = z.array(z.string()).describe("For a pipeline inside a block (`holds` in factory_read): the ids of the blocks on the way to it");
 const wire = z.string().describe('From an output to an input: "b1.text -> b2.prompt"');
 
 server.registerTool("factory_read", {
   title: "Look at pipelines",
   description: [
     "With nothing named, lists the person's pipelines, the open ones first. With `pipeline`, gives it whole: each block with its id, kind, place, the settings that are not the kind's own, the needed inputs that have no wire (notWired), what is wrong with it (problems), and the wires.",
-    "For an open pipeline each block also has its state (idle: not run yet; waiting; running; pick: waits for the person's choice; done; stale: out of date; failed; skipped), what it lacks (missing), and its newest results in words, with the one that goes on (goesOn). `holds` is a pipeline inside a block.",
+    "For an open pipeline each block also has its state (idle: not run yet; waiting; running; pick: waits for the person's choice; done; stale: out of date; failed; skipped), what it lacks (missing), and its newest results in words, with the one that goes on (goesOn). `holds` is a pipeline inside a block, and `chooses` its Picks.",
+    "With `block` too, gives that block's results to look at: the pictures themselves, made smaller, and a 3D model as its block shows it. The newest six, or those in `results`; one alone comes larger. It opens the pipeline when it is not open.",
     "Needs EDGEfactory open in VS Code.",
   ].join("\n"),
-  inputSchema: { pipeline: pipelineName.optional() },
+  inputSchema: {
+    pipeline: pipelineName.optional(),
+    block: z.string().optional().describe("A block's id, to look at its results. For a Pick, what it chooses among"),
+    results: z.array(z.string()).max(12).optional().describe("Only these results of it, by their ids, such as t3"),
+    inside: inside.optional(),
+  },
   annotations: { readOnlyHint: true, openWorldHint: false },
 }, (args) => window("read", args));
 
 server.registerTool("factory_edit", {
   title: "Build or change a pipeline",
   description: [
-    "Changes a pipeline on the person's canvas, or makes a new one: all of it in one batch, made whole or not at all. The canvas opens and shows it, and the person takes the whole batch back with one Ctrl+Z. It runs nothing and costs nothing.",
+    "Changes a pipeline on the person's canvas, or makes a new one: all of it in one batch, made whole or not at all. The canvas opens and shows it, and the person takes the whole batch back with one Ctrl+Z. It runs nothing and costs nothing. What waits in a run to write into a project or the game cannot be changed.",
     "The parts are done in this order, whichever are given: remove, disconnect, add, set, connect, order, move. Give every block and wire of a job in one call. Leave out x and y: new blocks are laid out by their wires.",
     "Look up kinds, ports and settings with factory_blocks first, and read a pipeline before changing it: the person may have changed it. The answer is the pipeline as it is now; notWired, missing and problems say what is still to do. What only the person has, such as a file or a project folder they did not name, leave for them and say so.",
     "Needs EDGEfactory open in VS Code.",
@@ -188,7 +197,7 @@ server.registerTool("factory_edit", {
   inputSchema: {
     pipeline: pipelineName.optional().describe("The pipeline to change: its name, or its file's full path when two have the same name. Leave out with `new`"),
     new: z.object({ name: z.string(), folder: z.string().optional().describe("A folder that is there, by its full path. Default: the Desk, EDGEfactory's own place for work outside a project") }).optional().describe("Makes a pipeline first, and puts the blocks in it"),
-    inside: z.array(z.string()).optional().describe("To change a pipeline inside a block (`holds` in factory_read): the ids of the blocks on the way to it"),
+    inside: inside.optional(),
     remove: z.array(z.string()).optional().describe("Ids of blocks to take out, with their wires. Their results stay on disk"),
     disconnect: z.array(wire).optional().describe("Wires to take off"),
     add: z.array(z.object({
@@ -204,5 +213,39 @@ server.registerTool("factory_edit", {
   },
   annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
 }, (args) => window("edit", args));
+
+server.registerTool("factory_run", {
+  title: "Run a pipeline",
+  description: [
+    "Runs a pipeline's blocks, goes on waiting for a run, or stops one. It answers when the run ends, waits for a choice, or after about 45 seconds, with its state and how each block of the run stands.",
+    "`do`: run (the default: the blocks named, again when they are done, with what they need before them; with none named, every block that is not done); from-here (the blocks named and every one after them); run-on (only what comes after the blocks named and is not done: their results stay); wait (starts nothing); stop.",
+    "States: running (call again with wait); asking (EDGEfactory asks the person something in VS Code: tell them, then wait); waits for a choice (a Pick is yours, with factory_read and factory_pick; a Yes or No that is not sure is the person's); not run (with why: the person said no, or there is nothing to do); ended; ended with errors.",
+    "Some blocks cost the person money, and some write into their mod project or the running game. EDGEfactory asks them about each such run, and only they can answer. Running a block that is done costs its price again: use run-on or no blocks to go on from what is there. Stop only what you started, unless the person asks.",
+    "Needs EDGEfactory open in VS Code.",
+  ].join("\n"),
+  inputSchema: {
+    pipeline: pipelineName,
+    do: z.enum(["run", "from-here", "run-on", "wait", "stop"]).optional(),
+    blocks: z.array(z.string()).max(200).optional().describe("Ids of blocks. For stop: only these"),
+    inside: inside.optional(),
+  },
+  annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: true },
+}, (args) => window("run", args));
+
+server.registerTool("factory_pick", {
+  title: "Choose a result",
+  description: [
+    "Chooses which result goes on: in a Pick, among those of the blocks wired into it, or for any other block, one of its own. Look at them first with factory_read and `block`, and tell the person which you chose and why. A run that waits for the choice goes on, and the answer is as factory_run's.",
+    "A Judge's choice and a Yes or No are not chosen here. When nothing waits for it, go on with factory_run and do: run-on.",
+    "Needs EDGEfactory open in VS Code.",
+  ].join("\n"),
+  inputSchema: {
+    pipeline: pipelineName,
+    block: z.string().describe("The Pick's id, or the block's; for a Pick in a pipeline block, its `block` in `chooses`"),
+    result: z.string().describe("The result's id as factory_read tells it, such as t3 or b2/t3"),
+    inside: inside.optional(),
+  },
+  annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
+}, (args) => window("pick", args));
 
 void server.connect(new StdioServerTransport()).then(() => process.stderr.write(`[edgefactory-mcp] ${__VERSION__}, blocks in ${files.folder}\n`));

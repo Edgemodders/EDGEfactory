@@ -127,6 +127,17 @@ export class ModelFrames {
     }
   }
 
+  /** The picture of a model shown in a block, drawn when there is none yet. */
+  async still(key: string): Promise<{ url?: string; error?: string }> {
+    const id = [...this.frames].find(([, f]) => f.view.key === key)?.[0];
+    if (id === undefined) return { error: "It is not the one its block shows" };
+    if (!this.stills.has(key)) {
+      this.want(id, key);
+      await this.tail;
+    }
+    return this.stills.get(key) ?? { error: "It was not drawn" };
+  }
+
   /** The extension's answer. */
   got(key: string, bytes: ArrayBuffer | undefined, error: string | undefined): void {
     const a = this.asked.get(key);

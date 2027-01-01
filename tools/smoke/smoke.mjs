@@ -7,11 +7,12 @@
 // assistant make a block over MCP, which is then allowed and run. The third, `pipes`, drops a pipeline onto another as a
 // block, changes it, and puts pipelines in a group. The fifth, `judge`, has a model choose between pictures;
 // `models` makes a 3D model with a stand-in for Tripo and turns models in their blocks, `props` puts one in a
-// project, and in `assist` an assistant builds a pipeline over MCP. Never the installed VS Code, and never this
+// project, in `assist` an assistant builds a pipeline over MCP, and
+// in `runs` it runs one, looks at the results and picks. Never the installed VS Code, and never this
 // user's own blocks. From EDGEfx's tools/smoke/smoke.mjs.
 //
 //   npm run package && npm run smoke              every part
-//   node tools/smoke/smoke.mjs blocks             one of them (canvas, blocks, pipes, quick, embedded, judge, models, props, assist), each about a minute or less
+//   node tools/smoke/smoke.mjs blocks             one of them (canvas, blocks, pipes, quick, embedded, judge, models, props, assist, runs), each about a minute or less
 //
 // Environment: EFT_CODE (a Code.exe that is not the one in use; default the newest build in .vscode-test/
 // here or in the EDGEdeck repo beside this one). Everything it writes is in .vscode-test/smoke
@@ -34,7 +35,7 @@ const vsix = path.join(repo, `${pkg.name}-${pkg.version}.vsix`);
 if (!fs.existsSync(vsix)) throw new Error(`${path.basename(vsix)} is missing: run npm run package first.`);
 
 const PART = process.argv[2];
-if (!['canvas', 'blocks', 'pipes', 'quick', 'embedded', 'judge', 'models', 'props', 'assist'].includes(PART)) throw new Error('Which part: canvas, blocks, pipes, quick, embedded, judge, models, props or assist? npm run smoke runs them all.');
+if (!['canvas', 'blocks', 'pipes', 'quick', 'embedded', 'judge', 'models', 'props', 'assist', 'runs'].includes(PART)) throw new Error('Which part: canvas, blocks, pipes, quick, embedded, judge, models, props, assist or runs? npm run smoke runs them all.');
 const T = path.join(repo, '.vscode-test', 'smoke', PART);
 // Only a folder an earlier run made is cleared: it has this mark in it.
 const MARK = path.join(T, 'made-by-edgefactory-smoke');
@@ -183,7 +184,7 @@ function standInFor(name, main) {
 // in a file and never looks for the game. In one part only: another checks what is said without EDGEfx.
 const FX_LOG = path.join(T, 'edgefx.jsonl');
 const fxAsked = () => (fs.existsSync(FX_LOG) ? fs.readFileSync(FX_LOG, 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []);
-if (PART === 'embedded') {
+if (PART === 'embedded' || PART === 'runs') {
   standInFor('edgefx', `const fs = require('fs'), path = require('path');
 const note = (x) => fs.appendFileSync(${JSON.stringify(FX_LOG)}, JSON.stringify(x) + '\\n');
 const put = (into, name) => { const f = path.join(into, name + '.effect.asset', 'source', 'archive', 'edgefx', name + '.effect'); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, name); return f; };
@@ -219,7 +220,7 @@ const pack = async ({ project, add, into }) => {
 };
 exports.activate = () => ({ apiVersion: 1, packsAnyProject: true, pack, project: () => undefined, bridge: () => (++asked > 3 ? client : undefined) });`);
 
-const PORT = { canvas: 9341, blocks: 9343, pipes: 9345, embedded: 9347, judge: 9349, models: 9351, props: 9353, assist: 9355, quick: 9357 }[PART]; // one each: two parts may run side by side
+const PORT = { canvas: 9341, blocks: 9343, pipes: 9345, embedded: 9347, judge: 9349, models: 9351, props: 9353, assist: 9355, quick: 9357, runs: 9359 }[PART]; // one each: two parts may run side by side
 const code = spawn(CODE, [work, '--new-window', ...dirs, `--remote-debugging-port=${PORT}`, '--skip-welcome', '--skip-release-notes', '--disable-workspace-trust',
   '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows'], { env, stdio: 'ignore' });
 
@@ -370,10 +371,12 @@ try {
   check(await until(async () => /^Inputs, Text, .*Image to 3D/.test(await blockRows())), 'Expand All opens every group');
   /** Asks the MCP server the extension put in its place, as an assistant's client does. */
   const serverAt = path.join(env.LOCALAPPDATA, 'EDGEfactory', 'server', 'edgefactory-mcp.cjs');
-  const tell = (name, args) => new Promise((ok, no) => {
+  const tell = async (name, args) => JSON.parse((await answerOf(name, args))[0].text);
+  /** All of its answer: words, and pictures after them. */
+  const answerOf = (name, args) => new Promise((ok, no) => {
     const child = spawn(process.execPath, [serverAt], { env, stdio: ['pipe', 'pipe', 'ignore'] });
     let text = '';
-    child.stdout.on('data', (d) => { for (const l of (text += d).split('\n').slice(0, -1)) { const m = JSON.parse(l); if (m.id === 2) { child.kill(); (m.result?.isError ? no : ok)(m.result?.isError ? new Error(m.result.content[0].text) : JSON.parse(m.result.content[0].text)); } } });
+    child.stdout.on('data', (d) => { for (const l of (text += d).split('\n').slice(0, -1)) { const m = JSON.parse(l); if (m.id === 2) { child.kill(); (m.result?.isError ? no : ok)(m.result?.isError ? new Error(m.result.content[0].text) : m.result.content); } } });
     for (const m of [{ id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'smoke', version: '1' } } }, { method: 'notifications/initialized' }, { id: 2, method: 'tools/call', params: { name, arguments: args } }]) child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', ...m })}\n`);
   });
   if (PART === 'canvas') {
@@ -1797,6 +1800,70 @@ try {
   check(nested.blocks[1].title === 'drum' && !nested.blocks[1].problems, `a pipeline goes into another as a block, by the kind it was listed with: ${JSON.stringify(nested.blocks[1]).slice(0, 900)}`);
   const doors = path.join(env.LOCALAPPDATA, 'EDGEfactory', 'windows');
   check(fs.readdirSync(doors).length === 1, 'the window has one door');
+  }
+  // An assistant runs a pipeline over MCP. The questions are answered here, as the person does.
+  if (PART === 'runs') {
+  service.wait = 300;
+  fs.writeFileSync(path.join(work, 'crate.glb'), GLB);
+  fs.writeFileSync(path.join(work, 'worn.factory.json'), JSON.stringify({ format: 1, name: 'worn', blocks: [['b1', 'text', 0, 0, { text: 'a worn crate' }], ['b2', 'text-to-image', 320, 0, { count: 3 }], ['b3', 'pick', 640, 0, {}], ['b4', 'upscale', 960, 0, {}], ['b5', 'edgefx-effect', 1280, 0, { name: 'Burst' }], ['b6', 'edgefx-play', 1600, 0, {}], ['b7', 'model-file', 0, 420, { file: 'crate.glb' }]].map(([id, kind, x, y, settings]) => ({ id, kind, x, y, settings })), wires: [['b1.text', 'b2.prompt'], ['b2.image', 'b3.in'], ['b3.out', 'b4.image'], ['b4.image', 'b5.picture'], ['b5.effect', 'b6.effect']].map(([from, to]) => ({ from: ends(from), to: ends(to) })) }));
+  await until(async () => (await tell('factory_read', {})).pipelines.some((p) => p.name === 'worn'));
+  check((await tell('factory_run', { pipeline: 'worn', do: 'wait' })).state === 'ended', 'nothing of a pipeline that is not open runs');
+  let run = tell('factory_run', { pipeline: 'worn' });
+  const writes = await goes('Cancel');
+  check(/Let an assistant's run write into your project or the game\?/.test(writes) && /EDGEfx: Play in the game: plays the effect in the running game/.test(writes) && /An assistant started this run/.test(writes), `a run of an assistant's asks before it changes something in the game: ${writes.replaceAll('\n', ' ').slice(0, 300)}`);
+  const no = await run;
+  check(no.state === 'not run' && /^The person said no to what it would write/.test(no.why), `after a no nothing runs, and it is told: ${JSON.stringify(no)}`);
+  check(await openPage() && await until(async () => (await count('.block')) === 7), 'the pipeline is open on the canvas');
+  run = tell('factory_run', { pipeline: 'worn' });
+  await goes('Allow This Run');
+  const price = await goes('Cancel');
+  const dear = await run;
+  check(/3 calls to OpenAI/.test(price) && /An assistant started this run/.test(price) && dear.state === 'not run' && /did not agree to what it costs/.test(dear.why) && !service.calls.length, `what it costs is asked as ever, and a no is told: ${dear.why}`);
+  run = tell('factory_run', { pipeline: 'worn' });
+  await goes('Allow This Run');
+  await until(dialog);
+  await shoot('asked.png');
+  const asking = await run; // the person is away: the answer does not wait for them for ever
+  check(asking.state === 'asking' && /Tell them/.test(asking.note), 'a question left open is told of');
+  check(/still waits for the person/.test(await tell('factory_run', { pipeline: 'worn' }).catch((e) => e.message)), 'and no second run is begun over it');
+  run = tell('factory_run', { pipeline: 'worn', do: 'wait' });
+  await goes('Make 3 Pictures');
+  const waits = await run;
+  check(waits.state === 'waits for a choice' && /factory_pick: b3 \(Pick\)/.test(waits.note) && waits.blocks.map((b) => b.id).join() === 'b2,b3,b4,b5,b6' && service.calls.length === 3, `it goes on once they answer, and stops at the Pick: ${waits.note}; ${waits.done}`);
+  const [words, ...seen] = await answerOf('factory_read', { pipeline: 'worn', block: 'b3' });
+  const ids = JSON.parse(words.text).results.map((r) => r.id);
+  const pictures = seen.filter((c) => c.type === 'image');
+  const jpeg = (c) => c.mimeType === 'image/jpeg' && Buffer.from(c.data, 'base64').subarray(0, 2).toString('hex') === 'ffd8';
+  check(ids.join() === 't1,t2,t3' && pictures.length === 3 && pictures.every(jpeg) && new Set(pictures.map((c) => c.data)).size === 3 && seen.filter((c) => c.type === 'text').map((c) => c.text).join(' ') === 't1: t2: t3:', `it looks at the three pictures: ${ids.join()}, ${pictures.map((c) => `${Math.round(c.data.length / 1024)} KB`).join()}`);
+  const [, name, turned] = await answerOf('factory_read', { pipeline: 'worn', block: 'b7' });
+  check(turned?.mimeType === 'image/png' && /3D model/.test(name.text) && turned.data.length > 2000, `and at a 3D model: ${name?.text}`);
+  if (turned) fs.writeFileSync(path.join(T, 'model-seen.png'), Buffer.from(turned.data, 'base64'));
+  const held = await tell('factory_edit', { pipeline: 'worn', set: [{ block: 'b6', settings: { where: 'look' } }] }).catch((e) => e.message);
+  check(/Play in the game waits in a run/.test(held), `what waits to go into the game cannot be changed by it: ${held}`);
+  check(/has no result "t9". It has t1, t2, t3/.test(await tell('factory_pick', { pipeline: 'worn', block: 'b3', result: 't9' }).catch((e) => e.message)), 'a result that is not there is not picked');
+  const picked = await tell('factory_pick', { pipeline: 'worn', block: 'b3', result: 't2' });
+  check(picked.state === 'ended' && picked.picked === 't2' && picked.blocks.find((b) => b.id === 'b3').goesOn === 't2' && picked.blocks.every((b) => b.state === 'done') && !(await dialog()) && /burst\.effect$/.test(fxAsked().at(-1)?.play ?? '') && service.calls.length === 3, `its pick goes on, and the rest runs with no more questions: ${picked.blocks.map((b) => `${b.id} ${b.state}`).join(', ')}`);
+  check(JSON.parse(await until(() => { const t = fs.readFileSync(path.join(work, 'worn.factory.json'), 'utf8'); return /b2\/t2/.test(t) && t; })).blocks[2].take === 'b2/t2', 'the pick is in the file');
+  await shoot('picked.png');
+  const nothing = await tell('factory_run', { pipeline: 'worn', do: 'run-on', blocks: ['b3'] });
+  check(nothing.state === 'not run' && /Nothing after it is left to run/.test(nothing.why), 'with all done, there is nothing to go on to');
+  // Another pick, in no run: what comes after is out of date, and goes on when it is asked to.
+  const other = await tell('factory_pick', { pipeline: 'worn', block: 'b3', result: 't3' });
+  check(other.blocks.find((b) => b.id === 'b4').state === 'stale', 'another pick puts what comes after out of date, and runs nothing');
+  run = tell('factory_run', { pipeline: 'worn', do: 'run-on', blocks: ['b3'] });
+  await goes('Allow This Run');
+  const on = await run;
+  check(on.state === 'ended' && on.blocks.find((b) => b.id === 'b4').results.length === 2 && service.calls.length === 3 && !(await dialog()), 'run-on runs only what comes after, at no cost here');
+  // The person runs; a pick of the assistant's lets nothing into the game before they say so.
+  await pressIn(block('b2', '.onward'));
+  await goes('Make 3 Pictures');
+  await until(async () => (await state('b2')) === 'done' && (await state('b3')) === 'pick' && (await state('b6')) === 'waiting');
+  const played = fxAsked().length;
+  run = tell('factory_pick', { pipeline: 'worn', block: 'b3', result: 't5' });
+  await goes('Cancel');
+  check((await run).state === 'not run' && fxAsked().length === played && (await state('b6')) === 'waiting', 'in a run of the person\'s it picks only after their yes');
+  const stopped = await tell('factory_run', { pipeline: 'worn', do: 'stop' });
+  check(stopped.state !== 'running' && (await state('b6')) !== 'waiting', `and it stops a run: ${stopped.state}`);
   }
   if (PART === 'embedded') {
   // An error inside an embedded pipeline: its message goes to the block in there.

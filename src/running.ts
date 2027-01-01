@@ -8,6 +8,7 @@ import { codeHash } from "./blocks/files";
 import { openPage } from "./browser";
 import { Catalogue } from "./catalogue";
 import { blockKind } from "./core/blocks";
+import { pipelineAt } from "./core/embedded";
 import { Op } from "./core/ops";
 import { Look } from "./core/effects";
 import { Block, Pipeline, findBlock, newPipeline, titleOf } from "./core/pipeline";
@@ -24,9 +25,10 @@ import { effectWorkers } from "./run/effects";
 import { upscale } from "./run/local";
 import { animateEffect, editImage, effectDesign, effectPicture, imageToViews, materialPicture, textToImage } from "./run/images";
 import { judge } from "./run/judge";
+import { lookAt } from "./run/look";
 import { ownWorker } from "./run/own";
 import { pictureOf } from "./run/pictures";
-import { Estimate, Runner, Seen, Trouble, Worker } from "./run/runner";
+import { Asker, Estimate, Runner, Seen, Trouble, Worker } from "./run/runner";
 import { Store, resultsFolder } from "./run/store";
 import { edgefabCore } from "./run/edgefab";
 import { Mod, packProjects } from "./run/pack";
@@ -136,8 +138,9 @@ export class Run {
       world: this.world,
       store: this.store,
       worker: (kind) => this.worker(kind),
-      allow: (kinds) => this.allow(kinds),
-      agree: (costs) => agree(costs, (service) => this.key(service)),
+      allow: (kinds, assistant) => this.allow(kinds, assistant),
+      agree: (costs, assistant) => agree(costs, (service) => this.key(service), assistant),
+      write: askToWrite,
       key: (service) => this.key(service),
       newest: async (id) => this.pick(this.flat().spots.get(id)),
       failed: (errors) => this.tell(errors),
@@ -208,14 +211,14 @@ export class Run {
   }
 
   /** Asks once for each script, and again when its text changes: a script can do whatever the person can. */
-  private async allow(kinds: string[]): Promise<boolean> {
+  private async allow(kinds: string[], assistant: boolean): Promise<boolean> {
     for (const kind of kinds) {
       const does = this.blocks.behaviour(kind);
       if (!does || !("code" in does) || this.allowed().includes(codeHash(does.code))) continue;
       const [run, look] = ["Allow and Run", "Read the Script"];
       const answer = await vscode.window.showWarningMessage(`Run the script in "${blockKind(kind)?.title ?? kind}"?`, {
         modal: true,
-        detail: "This block runs a script of its own on this PC, with your rights: it can read and change your files and use the internet. Allow it if you trust who wrote it. You are asked again only if the script changes.",
+        detail: `${assistant ? `${BY_ASSISTANT}\n\n` : ""}This block runs a script of its own on this PC, with your rights: it can read and change your files and use the internet. Allow it if you trust who wrote it. You are asked again only if the script changes.`,
       }, run, look);
       // Not waited for: until this answers, the runner is still asking, and takes no other press.
       if (answer === look) void vscode.window.showTextDocument(vscode.Uri.file(path.join(this.blocks.files.folder, kind, "run.mjs")), { preview: true });
@@ -309,9 +312,9 @@ export class Run {
    * done, and when all of it is, all of it again. `onward`: with every block after them. False when there was nothing
    * to do.
    */
-  async start(ids?: readonly string[], at = TOP, onward = false): Promise<boolean> {
+  async start(ids?: readonly string[], at = TOP, onward = false, by?: Asker): Promise<boolean> {
     await trees.refresh();
-    if (!ids && !at.path.length) return this.runner.start("all");
+    if (!ids && !at.path.length) return this.runner.start("all", true, by);
     const flat = this.flat();
     const seen = this.runner.see();
     // On the way a Yes or No did not take, or one that waits for the person's answer: a run has nothing to do there.
@@ -322,7 +325,7 @@ export class Run {
     };
     if (!ids) {
       const { left } = undone(this.within(undefined, at, flat)!);
-      return left.length > 0 && this.runner.start(left);
+      return left.length > 0 && this.runner.start(left, true, by);
     }
     const what = ids.flatMap((id) => {
       const inner = this.within(id, at, flat)!;
@@ -330,10 +333,10 @@ export class Run {
       const { makes, left } = undone(inner);
       return left.length ? left : makes;
     });
-    if (!onward) return this.runner.start(what);
+    if (!onward) return this.runner.start(what, true, by);
     // After what a pipeline block has done already, only what is not done.
     const rest = undone([...this.runner.onward(ids.flatMap((id) => this.within(id, at, flat)!))]).left;
-    return this.runner.start([...new Set([...this.runner.onward(what), ...rest])]);
+    return this.runner.start([...new Set([...this.runner.onward(what), ...rest])], true, by);
   }
 
   private changed(): void {
@@ -367,6 +370,65 @@ export class Run {
     // The newest goes on by itself, unless it was made with other settings: then the choice is the person's.
     const plain = take === s.takes[s.takes.length - 1] && take.key === s.key;
     await (plain ? this.pick(spot) : this.pick(spot, takeId, s.key));
+  }
+
+  /** The block that runs by a name an assistant has for it: one of the canvas, or one inside a pipeline block there. */
+  private named(said: string, at: Place, flat: Flat): string | undefined {
+    return flat.at([...at.path, said]) ?? (flat.spots.has(said) ? said : undefined);
+  }
+
+  /** What a block chooses among, or the results it has, by the names `choose` takes, for an assistant. */
+  choices(said: string, at = TOP): { id: string; kind: string; results: string[] } | undefined {
+    const flat = this.flat();
+    const id = this.named(said, at, flat);
+    const s = id === undefined ? undefined : this.runner.see().get(id);
+    return s && { id: id!, kind: findBlock(flat.pipeline, id!)!.kind, results: s.takes.map((t) => takeName(s, t)) };
+  }
+
+  /** What there is to look at of a block: each of its results, newest last, or what goes out of it. None: there is no such block. */
+  looks(said: string, at = TOP): { id?: string; goesOn?: boolean; port?: string; value: Value; model?: string }[] | undefined {
+    const flat = this.flat();
+    const seen = this.runner.see();
+    const one = (outputs: Record<string, Value>, more: { id?: string; goesOn?: boolean; port?: string } = {}) => {
+      const all = Object.values(outputs);
+      const value = all.find((v) => v.picture || lookAt(v)) ?? all.find((v) => modelIn({ v })) ?? all[0];
+      const model = value && modelView({ value })?.key;
+      return value ? [{ ...more, value, ...(model ? { model } : {}) }] : [];
+    };
+    const id = this.named(said, at, flat);
+    const s = id === undefined ? undefined : seen.get(id);
+    if (s) return s.takes.length ? s.takes.flatMap((t) => one(t.outputs, { id: takeName(s, t), ...(t === s.take ? { goesOn: true } : {}) })) : one(s.outputs);
+    const path = [...at.path, said];
+    const kind = flat.under(path).length ? blockKind(findBlock(pipelineAt(this.pipeline(), at.path) ?? newPipeline(""), said)?.kind ?? "") : undefined;
+    return kind?.outputs.flatMap((o) => {
+      const end = portAt(path, o.id, flat);
+      const v = seen.get(end.block)?.outputs[end.port];
+      return v ? one({ v }, { port: o.id }) : [];
+    });
+  }
+
+  /** How far the run is; none when nothing runs, waits or went wrong. */
+  get progress(): Progress | undefined {
+    return this.runner.progress(this.runner.see());
+  }
+
+  /** The blocks of a canvas that the run is over, or was. */
+  ran(at = TOP): Set<string> {
+    const { spots } = this.flat();
+    return new Set([...this.runner.over].flatMap((id) => {
+      const path = spots.get(id)?.path ?? [];
+      return at.path.every((x, i) => path[i] === x) ? path[at.path.length] ?? [] : [];
+    }));
+  }
+
+  /** Whether a pipeline put in this one's place would have a block that waits to write into a project or the game write something else. */
+  wouldWrite(instead: Pipeline): string | undefined {
+    const now = this.runner.waitsToWrite();
+    if (!now.size) return undefined;
+    const { pipeline } = flatten(instead, this.inside);
+    const then = this.runner.waitsToWrite(pipeline);
+    const other = [...now].find(([id, mark]) => findBlock(pipeline, id) && then.get(id) !== mark);
+    return other && titleOf(findBlock(pipeline, other[0])!);
   }
 
   /** The picture a block shows, or the one of its takes named; for a pipeline block, one of its ports' or of a Pick's in it. */
@@ -636,12 +698,24 @@ export async function askTripoPlan(): Promise<boolean> {
   return true;
 }
 
+const BY_ASSISTANT = "An assistant started this run.";
+
+/** Asks before a run of an assistant's writes into a project or the game: one question for the run, with all it would write. */
+async function askToWrite(what: { title: string; says: string }[]): Promise<boolean> {
+  const yes = "Allow This Run";
+  return (await vscode.window.showWarningMessage("Let an assistant's run write into your project or the game?", {
+    modal: true,
+    detail: [...what.map((w) => `${w.title}: ${w.says}.`), "", `${BY_ASSISTANT} You are asked each time. A run you start yourself is not asked about.`].join("\n"),
+  }, yes)) === yes;
+}
+
 /** Says what a run will spend and waits for a yes, unless it is under what the person lets go unasked. */
-async function agree(costs: { title: string; estimate: Estimate }[], keyOf: (service: string) => Promise<string | undefined>): Promise<boolean> {
+async function agree(costs: { title: string; estimate: Estimate }[], keyOf: (service: string) => Promise<string | undefined>, assistant: boolean): Promise<boolean> {
   const usd = costs.reduce((n, c) => n + c.estimate.usd, 0);
   const calls = costs.reduce((n, c) => n + c.estimate.calls, 0);
   const credits = costs.reduce((n, c) => n + (c.estimate.credits ?? 0), 0);
-  if (!credits && usd <= vscode.workspace.getConfiguration("edgefactory").get("spendWithoutAsking", 0)) return true;
+  // What goes unasked is for the person's own runs: an assistant may start one after another.
+  if (!assistant && !credits && usd <= vscode.workspace.getConfiguration("edgefactory").get("spendWithoutAsking", 0)) return true;
   let has = "";
   if (credits) {
     if (!edgefabCore().readSettings().tripoPlan && !(await askTripoPlan())) return false;
@@ -669,7 +743,7 @@ async function agree(costs: { title: string; estimate: Estimate }[], keyOf: (ser
     detail: [
       ...costs.map((c) => `${c.title}: ${c.estimate.judges ? `looks at ${c.estimate.upTo ? "up to " : ""}${c.estimate.judges}` : c.estimate.makes ?? (c.estimate.calls === 1 ? "1 picture" : `${c.estimate.calls} pictures`)}, ${c.estimate.credits !== undefined ? `${c.estimate.credits} credits` : dollars(c.estimate.usd, c.estimate.upTo)}${c.estimate.maybe ? ", if a Yes or No sends it there" : ""}`),
       "",
-      `${has}Paid from your own ${services} account.${usd ? ` The figure is an estimate; it leaves out ${besides.length ? besides.join(" and ") : "the words sent, which add very little"}.` : ""}`,
+      `${assistant ? `${BY_ASSISTANT} ` : ""}${has}Paid from your own ${services} account.${usd ? ` The figure is an estimate; it leaves out ${besides.length ? besides.join(" and ") : "the words sent, which add very little"}.` : ""}`,
     ].join("\n"),
   }, yes);
   return answer === yes;

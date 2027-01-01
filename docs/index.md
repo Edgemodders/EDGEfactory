@@ -7,7 +7,7 @@ EDGEfactory is an AI automation and pipeline builder for Cyberpunk 2077: on a ca
 | [Pipelines](pipelines.html) | The Pipelines view, groups of pipelines, and a pipeline used as a block in another |
 | [The canvas](canvas.html) | Laying a pipeline out, running it, and what to do when something goes wrong |
 | [Blocks and groups](blocks.html) | Groups in the block list, a block's properties and page, and blocks an assistant makes for you |
-| [Working with an assistant](assistants.html) | Connecting Claude Code, Codex and others, having one lay out a pipeline, and who can reach your pipelines |
+| [Working with an assistant](assistants.html) | Connecting Claude Code, Codex and others, having one lay out a pipeline, run it and choose, and who can reach your pipelines |
 | [Design](design.html) | The canvas, the blocks, how a pipeline runs, agents, the pipeline file, and the phases |
 | [Build plan](build-plan.html) | How F1 is built, the patterns to copy from the other EDGE tools, and what each later phase builds on |
 | [Tests](testing.html) | Every test, with its steps for running again |
@@ -44,7 +44,7 @@ As of 2027-01-01. Each phase ends with a hand test, by the owner or by EDGEweb's
 | Yes or No | Built 2026-12-27 (EDGEfactory 0.27.0), the owner's idea: a model answers your question about what comes in, and the flow goes one way or the other; passed by EDGEweb's run 2026-12-28 ([Tests](testing.html)) |
 | F4 Into the game | In progress; its plan agreed 2026-12-30. Make a prop and Add to project built 2026-12-30 (EDGEfactory 0.30.0), and Project: Pack the same day (EDGEfactory 0.31.0; it needs REDcode 0.10.21, which is not released), the Shadow Box (EDGEfactory 0.32.0) and New material (EDGEfactory 0.33.0); the hand tests passed, but for one step of the last ([Tests](testing.html)). Next: Game materials |
 | Game | Planned, the owner's idea of 2026-12-27: a live picture of the running game in a block |
-| F5 Agents | In progress; its plan agreed 2026-12-31. An assistant reads, makes and changes pipelines on the canvas since 2026-12-31 (EDGEfactory 0.34.0), its hand test to run ([Tests](testing.html)). Next: it runs them and picks |
+| F5 Agents | In progress; its plan agreed 2026-12-31. An assistant reads, makes and changes pipelines on the canvas since 2026-12-31 (EDGEfactory 0.34.0), and runs them, looks at the results and picks since 2027-01-01 (EDGEfactory 0.35.0); both hand tests to run ([Tests](testing.html)) |
 | F6 Tool blocks | Planned: other tools' blocks |
 
 EDGEfactory is not affiliated with CD Projekt RED. Source code and issues: [github.com/Edgemodders/EDGEfactory](https://github.com/Edgemodders/EDGEfactory)

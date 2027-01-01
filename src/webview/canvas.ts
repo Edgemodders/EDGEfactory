@@ -209,6 +209,7 @@ window.addEventListener("message", (e: MessageEvent<ToPage>) => {
   else if (m.type === "page") drawPage(m);
   else if (m.type === "refused") say(m.text);
   else if (m.type === "model") models.got(m.key, m.bytes, m.error);
+  else if (m.type === "still") void models.still(m.key).then((picture) => vscode.postMessage({ type: "still", key: m.key, ...picture }));
   else if (m.type === "reveal") reveal(m.id);
   else if (m.type === "changed") bringIn(m.ids);
   else if (m.type === "add") {

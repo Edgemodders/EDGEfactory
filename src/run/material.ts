@@ -6,7 +6,7 @@ import * as path from "node:path";
 import { listed, partName } from "../core/parts";
 import { edgefabCore } from "./edgefab";
 import { withMaterial } from "./glb";
-import { GameObject, ProjectHost, inTurn, named, onProp, readJson } from "./prop";
+import { GameObject, ProjectHost, inProject, inTurn, named, onProp, readJson } from "./prop";
 import type { Worn } from "./prop-worker";
 import { Worker } from "./runner";
 
@@ -16,6 +16,10 @@ const recordOf = (raw: string, folder: string) => readJson<{ made?: string }>(pa
 
 export const newMaterial = (host: ProjectHost): Worker => ({
   refuses: named,
+  writes: (_, coming) => {
+    const o = readJson<GameObject>(coming.gameobject?.[0]?.file);
+    return { says: `makes a material and puts it on ${o ? `${o.name}, in ${inProject(o.project)}` : "the object that comes in, in that one's project"}`, ...(o ? { where: o.project } : {}) };
+  },
   run: ({ settings, inputs, earlier, signal, say, room, keep }) => inTurn(async () => {
     signal.throwIfAborted();
     const { materialSlug } = edgefabCore();

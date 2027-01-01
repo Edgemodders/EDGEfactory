@@ -2,7 +2,7 @@
   "name": "edgefactory",
   "displayName": "EDGEfactory",
   "description": "An AI automation and pipeline builder for Cyberpunk 2077: turn a concept into a game-ready asset, step by step. In early development.",
-  "version": "0.34.1",
+  "version": "0.35.0",
   "publisher": "edgemodders",
   "preview": true,
   "pricing": "Free",
@@ -625,7 +625,7 @@
           "default": 0,
           "minimum": 0,
           "scope": "application",
-          "markdownDescription": "Before a run calls a paid service, EDGEfactory says about what it costs and asks. A run that costs up to this many US dollars goes on without asking. 0: always ask."
+          "markdownDescription": "Before a run calls a paid service, EDGEfactory says about what it costs and asks. A run of yours that costs up to this many US dollars goes on without asking. 0: always ask. A run an assistant starts always asks."
         },
         "edgefactory.atOnce": {
           "type": "integer",
@@ -650,7 +650,7 @@
     "nexus:pull": "node ../EDGErepo/tools/nexus/nexus.mjs pull",
     "nexus:status": "node ../EDGErepo/tools/nexus/nexus.mjs status",
     "release:notes": "node tools/release-notes.mjs",
-    "smoke": "node tools/smoke/smoke.mjs canvas && node tools/smoke/smoke.mjs blocks && node tools/smoke/smoke.mjs pipes && node tools/smoke/smoke.mjs quick && node tools/smoke/smoke.mjs embedded && node tools/smoke/smoke.mjs judge && node tools/smoke/smoke.mjs models && node tools/smoke/smoke.mjs props && node tools/smoke/smoke.mjs assist"
+    "smoke": "node tools/smoke/smoke.mjs canvas && node tools/smoke/smoke.mjs blocks && node tools/smoke/smoke.mjs pipes && node tools/smoke/smoke.mjs quick && node tools/smoke/smoke.mjs embedded && node tools/smoke/smoke.mjs judge && node tools/smoke/smoke.mjs models && node tools/smoke/smoke.mjs props && node tools/smoke/smoke.mjs assist && node tools/smoke/smoke.mjs runs"
   },
   "devDependencies": {
     "@edgemodders/edgefab-core": "0.2.1",

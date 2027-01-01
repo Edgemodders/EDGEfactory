@@ -43,6 +43,7 @@ function howToTurn({ takes, mouse, note }: BoxState): string {
 }
 
 export const shadowBox = (bridge: () => Promise<AddRequest["call"]>, stays = STAYS_MS): Worker => ({
+  writes: () => ({ says: `puts ${PREVIEW}.archive in the game's archive\\pc\\mod folder, over the one before, and shows the object in the running game` }),
   async run({ settings, inputs, signal, say, keep }) {
     // A stop is answered at once, though the game may take minutes to answer.
     const stopped = new Promise<never>((_, no) => signal.addEventListener("abort", () => no(signal.reason), { once: true }));

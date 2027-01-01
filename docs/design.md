@@ -149,8 +149,8 @@ The owner: an agent assembles the graph from the creator's description, over MCP
 | `factory_block_create`, `factory_block_update` | Make a block from a description, and change one made so ([Blocks and groups](blocks.html)). Built in 0.3.0 | No: its script is asked about in EDGEfactory before it first runs |
 | `factory_read` | A pipeline: blocks, wires, settings, each block's state and takes. Built in 0.34.0 | No |
 | `factory_edit` | Adds, moves, removes and connects blocks, and changes settings, in one batch. Built in 0.34.0 | No: the canvas shows the change, and Ctrl+Z undoes it |
-| `factory_run` | Runs one block or the whole pipeline | Yes, when it calls a paid service, or would write into a project or the game |
-| `factory_pick` | Picks a take | No |
+| `factory_run` | Runs blocks, with what comes after them, or all that is not done; waits, or stops. Built in 0.35.0 | Yes, in VS Code, when it calls a paid service, or would write into a project or the game |
+| `factory_pick` | Picks a take. Built in 0.35.0 | No, unless something after it in the person's own run writes into a project or the game |
 
 The agent's graph is an ordinary one: the creator sees every block it made and changes any of it. The MCP server follows the EDGE pattern: the core with no VS Code imports, so the server and the extension share it, and **Connect an Assistant (MCP)...** in the side bar's menu.
 

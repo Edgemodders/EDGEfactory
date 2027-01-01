@@ -122,7 +122,9 @@ export type ToExtension =
   /** Shows the mod a block packed in the file manager. */
   | { type: "openMod"; id: string }
   /** The file of the model a block shows, or that comes out of a pipeline block's port. */
-  | { type: "model"; key: string; id: string; port?: string };
+  | { type: "model"; key: string; id: string; port?: string }
+  /** A model as its block shows it, or why there is no picture of it. */
+  | { type: "still"; key: string; url?: string; error?: string };
 
 export type ToPage =
   /** `way`: the pipeline shown is an embedded one; each pipeline from the file's own to it, with the block it is in, and its ports wired `outside`. `state`: with another one shown than before, what its blocks show. */
@@ -145,6 +147,8 @@ export type ToPage =
   | { type: "refused"; text: string }
   /** The file asked for, or why it cannot be had. */
   | { type: "model"; key: string; bytes?: ArrayBuffer; error?: string }
+  /** Asks for a picture of a model shown in a block, for an assistant. */
+  | { type: "still"; key: string }
   | { type: "add"; kind: string }
   /** Make Pipeline was chosen: the page answers with the blocks selected. */
   | { type: "makePipeline" };

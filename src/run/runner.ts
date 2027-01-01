@@ -59,7 +59,20 @@ export interface Estimate {
 /** What comes into each input, as far as it is known before a run: nothing for what is still to be made. */
 export type Coming = Record<string, (Value | undefined)[]>;
 
+/** What a block writes into a project or the game: in words, and the folder it goes into, as far as that is known. */
+export interface Writes {
+  says: string;
+  where?: string;
+}
+
+/** An assistant that started a run. It is told why nothing was run; what its run would write is asked first. */
+export interface Asker {
+  no(why: string): void;
+}
+
 export interface Worker {
+  /** For a block that changes something outside the pipeline's results. */
+  writes?(settings: Record<string, unknown>, coming: Coming): Writes;
   /** Why these settings cannot run in this version. */
   refuses?(settings: Record<string, unknown>): string | undefined;
   /** For a block that calls a paid service. */
@@ -82,10 +95,12 @@ export interface Host {
   store: Store;
   /** What runs a kind; none: it does not run in this version. */
   worker(kind: string): Worker | undefined;
-  /** Asks before a script the person has not seen runs; false: do not run. */
-  allow(kinds: string[]): Promise<boolean>;
+  /** Asks before a script the person has not seen runs; false: do not run. `assistant`: one started the run, here and below. */
+  allow(kinds: string[], assistant: boolean): Promise<boolean>;
   /** Asks before spending; false: do not run. */
-  agree(costs: { title: string; estimate: Estimate }[]): Promise<boolean>;
+  agree(costs: { title: string; estimate: Estimate }[], assistant: boolean): Promise<boolean>;
+  /** Asks before an assistant's run writes into a project or the game; false: do not run. Without it, no such run does. */
+  write?(what: { title: string; says: string }[]): Promise<boolean>;
   /** The key of a service, asked for when there is none; undefined: the person gave none. */
   key(service: string): Promise<string | undefined>;
   /** The newest result goes on again, instead of one picked before this run. */
@@ -114,6 +129,17 @@ export interface Seen extends BlockState {
 /** A failure is over when what the block is given or lacks changes. */
 const markOf = (s: BlockState): string => `${s.key}|${s.missing ?? ""}`;
 
+/** What a yes to writing was for. Where it goes may come to be known only in the run. */
+interface Mark {
+  /** The block's settings and what is wired into it. */
+  made: string;
+  where?: string;
+}
+
+const ASKING = "EDGEfactory is asking the person something already, in VS Code. Try again once they have answered";
+const AGAIN = ". Do not ask for it again unless they say so";
+const NO_WRITING = `The person said no to what it would write into a project or the game${AGAIN}`;
+
 export class Runner {
   private readonly plan = new Set<string>();
   /** Those of the plan that run even when they turn out to be up to date: they were asked for by name. */
@@ -128,6 +154,8 @@ export class Runner {
   private readonly scope = new Set<string>();
   private readonly agreed = new Map<string, Estimate>();
   private readonly keys = new Map<string, string>();
+  /** Of the plan, what the person let an assistant's run write, as it was then. */
+  private readonly let = new Map<string, Mark>();
   private asking = false;
   private pumping = false;
 
@@ -210,8 +238,11 @@ export class Runner {
    * others from running gets the error; the rest runs. `again` runs the ones named even when they are done. False
    * when there was nothing to do.
    */
-  async start(what: readonly string[] | "all", again = true): Promise<boolean> {
-    if (this.asking) return true;
+  async start(what: readonly string[] | "all", again = true, by?: Asker): Promise<boolean> {
+    if (this.asking) {
+      by?.no(ASKING);
+      return true;
+    }
     const p = this.host.pipeline();
     const states = evaluate(p, this.host.world);
     const next = new Set<string>();
@@ -294,14 +325,20 @@ export class Runner {
       const estimate = worker.estimate(this.settings(p, id), this.coming(p, id, states, next), s.inputsFresh ? this.host.store.left(id, s.key) : undefined);
       return [{ id, title: titleOf(b), estimate: turns.has(id) ? { ...estimate, maybe: true } : estimate }];
     });
+    const writing = by ? this.writing(p, [...next], new Set([...next, ...this.plan, ...this.running.keys()]), states) : [];
+    const no = (why: string): true => {
+      by?.no(why);
+      return true;
+    };
     this.asking = true;
     try {
-      if (!(await this.host.allow([...new Set([...next].map((id) => findBlock(p, id)!.kind))]))) return true;
+      if (!(await this.host.allow([...new Set([...next].map((id) => findBlock(p, id)!.kind))], !!by))) return no(`The person did not allow a script in it${AGAIN}`);
+      if (writing.length && !(await this.host.write?.(writing))) return no(NO_WRITING);
       const paid = costs.filter((c) => c.estimate.calls);
-      if (paid.length && !(await this.host.agree(paid))) return true;
+      if (paid.length && !(await this.host.agree(paid, !!by))) return no(`The person did not agree to what it costs${AGAIN}`);
       for (const service of new Set(costs.filter((c) => c.estimate.calls || c.estimate.needsKey).map((c) => c.estimate.service))) {
         const key = await this.host.key(service);
-        if (!key) return true;
+        if (!key) return no(`EDGEfactory has no key for the service "${service}", and the person gave none`);
         this.keys.set(service, key);
       }
       // A Pick among results about to be made again asks again: what was picked before is not what this run is for.
@@ -319,9 +356,53 @@ export class Runner {
       else this.open.delete(id);
       if (must.has(id)) this.must.add(id);
       else this.must.delete(id);
+      this.let.delete(id);
     }
+    for (const w of writing) this.let.set(w.id, w.mark);
     this.pump();
     return true;
+  }
+
+  /** Those of some blocks that write into a project or the game, with what each would, as things are. `made`: what is still to be made. */
+  private writing(p: Pipeline, ids: readonly string[], made: ReadonlySet<string>, states: ReadonlyMap<string, BlockState> = evaluate(p, this.host.world)): { id: string; title: string; says: string; mark: Mark }[] {
+    return ids.flatMap((id) => {
+      const b = findBlock(p, id);
+      const worker = b && this.host.worker(b.kind);
+      if (!b || !worker?.writes) return [];
+      const { says, where } = worker.writes(this.settings(p, id), this.coming(p, id, states, made));
+      return [{ id, title: titleOf(b), says, mark: this.mark(p, id, where) }];
+    });
+  }
+
+  private mark(p: Pipeline, id: string, where: string | undefined): Mark {
+    const from = p.wires.filter((w) => w.to.block === id).map((w) => `${w.to.port}<${w.from.block}.${w.from.port}`).sort();
+    return { made: JSON.stringify([this.settings(p, id), from]), ...(where === undefined ? {} : { where }) };
+  }
+
+  /** What waits to write into a project or the game, by its id, each with what it would: for whether a change to the pipeline changes that. */
+  waitsToWrite(p = this.host.pipeline()): Map<string, string> {
+    return new Map(this.writing(p, [...this.plan], new Set([...this.plan, ...this.running.keys()])).map((w) => [w.id, JSON.stringify(w.mark)]));
+  }
+
+  /** An assistant chooses what goes on from a block: what waits for that in a run of the person's may write only once they say so. */
+  async letOn(id: string, by: Asker): Promise<boolean> {
+    if (this.asking) return by.no(ASKING), false;
+    const after = this.onward([id]);
+    const writing = this.writing(this.host.pipeline(), [...this.plan].filter((x) => x !== id && after.has(x) && !this.let.has(x)), new Set([...this.plan, ...this.running.keys()]));
+    if (!writing.length) return true;
+    this.asking = true;
+    try {
+      if (!(await this.host.write?.(writing))) return by.no(NO_WRITING), false;
+    } finally {
+      this.asking = false;
+    }
+    for (const w of writing) if (this.plan.has(w.id)) this.let.set(w.id, w.mark);
+    return true;
+  }
+
+  /** The blocks the run is over, or was. */
+  get over(): ReadonlySet<string> {
+    return this.scope;
   }
 
   /** Puts errors on their blocks and tells of them; the same block's twice is one. */
@@ -497,6 +578,12 @@ export class Runner {
       if (!worker) throw new Error("This block is not in EDGEfactory any more");
       const refused = worker.refuses?.(settings);
       if (refused) throw new Error(refused);
+      const yes = this.let.get(id);
+      this.let.delete(id);
+      if (yes) {
+        const now = this.mark(p, id, worker.writes?.(settings, inputs).where);
+        if (now.made !== yes.made || (yes.where !== undefined && now.where !== yes.where)) throw new Error("It changed after you agreed to what it writes. Run it again");
+      }
       const left = this.host.store.left(id, s.key);
       const agreed = this.agreed.get(id);
       this.agreed.delete(id);
