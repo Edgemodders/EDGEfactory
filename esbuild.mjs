@@ -1,5 +1,5 @@
-// Bundles the extension (CommonJS, VS Code's module loader), what it runs outside its own thread (the picture
-// worker, the host of a block's script), its pages (dist/webview) and the MCP server, one file with the MCP SDK
+// Bundles the extension (CommonJS, VS Code's module loader), what it runs in processes of their own (the picture
+// worker, the prop worker, the host of a block's script), its pages (dist/webview) and the MCP server, one file with the MCP SDK
 // and zod inside, their notices beside it (dist/mcp). `node esbuild.mjs --watch` rebuilds on change; `--tests` bundles test/*.test.ts for `node --test "dist-test/*.test.cjs"`; `--production`
 // (vsce's prepublish) minifies, with no source maps.
 import * as esbuild from "esbuild";
@@ -33,7 +33,7 @@ const testBuild = {
   logLevel: "warning",
 };
 
-/** Work on pictures and on models, on threads of their own (src/run/picture-thread.ts, prop.ts), and what runs a block's script (src/run/script.ts). */
+/** Work on pictures and on models, in processes of their own (src/run/beside.ts), and what runs a block's script (src/run/script.ts). */
 const beside = (outdir) => ({ ...extension, entryPoints: ["src/run/picture-worker.ts", "src/run/prop-worker.ts", "src/run/script-host.ts"], outfile: undefined, outdir, external: [] });
 
 /** EDGEfab's core in a file of its own, read when a block needs it (src/run/edgefab.ts). */

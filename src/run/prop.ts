@@ -3,9 +3,9 @@
 // which the host brings (src/redcode.ts), so there is no VS Code in here.
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { Worker as Thread } from "node:worker_threads";
 import type { AddRequest, AddResult } from "@edgemodders/edgefab-core";
 import { listed, partName } from "../core/parts";
+import { beside } from "./beside";
 import { edgefabCore } from "./edgefab";
 import type { AddWork, Heard, MakeWork, MaterialMade, MaterialWork, PropMade, Said, Worn } from "./prop-worker";
 import { Worker } from "./runner";
@@ -35,27 +35,17 @@ export interface GameObject {
 export const named = ({ name }: Record<string, unknown>) => (String(name).trim() && !/[a-z0-9]/i.test(String(name)) ? "Its name needs a letter from A to Z or a digit" : undefined);
 const metres = (n: number) => `${+n.toFixed(2)} m`;
 
-/** Work on a thread of its own (prop-worker.ts). `call` makes its calls to REDbridge; `signal` ends it. */
-export function onThread(work: MakeWork, ways: { signal: AbortSignal }): Promise<PropMade>;
-export function onThread(work: AddWork, ways: { call: AddRequest["call"]; log(line: string): void }): Promise<AddResult>;
-export function onThread(work: MaterialWork, ways: { call: AddRequest["call"]; log(line: string): void }): Promise<MaterialMade>;
-export function onThread(work: MakeWork | AddWork | MaterialWork, { signal, call, log }: { signal?: AbortSignal; call?: AddRequest["call"]; log?(line: string): void }): Promise<unknown> {
-  return new Promise((done, fail) => {
-    signal?.throwIfAborted();
-    const thread = new Thread(path.join(__dirname, "prop-worker.js"), { workerData: work });
-    const stop = () => void thread.terminate();
-    const answer = (x: Heard) => thread.postMessage(x);
-    signal?.addEventListener("abort", stop);
-    thread.on("message", (m: Said) => {
-      if ("made" in m) done(m.made);
-      else if ("log" in m) log?.(m.log);
-      else call!(m.method, m.params ?? {}).then((a) => answer({ call: m.call, answer: a }), (e: Error) => answer({ call: m.call, error: e.message || String(e) }));
-    });
-    thread.once("error", fail);
-    thread.once("exit", () => {
-      signal?.removeEventListener("abort", stop);
-      fail(new Error("Stopped")); // after a result it changes nothing
-    });
+/** Work in a process of its own (prop-worker.ts). `call` makes its calls to REDbridge; `signal` ends it. */
+export function onProp(work: MakeWork, ways: { signal: AbortSignal }): Promise<PropMade>;
+export function onProp(work: AddWork, ways: { call: AddRequest["call"]; log(line: string): void }): Promise<AddResult>;
+export function onProp(work: MaterialWork, ways: { call: AddRequest["call"]; log(line: string): void }): Promise<MaterialMade>;
+export function onProp(work: MakeWork | AddWork | MaterialWork, { signal, call, log }: { signal?: AbortSignal; call?: AddRequest["call"]; log?(line: string): void }): Promise<unknown> {
+  return beside("prop-worker.js", work, {
+    signal,
+    hear: (m: Said, answer) => {
+      if ("log" in m) log?.(m.log);
+      else call!(m.method, m.params ?? {}).then((a) => answer({ call: m.call, answer: a } satisfies Heard), (e: Error) => answer({ call: m.call, error: e.message || String(e) } satisfies Heard));
+    },
   });
 }
 
@@ -68,7 +58,7 @@ export const makeProp = (version: string): Worker => ({
     const into = await room();
     say("Preparing it for the game");
     try {
-      const made = await onThread({
+      const made = await onProp({
         does: "make",
         model: model.file!, into, name: String(settings.name ?? "").trim() || its || "Prop", version: `in EDGEfactory ${version}`,
         ...(settings.size !== "own" ? { height: Number(settings.height) } : {}), ...(model.plan ? { plan: model.plan } : {}),
@@ -80,7 +70,7 @@ export const makeProp = (version: string): Worker => ({
         note: [`${metres(height)} high, ${metres(width)} wide, ${metres(depth)} deep, in ${made.parts === 1 ? "1 part" : `${made.parts} parts`}.`, ...made.notes].join(" "),
       });
     } catch (err) {
-      // The thread has ended, so nothing writes there any more; the folder was made for this result alone.
+      // The work has ended, so nothing writes there any more; the folder was made for this result alone.
       if (signal.aborted) for (const f of await fs.promises.readdir(into)) await fs.promises.rm(path.join(into, f), { recursive: true, force: true }).catch(() => undefined);
       throw err;
     }
@@ -126,7 +116,7 @@ export function addToProject(host: ProjectHost): Worker {
         const call = await host.bridge();
         const into = await room();
         // From here it goes on to its end, also when it is stopped: half a prop in the project is worse than a whole one.
-        const r = await onThread({ does: "add", request: { item: prop.file!, project, name, collision: settings.collision as AddRequest["collision"] } }, {
+        const r = await onProp({ does: "add", request: { item: prop.file!, project, name, collision: settings.collision as AddRequest["collision"] } }, {
           call, log: (line) => say(signal.aborted ? "Finishing: it cannot stop half way" : line.trim().replace(/:$/, "")),
         });
         const object: GameObject = { format: 1, name, project: project.dir, entity: r.entity, mesh: r.mesh, appearance: "default", size: item.prepared.size, prop: item.asset.id };

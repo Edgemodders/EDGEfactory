@@ -6,7 +6,7 @@ import { Value } from "../core/state";
 import { isPicture } from "../core/types";
 import { VIEW_NAMES } from "../core/views";
 import { LONGEST, Part, Reader } from "./ask";
-import { onThread } from "./picture-thread";
+import { onPicture } from "./picture-work";
 import { pictureOf } from "./pictures";
 import { Estimate } from "./runner";
 
@@ -27,7 +27,7 @@ function about(v: Value): string {
 export async function shown(all: readonly Value[], signal: AbortSignal): Promise<Part[]> {
   const parts = await Promise.all(all.map(async (v, i): Promise<Part[]> => {
     const file = lookAt(v);
-    if (file) return [{ text: `Image ${i + 1}${about(v)}:` }, { jpeg: await onThread({ does: "look", file, longest: LONGEST, on: v.look || isForEffects(v.type) ? "black" : "white" }, signal) }];
+    if (file) return [{ text: `Image ${i + 1}${about(v)}:` }, { jpeg: await onPicture({ does: "look", file, longest: LONGEST, on: v.look || isForEffects(v.type) ? "black" : "white" }, signal) }];
     if (v.text === undefined) throw new Error(`Number ${i + 1} has no picture to look at: it is an effect copied from one of the game's`);
     return [{ text: `Text ${i + 1}:\n${v.text}` }];
   }));

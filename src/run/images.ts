@@ -6,7 +6,7 @@ import { Value } from "../core/state";
 import { editPrompt, viewsPrompt } from "../core/views";
 import { gemini } from "./gemini";
 import { openai } from "./openai";
-import { onThread } from "./picture-thread";
+import { onPicture } from "./picture-work";
 import { pictureOf } from "./pictures";
 import { Coming, Work, Worker } from "./runner";
 import { texturePrompt } from "../core/texture";
@@ -118,7 +118,7 @@ function drawing(job: Job, base?: string): Worker {
         const about = { service: service.id, model, usd };
         if (!isForEffects(type)) return keep({ outputs: { [port]: { type, bytes, ending } }, ...about });
         // Not stopped by Stop: the picture is paid for. As it came when nothing can be made of it, for the same reason.
-        const sheet = await onThread({ does: "sheet", bytes, side: SIDES[type] }).catch(() => undefined);
+        const sheet = await onPicture({ does: "sheet", bytes, side: SIDES[type] }).catch(() => undefined);
         await keep({ outputs: { [port]: { type, bytes: sheet ?? bytes, ending: sheet ? gridEnding(type) : ending } }, ...about });
         if (!sheet) throw new Error("The picture that came back is empty, or cannot be read. Try other words");
       });

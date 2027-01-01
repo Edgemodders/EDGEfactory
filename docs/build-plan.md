@@ -558,8 +558,8 @@ Built in this order, each step with its hand test. Project: Pack comes in here, 
 
 | Part | How |
 |---|---|
-| Where | `src/run/prop.ts` (the blocks), `src/run/prop-worker.ts` (a thread), `src/redcode.ts` (REDcode's API and its REDbridge) |
-| A thread | EDGEfab's core works on a Tripo model of 24 MB for 24 s in one go, and on adding it for 18 s in all. Beside other extensions that would hold them all up. Each piece of work has a thread of its own, and its calls to REDbridge are made outside it, by messages |
+| Where | `src/run/prop.ts` (the blocks), `src/run/prop-worker.ts` (a process), `src/redcode.ts` (REDcode's API and its REDbridge) |
+| A process | EDGEfab's core works on a Tripo model of 24 MB for 24 s in one go, and on adding it for 18 s in all. Beside other extensions that would hold them all up. Each piece of work has a process of its own (`src/run/beside.ts`, since 0.34.1), and its calls to REDbridge are made outside it, by messages. It was a worker thread until EDGEweb's run of 2027-01-01 found a model of 79 parts and 240 pictures taking more than six minutes: in VS Code's engine (1.151) a thread makes small typed arrays some 70 times slower, and reading a JPEG makes one for every 8 x 8 pixels. The same model takes 19 s now. Work on pictures runs the same way |
 | Whose it is | A take's `plan` goes with its values, from Image to 3D through the prop to the game object. EDGEfab's core notes a model from a file as one's own, so for one from Tripo the prop's `asset.json` gets EDGEfab's own words for it |
 | Replacing | The prop in the project has EDGEfab's id in its `.edgefab.json`. When one of this block's own results made it, it is replaced without a question |
 | Only the last | `latest` in the catalogue: what the block did is outside the pipeline, so older results are not offered |
@@ -596,7 +596,7 @@ Built in this order, each step with its hand test. Project: Pack comes in here, 
 |---|---|
 | Two blocks | Material picture (words to a picture, `src/run/images.ts`, EDGEmat's words copied into `src/core/texture.ts`) and New material (a picture onto a game object, `src/run/material.ts`). Until then the design had one block that gave a `material`, which no block took |
 | A game object in, a game object out (the owner, 2026-12-30) | So the Shadow Box shows it at once, and it needs nothing newer than EDGEmat's core 0.3.4, which EDGEfab's published core has inside |
-| Where it runs | On the thread of `src/run/prop-worker.ts`, one at a time with Add to project |
+| Where it runs | In the process of `src/run/prop-worker.ts`, one at a time with Add to project |
 | The model's own bumps | EDGEmat keeps them only under a part that wears the model's own material, so each part is put back on that first, every time. EDGEmat's core asks the game's archives for them, and a prop's are in the project: the thread asks `texture.fileToPng` then. Both are put right on EDGEmat's main since 2026-12-31 (Edgemodders/EDGEmat#37), and come with edgemat-core 0.6.0: with that core both can go from here, once tried |
 | Whose a material is | Its record in `source\raw` says when it was made; the result keeps the same time. Another time there: somebody made it anew, and it asks |
 | A part it no longer covers | Gets back what the block before it put there, or the model's own, but only when it still wears this block's |

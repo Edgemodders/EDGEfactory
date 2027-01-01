@@ -173,6 +173,7 @@ It is the block **Project** with another **Action** in its settings. Take it fro
 | | |
 |---|---|
 | In the game | Drag to turn the object, scroll to come nearer, Esc to leave. V stays where V is |
+| Without the mouse there | The Shadow Box takes the mouse only when it is allowed **Solo**, in REDnode's Mod Manager. Until then press F10 for the mouse, and F10 again to leave: Esc opens the game's menu |
 | The first time | The game asks whether EDGEfactory may use the Shadow Box. Press F10 there and allow it. It holds until the game is closed |
 | **Title** | A line for the panel in the game. Empty: none |
 | **Time** | Standing still, or running for something that moves |

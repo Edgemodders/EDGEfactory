@@ -12,7 +12,7 @@ Every test of EDGEfactory, with its steps for running again and each run's resul
 |---|---|
 | `npm run typecheck` | The extension's types |
 | `npm run build` | The bundle |
-| `npm test` | Unit tests in `test/` (149 at 0.34.0): the pipeline file, every check, the block catalogue, the changes, the canvas's sums; the runner (order, side by side, failures, Pick, Stop, the spend check, out of date), the results folder, Upscale, OpenAI's and Tripo's calls against a stand-in on this PC; the groups, a person's own blocks and their scripts, and the MCP server as an assistant's client talks to it; an assistant's request as changes, its layout, and the way in to a window |
+| `npm test` | Unit tests in `test/` (150 at 0.34.1): the pipeline file, every check, the block catalogue, the changes, the canvas's sums; the runner (order, side by side, failures, Pick, Stop, the spend check, out of date), the results folder, Upscale, OpenAI's and Tripo's calls against a stand-in on this PC; the groups, a person's own blocks and their scripts, and the MCP server as an assistant's client talks to it; an assistant's request as changes, its layout, and the way in to a window |
 | `npm run package`, then `npm run smoke` | Nine parts of about a minute or less each (canvas, blocks, pipes, quick, embedded, judge, models, props, assist), on this PC only: the packaged extension in a VS Code of its own with the REDnode HUD theme, laying out the owner's example with the mouse and the keyboard, then saving, closing and opening it again, and running a second pipeline against a stand-in for the image service; then groups, a block's properties, and a block made and changed over MCP (`tools/smoke/smoke.mjs`). Its blocks folder is its own, never this user's. Pictures in `.vscode-test/smoke/` |
 
 ## Hand tests
@@ -628,7 +628,7 @@ A model from **Image to 3D** does the same: try it at the end of that test.
 
 **Cost:** nothing.
 
-**Who:** steps 1 to 5 the owner, as the block writes into the game only when the owner runs it; step 6 EDGEweb's run, with no game.
+**Who:** steps 1 to 5 the owner, or EDGEweb's run in a test session from the owner, as the block writes into the game; step 6 EDGEweb's run, with no game.
 
 **Before:** close the test window and press F5 again (**Run EDGEfactory** is enough). Start the game with REDnode and load a save, somewhere quiet. The Shadow Box (0.1.11) is in your game already. Lay out a pipeline: **Model file** into **EDGEfab: Make a prop**, that into **Add to project**, and a **Project** into it too. Choose any model (EDGEfab keeps those it made in `%LOCALAPPDATA%\EDGEfab\desk`, each an `original.glb` under its prop's `source\raw`) and a WolvenKit project that may change. REDcode must be on. Each run of the block writes one file into the game, `edgefactory_preview.archive` in `archive\pc\mod`.
 
@@ -646,12 +646,13 @@ A model from **Image to 3D** does the same: try it at the end of that test.
 | 2026-12-30 | Claude, by script (`node tools/smoke/smoke.mjs props`) and unit tests, with a stand-in for the game; and once outside the editor with the real REDbridge and that stand-in: a prop from a Tripo model, 32 files and 37 MB, in 1.7 s | 1, 5 and 6 passed, as far as they are in the editor; also a no from the player, a box that closes again, an object that is gone and a stop. Not run: anything in the game, which is the owner's |
 | 2026-12-30 | EDGEweb's session, by script, EDGEfactory 0.33.0 with the real REDcode (main 385fd3f) and REDbridge 0.25.0, made-up projects and a made-up lamp | **6 passed by EDGEweb's run**, with no game to be found. 1 to 5 are left for the owner |
 | 2026-12-31 | EDGEweb's session in the running game (2.51, REDnode 0.107.2, Shadow Box 0.1.12), on the owner's yes: the made-up lamp's archive as the block packs it, put in through EDGEdeck and shown by EDGEweb, not from the block | The look asked in 3 passed for this lamp: upright, the foot brown and the shade yellow, as in its model. The file loads and the object is right in the game. Not run: the block itself in the game, so 1 to 5 stay the owner's. Seen: at the box's own lamp (4000) both parts were nearly white, and their colours could be judged at 60 |
+| 2027-01-01 | EDGEweb's session, EDGEfactory 0.34.0 (7d139d5) with REDcode 9081db6 and the real game (REDnode 0.107.4, Shadow Box 0.1.17), in a test session from the owner | **1 to 5 passed by EDGEweb's run**, all from the block: made, added and shown in 11 s; upright with its colours at the box's own lamp; twice as high in 8.5 s; a new title in 4.5 s. Not seen: the game's question to allow EDGEfactory, which did not come (it may have been allowed already). Found: the block's sentence on the mouse was joined badly, and said that Esc leaves when the box may not take the mouse, where Esc opens the game's menu; and Make a prop took more than six minutes for a model of 79 parts and 240 pictures. Both put right in 0.34.1, where that model takes 19 s in VS Code's engine, by script |
 
 ### New material (EDGEfactory 0.33.0)
 
 **Cost:** about 5 cents for one picture from OpenAI, in step 1. The rest is free.
 
-**Who:** steps 1, 3 and 6 the owner (the spending, and the Shadow Box in the game), with step 2 on the way to 3; steps 2, 4 and 5 EDGEweb's run too, with a picture from a file and no game.
+**Who:** step 1 the owner (the spending, and the yes to the key); 3 and 6 the owner or EDGEweb's run in a test session from the owner; 2, 4 and 5 EDGEweb's run too, with a picture from a file and no game.
 
 **Before:** close the test window and press F5 again (**Run EDGEfactory** is enough). Take the pipeline from **Shadow Box**, with its prop in a project. For steps 3 and 6 the game runs with REDnode and a save loaded.
 
@@ -668,6 +669,7 @@ A model from **Image to 3D** does the same: try it at the end of that test.
 |---|---|---|
 | 2026-12-30 | Claude, by script (`node tools/smoke/smoke.mjs props`) and unit tests, with stand-ins for the service, REDcode and the game; and outside the editor with the real REDbridge: a prop of six parts from a Tripo model, all six in 64 to 75 s and one in 34 s | 1, 2, 4 and 5 passed, as far as they are in the editor; also two materials one after the other, a part given back, a material from elsewhere and its files in the Shadow Box's archive. Not run: a real picture from a service, and anything in the game |
 | 2026-12-30 | EDGEweb's session, by script, EDGEfactory 0.33.0 with the real REDcode (main 385fd3f) and REDbridge 0.25.0, made-up projects and a made-up lamp | **2, 4 and 5 passed by EDGEweb's run**, with a stone picture from a file: both parts in 8 s, one in 4 s. 1, 3 and 6 are left for the owner |
+| 2027-01-01 | EDGEweb's session, as for the Shadow Box above | **3 and 6 passed by EDGEweb's run**, and 2 again, with a rust picture from a file: on both parts of a lamp and of a crate, which keep their edges and bumps; with Glossy and Metal a bright highlight on the steel. 1 not run: the cost was agreed to, then REDcode asked whether EDGEfactory may read the OpenAI key for good, which is the owner's to answer. Nothing was spent |
 
 ### An assistant lays out a pipeline (EDGEfactory 0.34.0)
 

@@ -3,7 +3,7 @@
 import * as fs from "node:fs";
 import { isForEffects } from "../core/sheet";
 import { Value } from "../core/state";
-import { onThread } from "./picture-thread";
+import { onPicture } from "./picture-work";
 import { Picture, pictureOf } from "./pictures";
 
 export interface Size {
@@ -62,7 +62,7 @@ export function sizeLike({ width, height }: Size): Size {
 export async function readPictures(values: readonly Value[] = [], name = (n: number) => `Reference ${n}`): Promise<Drawing["pictures"]> {
   return Promise.all(values.map(async (v, i) => {
     // One drawn for an effect is clear where it is dark, which a service might take for white.
-    const bytes = isForEffects(v.type) ? await onThread({ does: "on-black", file: v.file! }) : await fs.promises.readFile(v.file!);
+    const bytes = isForEffects(v.type) ? await onPicture({ does: "on-black", file: v.file! }) : await fs.promises.readFile(v.file!);
     const is = pictureOf(bytes);
     if (!is) throw new Error(`${name(i + 1)} is not a PNG or a JPEG`);
     return { bytes: new Uint8Array(bytes), type: is.type };

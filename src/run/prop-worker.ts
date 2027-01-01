@@ -1,10 +1,10 @@
-// The thread that works on props with EDGEfab's core: a model of 20 MB takes it about 25 s to prepare, which would hold
+// The process that works on props with EDGEfab's core: a model of 20 MB takes it about 25 s to prepare, which would hold
 // up every extension if it ran beside them. Asked through prop.ts, which also makes its calls to REDbridge.
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { parentPort, workerData } from "node:worker_threads";
 import type { AddRequest, AddResult } from "@edgemodders/edgefab-core";
 import { listed, partName } from "../core/parts";
+import { serve } from "./beside";
 import { edgefabCore } from "./edgefab";
 
 export interface MakeWork {
@@ -67,8 +67,8 @@ export interface MaterialMade extends Worn {
   names: string[];
 }
 
-/** What the thread says: its result, how far it is, or a call to REDbridge for the other side to make. */
-export type Said = { made: PropMade | AddResult | MaterialMade } | { log: string } | { call: number; method: string; params?: Record<string, unknown> };
+/** What it says on the way: how far it is, or a call to REDbridge for the other side to make. */
+export type Said = { log: string } | { call: number; method: string; params?: Record<string, unknown> };
 /** What it hears: a call's answer. */
 export type Heard = { call: number; answer?: unknown; error?: string };
 
@@ -78,7 +78,8 @@ const LICENCES = {
   free: { source: "tripo", plan: "free", terms: "https://www.tripo3d.ai/terms", note: "Made on a free Tripo plan: Tripo keeps all rights to the model (Tripo's terms, 5.2.1). Don't release it in a mod." },
 } as const;
 
-const say = (what: Said) => parentPort!.postMessage(what);
+let say: (what: Said) => void;
+let hearing: (hear: (x: Heard) => void) => void;
 
 async function make({ model, name, into, height, version, plan }: MakeWork): Promise<PropMade> {
   const { folder, asset, prepared } = await edgefabCore().makeModel({ from: "file", file: model, name }, { version, base: into, ...(height ? { prepare: { height } } : {}) });
@@ -97,15 +98,11 @@ async function withBridge<T>(work: (call: AddRequest["call"]) => Promise<T>): Pr
     if (error === undefined) w?.done(answer);
     else w?.fail(new Error(error));
   };
-  parentPort!.on("message", hear);
-  try {
-    return await work((method, params) => new Promise((done, fail) => {
-      waiting.set(++n, { done, fail });
-      say({ call: n, method, params });
-    }));
-  } finally {
-    parentPort!.off("message", hear); // it would keep the thread
-  }
+  hearing(hear);
+  return work((method, params) => new Promise((done, fail) => {
+    waiting.set(++n, { done, fail });
+    say({ call: n, method, params });
+  }));
 }
 
 const add = ({ request }: AddWork): Promise<AddResult> => withBridge((call) => edgefabCore().addToProject({ ...request, call, log: (log) => say({ log }) }));
@@ -155,7 +152,7 @@ const material = (w: MaterialWork): Promise<MaterialMade> => withBridge(async (c
   return { folder: r.folder, made, files, put: Object.fromEntries(r.applied.map((a) => [a.material, a.mi])), colour: path.join(rawIts, `${slug}_d01.png`), names };
 });
 
-if (parentPort) {
-  const work = workerData as MakeWork | AddWork | MaterialWork;
-  void (async () => say({ made: work.does === "make" ? await make(work) : work.does === "add" ? await add(work) : await material(work) }))();
-}
+serve<MakeWork | AddWork | MaterialWork>((work, tell, hear) => {
+  [say, hearing] = [tell, hear];
+  return work.does === "make" ? make(work) : work.does === "add" ? add(work) : material(work);
+});

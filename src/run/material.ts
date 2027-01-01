@@ -1,12 +1,12 @@
 // EDGEmat: New material. A picture becomes a game material in a project, and goes on the parts of a prop there, with
-// EDGEmat's own core on a thread of its own (prop-worker.ts). The model's own bumps stay under it: for that a part is
+// EDGEmat's own core in a process of its own (prop-worker.ts). The model's own bumps stay under it: for that a part is
 // put back on the model's texture first, each time. What the block put on before and does not now, it takes off.
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { listed, partName } from "../core/parts";
 import { edgefabCore } from "./edgefab";
 import { withMaterial } from "./glb";
-import { GameObject, ProjectHost, inTurn, named, onThread, readJson } from "./prop";
+import { GameObject, ProjectHost, inTurn, named, onProp, readJson } from "./prop";
 import type { Worn } from "./prop-worker";
 import { Worker } from "./runner";
 
@@ -42,7 +42,7 @@ export const newMaterial = (host: ProjectHost): Worker => ({
     const into = await room();
     say("Making the material");
     // From here it goes on to its end, also when it is stopped: a half-made material would stay in the project.
-    const r = await onThread({
+    const r = await onProp({
       does: "material", archive, raw, mesh: o.mesh, object: o.name, parts: wanted, picture, name,
       settings: { repeat: Number(settings.repeat), bumps: Number(settings.bumps), shine: String(settings.shine) as "matte", metal: settings.metal === true },
       under: o.wears ?? {}, ...(before ? { before: { ...before, mine: mine && before.folder === folder } } : {}),

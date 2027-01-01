@@ -8,11 +8,10 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { BlockKind } from "../core/blocks";
 import { Value } from "../core/state";
+import { plainEnv } from "./beside";
 import { pictureOf } from "./pictures";
 import { Work } from "./runner";
 import { Made } from "./store";
-
-const SECRET = /key|token|secret|password|credential/i;
 
 export async function runScript(kind: BlockKind, code: string, { settings, inputs, signal, keep }: Work): Promise<void> {
   const folder = await fs.promises.mkdtemp(path.join(os.tmpdir(), "edgefactory-"));
@@ -39,9 +38,8 @@ export async function runScript(kind: BlockKind, code: string, { settings, input
 /** Runs the host, and gives the end of what the script printed. */
 function start(folder: string, signal: AbortSignal): Promise<string> {
   return new Promise((done, fail) => {
-    const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !SECRET.test(k) && !/^(VSCODE_|ELECTRON_|NODE_OPTIONS)/.test(k)));
     const child = spawn(process.execPath, [path.join(__dirname, "script-host.js"), folder], {
-      cwd: path.join(folder, "files"), env: { ...env, ELECTRON_RUN_AS_NODE: "1" }, windowsHide: true, stdio: ["ignore", "pipe", "pipe"],
+      cwd: path.join(folder, "files"), env: plainEnv(), windowsHide: true, stdio: ["ignore", "pipe", "pipe"],
     });
     let said = "";
     const hear = (d: Buffer) => (said = (said + d.toString()).slice(-2000));

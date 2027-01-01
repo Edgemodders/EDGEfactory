@@ -35,6 +35,13 @@ function gather(o: GameObject, to: string): void {
   }
 }
 
+/** What the player does there. Esc is the box's only when it took the mouse itself: else it opens the game's menu, which closes the box with a word about that. */
+function howToTurn({ takes, mouse, note }: BoxState): string {
+  if (takes) return "Drag to turn it; Esc leaves.";
+  const turn = mouse ? "Drag to turn it; F10 leaves." : "Press F10 for the mouse, then drag to turn it; F10 again leaves.";
+  return `${turn}${/\bSolo\b/.test(note ?? "") ? " To do without F10, allow Solo for the Shadow Box in REDnode's Mod Manager, in the game." : ""}`;
+}
+
 export const shadowBox = (bridge: () => Promise<AddRequest["call"]>, stays = STAYS_MS): Worker => ({
   async run({ settings, inputs, signal, say, keep }) {
     // A stop is answered at once, though the game may take minutes to answer.
@@ -70,8 +77,7 @@ export const shadowBox = (bridge: () => Promise<AddRequest["call"]>, stays = STA
       await Promise.race([new Promise((r) => setTimeout(r, stays)), stopped]);
       const now = await Promise.race([shadowBoxState(TOOL), stopped]);
       if (!now.ok || (!now.result.open && now.result.note)) throw new Error(`The Shadow Box closed again. ${now.ok ? now.result.note : now.say}`);
-      const turn = box.mouse || box.takes ? "Drag to turn it" : /couldn't take the mouse/.test(box.note ?? "") ? box.note : "Press F10 once for the mouse, then drag to turn it";
-      await keep({ outputs: {}, note: `${o.name} is in the Shadow Box, in the game. ${turn}; Esc leaves.` });
+      await keep({ outputs: {}, note: `${o.name} is in the Shadow Box, in the game. ${howToTurn({ ...box, ...now.result })}` });
     } finally {
       await fs.promises.rm(dir, { recursive: true, force: true, maxRetries: 5 }).catch(() => undefined);
     }

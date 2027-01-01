@@ -16,7 +16,7 @@ EDGEfactory is an AI automation and pipeline builder for Cyberpunk 2077: on a ca
 
 ## Roadmap status
 
-As of 2026-12-31. Each phase ends with a hand test, by the owner or by EDGEweb's run.
+As of 2027-01-01. Each phase ends with a hand test, by the owner or by EDGEweb's run.
 
 | Phase | Status |
 |---|---|
@@ -42,7 +42,7 @@ As of 2026-12-31. Each phase ends with a hand test, by the owner or by EDGEweb's
 | Auto-save | Built 2026-12-27 (EDGEfactory 0.25.0), the owner's request: a pipeline saves itself a second after each change; the hand test passed 2026-12-27 ([Tests](testing.html)) |
 | Run On | Built 2026-12-27 (EDGEfactory 0.26.0), agreed with the owner: a finished block offers to run what comes after it; the hand test passed 2026-12-27 ([Tests](testing.html)) |
 | Yes or No | Built 2026-12-27 (EDGEfactory 0.27.0), the owner's idea: a model answers your question about what comes in, and the flow goes one way or the other; passed by EDGEweb's run 2026-12-28 ([Tests](testing.html)) |
-| F4 Into the game | In progress; its plan agreed 2026-12-30. Make a prop and Add to project built 2026-12-30 (EDGEfactory 0.30.0), and Project: Pack the same day (EDGEfactory 0.31.0; it needs REDcode 0.10.21, which is not released), the Shadow Box (EDGEfactory 0.32.0) and New material (EDGEfactory 0.33.0); the first two hand tests passed, and the other two have steps left to run in the game ([Tests](testing.html)). Next: Game materials |
+| F4 Into the game | In progress; its plan agreed 2026-12-30. Make a prop and Add to project built 2026-12-30 (EDGEfactory 0.30.0), and Project: Pack the same day (EDGEfactory 0.31.0; it needs REDcode 0.10.21, which is not released), the Shadow Box (EDGEfactory 0.32.0) and New material (EDGEfactory 0.33.0); the hand tests passed, but for one step of the last ([Tests](testing.html)). Next: Game materials |
 | Game | Planned, the owner's idea of 2026-12-27: a live picture of the running game in a block |
 | F5 Agents | In progress; its plan agreed 2026-12-31. An assistant reads, makes and changes pipelines on the canvas since 2026-12-31 (EDGEfactory 0.34.0), its hand test to run ([Tests](testing.html)). Next: it runs them and picks |
 | F6 Tool blocks | Planned: other tools' blocks |

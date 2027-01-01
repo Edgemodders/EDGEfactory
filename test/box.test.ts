@@ -70,7 +70,12 @@ test("the object's own files and its new material's go into one archive, and the
   assert.ok(!fs.existsSync(t.packs[0].at) && !fs.existsSync(show.args[1].files[0]), "what it packed from and into is gone");
   assert.ok(fs.existsSync(path.join(t.own, "crate", "crate.ent")), "the project is as it was");
   t.game.show.body.result.takes = false;
-  assert.match(await t.run({ time: "running" }), /Press F10 once for the mouse, then drag to turn it; Esc leaves\./);
+  assert.match(await t.run({ time: "running" }), /in the game\. Press F10 for the mouse, then drag to turn it; F10 again leaves\.$/);
+  // Its own words when it may not take the mouse (EDGEfab's box.mjs, NoMouse).
+  t.game.after.note = "The Shadow Box couldn't take the mouse: allow Solo for it in REDnode's Mod Manager (F10). Press F10 once meanwhile.";
+  assert.match(await t.run(), /then drag to turn it; F10 again leaves\. To do without F10, allow Solo for the Shadow Box in REDnode's Mod Manager, in the game\.$/);
+  t.game.after.mouse = true;
+  assert.match(await t.run(), /in the game\. Drag to turn it; F10 leaves\. To do without F10/);
 });
 
 test("with no game nothing is packed, and it says what to do", async (c) => {

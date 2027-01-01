@@ -7,7 +7,7 @@ import * as path from "node:path";
 import type { TripoCall, TripoPlan, TripoTask, ViewName } from "@edgemodders/edgefab-core";
 import { VIEW_NAMES } from "../core/views";
 import { edgefabCore } from "./edgefab";
-import { onThread } from "./picture-thread";
+import { onPicture } from "./picture-work";
 import { Worker } from "./runner";
 
 /** Of a model in parts, what its texture costs: a step of its own (EDGEfab's docs/testing.md, 2026-11-09). */
@@ -83,7 +83,7 @@ export function imageTo3D(plan: () => TripoPlan | undefined, base?: string): Wor
         try {
           const cut = await Promise.all(VIEW_NAMES.map(async (name, i): Promise<[string, string]> => {
             const file = path.join(own, `${name.toLowerCase()}.png`);
-            await fs.promises.writeFile(file, await onThread({ does: "quarter", file: inputs.image[0].file!, at: i }, signal));
+            await fs.promises.writeFile(file, await onPicture({ does: "quarter", file: inputs.image[0].file!, at: i }, signal));
             return [name.toLowerCase(), file];
           }));
           const terms = plan();
