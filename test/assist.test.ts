@@ -136,16 +136,16 @@ test("a request goes to the window that has the pipeline open, else the one last
 
 test("each block that writes into a project or the game says what, and where as far as it is known", () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "edgefactory-"));
-  const object = path.join(dir, "gameobject.json");
-  fs.writeFileSync(object, JSON.stringify({ name: "crate", project: "C:\\Mods\\Street" }));
+  const [object, street] = [path.join(dir, "gameobject.json"), path.join(dir, "Street")];
+  fs.writeFileSync(object, JSON.stringify({ name: "crate", project: street }));
   const none = {} as never;
   const add = addToProject(none).writes!;
-  assert.deepEqual(add({ name: "crate" }, { project: [{ type: "project", file: "C:\\Mods\\Street" }] }), { says: "puts the prop crate in the project Street (C:\\Mods\\Street)", where: "C:\\Mods\\Street" });
+  assert.deepEqual(add({ name: "crate" }, { project: [{ type: "project", file: street }] }), { says: `puts the prop crate in the project Street (${street})`, where: street });
   assert.deepEqual(add({ name: "" }, {}), { says: "puts the prop in the project that comes in" });
   const material = newMaterial(none).writes!;
-  assert.deepEqual(material({}, { gameobject: [{ type: "gameobject", file: object }] }), { says: "makes a material and puts it on crate, in the project Street (C:\\Mods\\Street)", where: "C:\\Mods\\Street" });
+  assert.deepEqual(material({}, { gameobject: [{ type: "gameobject", file: object }] }), { says: `makes a material and puts it on crate, in the project Street (${street})`, where: street });
   assert.match(material({}, { gameobject: [undefined] }).says, /on the object that comes in/);
-  assert.match(packProjects(none).writes!({ folder: "C:\\Mods\\Street" }, {}).says, /^packs the project Street into a mod, in this pipeline's results$/);
+  assert.match(packProjects(none).writes!({ folder: street }, {}).says, /^packs the project Street into a mod, in this pipeline's results$/);
   assert.match(shadowBox(none).writes!({}, {}).says, /^puts edgefactory_preview\.archive in the game's archive\\pc\\mod folder/);
   assert.match(effectWorkers(none)["edgefx-play"].writes!({}, {}).says, /in the running game$/);
 });
